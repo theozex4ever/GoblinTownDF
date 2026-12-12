@@ -18,7 +18,16 @@ A top-down, z-level colony sim where you run a goblin warren: dig down, steal wh
 4. **Chaos is the stress system.** Bored, hungry goblins cause trouble. The Boss keeps order through fear, food, and loot splits.
 5. **Losing is funny.** Failure is entertaining and has real consequences, and it always ends up in the legends.
 
-**Not in scope:** item quality tiers, detailed body-part combat, nobles and mandates, world-gen history, trade caravans, magic systems.
+**Not in scope:** item quality tiers, detailed body-part combat, nobles and mandates, world-gen history, trade caravans, magic systems. The list stays closed through 1.0, not only until P6 passes.
+
+**Design rule: success makes trouble.** Every fix the player makes sets up the next problem. A full larder breeds Litters, a growing warren drains the Boss's Authority, refilling it takes Shinies from Raids, and Raids raise Anger, which brings heroes. No pressure in the game can be solved for good. This rule answers the P4 playtest, where a provisioned warren went quiet (see [The road to 1.0](#the-road-to-10)).
+
+**A run** is one warren, from embark to its end. It is endless, with two ways to end:
+
+- **The Fall.** Fewer than three goblins remain. The Chronicle is printed as a lament.
+- **The Deep.** The warren digs into the Deep and survives the Deep Thing. The Chronicle is printed as a triumph, footnoted with every foolish death on the way.
+
+Either ending leaves a Chronicle, and past Chronicles are listed in a hall of former warrens. There is no unlock tree.
 
 ## Tone: Pratchett comedy
 
@@ -34,21 +43,23 @@ Tone rule of thumb: every failure should produce a line of text you would want t
 
 ## World and z-levels
 
-One embark map, about 96×96 tiles and 16 z-levels, viewed top-down one layer at a time. The level below shows faded through open floor, so depth stays readable.
+One generated embark map, 64×64 tiles and 10 z-levels, viewed top-down one layer at a time. The level below shows faded through open floor, so depth stays readable. The map was cut from 96×96×16 so goblins stay close enough to run into each other, which is where stories come from, and so breadth-first paths stay cheap.
 
-| Band | Levels | Main materials | Hazards | Role in play |
+| Band | Levels | Main materials | Hazard (one per Band) | Role in play |
 | --- | --- | --- | --- | --- |
-| Surface | 0 | Wood, scrap, raid targets | Heroes, daylight, weather | Where enemies arrive and loot comes from |
-| Dirt | 1–3 | Dirt, roots, worms | Cave-ins | Fast, cheap first tunnels |
-| Stone | 4–9 | Stone, fungus caverns | Flooding from aquifers | The main warren |
-| Ore | 10–13 | Scrap ore, shinies | Gas pockets | Rich but risky expansion |
-| The Deep | 14–15 | Rare shinies | Things That Should Not Be Woken | Late-game temptation |
+| Surface | 0 | Scrap, raid targets | Heroes | Where enemies arrive and loot comes from |
+| Dirt | 1–2 | Dirt, roots, worms | Cave-ins | Fast, cheap first tunnels |
+| Stone | 3–5 | Stone, fungus caverns | Flooding from aquifers | The main warren |
+| Ore | 6–7 | Scrap ore, Shinies | Gas pockets | Rich but risky expansion |
+| The Deep | 8–9 | The best Shinies | The Deep Thing | The finale |
 
-**Key tiles:** solid (undug, made of a material), floor, open air, stairs, ramp, water, door, trap. "Wall" means only a wall goblins build.
+**Depth is the risk dial.** The best Shinies lie deeper, behind each Band's hazard, so the player chooses when to take more risk. A flood fills tiles until they drain; it is a tile state, not a fluid simulation.
+
+**Key tiles:** solid (undug, made of a material), floor, open air, stairs, door, trap. There are no ramps or water tiles. "Wall" means only a wall goblins build.
 
 **Digging** is the main verb. The player designates an area and Grunts dig it out tile by tile. Every dug tile drops its material as a hauling job.
 
-**Rooms** are zones painted on dug floor: Sleeping Heap, Grub Pit, Fungus Farm, Brewery, Pile, Shrine, Boss Throne. A room works once it has its one required item, a rule waived until crafting and building exist.
+**Rooms** are zones painted on dug floor: Sleeping Heap, Grub Pit, Fungus Farm, Brewery, Pile, Workbench, Boss Throne. A room works once it has its one required item, a rule waived until crafting and building exist. Trophies on display do the job a Shrine would have done, so there is no Shrine.
 
 ## Economy: six resources
 
@@ -59,13 +70,15 @@ Six resources, no quality tiers, and no chain longer than two steps. Items are c
 | Grub | Grub Pits, rat traps, raids | Food | Hunger, then fights over scraps |
 | Grog | Brewed from Fungus Farm fungus (1 step) | Morale | Goblins get bored and cause chaos |
 | Scrap | Ore, raids, dead heroes | Weapons, tools, traps (1 step) | Unarmed brutes, no new traps |
-| Stone and wood | Digging, surface trees | Building furniture and walls | Can't build rooms |
-| Shinies | Ore band, raids | Loyalty, Boss status, bribes | Boss authority drops |
-| Trophies | Dead enemies | Shrines, rituals, bragging | Fewer morale boosts |
+| Stone | Digging | Building furniture, walls and doors | Can't build |
+| Shinies | Ore band, raids | Refilling the Boss's Authority, bribes | Authority keeps draining |
+| Trophies | Downed heroes, hauled to a Pile | Calm nearby Chaos, prop up Authority, bragging | Fewer morale boosts |
 
-**Piles, not stockpiles.** Goblins dump things on the nearest pile. Messy piles attract rats, which eat grub and spread disease. Tidiness is a cost you choose to pay, not a sorting minigame.
+Wood is not a separate resource: building needs one material, and Stone is it. Holding Shinies raises Anger, so hoarding them is neither safe nor pointless: they are bait for heroes and the only steady way to keep the Boss in charge.
 
-**Crafting** happens at one workbench: scrap goes in, a weapon, tool, or trap comes out. The Brewery turns fungus into grog. That is the whole production system for the prototype.
+**Piles, not stockpiles.** Goblins dump things on the nearest pile. Tidiness is not a sorting minigame. Rats and disease from messy piles are on [the shelf](#the-shelf): Litters already supply the pressure they were meant to add.
+
+**Crafting** happens at one Workbench: Scrap goes in, a weapon, tool, or trap comes out. The Brewery turns Fungus into Grog. That is the whole production system.
 
 ## Goblins: roles and chaos
 
@@ -77,16 +90,27 @@ A warren starts with 7 goblins and grows to roughly 30–80. Each goblin has a r
 | Brute | Fights, guards | Solves every problem by hitting it |
 | Sneak | Scouts, steals, raids | Steals from the warren when bored |
 | Tinkerer | Crafts weapons and traps | Traps occasionally catch their maker |
-| Shaman | Rituals, healing, buffs | Rituals work, sometimes not as intended |
 | Boss | Gives orders, holds the warren together | Has a throne and a lot of opinions |
 
-**Needs (prototype):** Grub, Grog, Sleep. Each is a 0–100 meter that drains over time.
+The Shaman is on [the shelf](#the-shelf): rituals drift toward magic, which is out of scope, and healing is not needed while wounds are traits.
 
-**Chaos meter.** Unmet needs and grudges raise a goblin's chaos. At high chaos they act out: shirk work, pick fights, steal shinies, or set something on fire.
+**Needs:** Grub, Grog, Sleep. Each is a 0–100 meter that drains over time. There is no fourth Need: Authority decay does the job a "Loot-lust" Need would have done.
 
-**The Boss.** Boss authority rises with feasts, shiny handouts, and won fights. It falls with hunger and lost raids. If authority drops low, the strongest Brute challenges the Boss, and the winner takes over with their own quirks.
+**Chaos meter.** Unmet needs and grudges raise a goblin's chaos. At high chaos they act out: shirk work, pick fights, steal, or set something on fire.
 
-**Breeding and death.** New goblins appear every few in-game days when grub is plentiful. Deaths are common and every one gets a line in the legends.
+- **A Quirk picks the act.** One of a goblin's two Quirks sets how it acts out: a Sulker shirks, a Brawler fights, Sticky-fingers steals, a Firebug sets fires. You can tell who is about to snap from across the map, and acting out drains the Chaos. A fire burns what is on one tile; it does not spread.
+- **Chaos is catching.** A goblin that sees a fight, a theft or a death gains Chaos, and more if the culprit is on its grudge list. One bad day can cascade.
+- **Grudges have names.** A goblin keeps one to three Grudges, earned by being hit, being robbed or having a Haul eaten. A Grudge picks who it fights or robs.
+
+**The Boss.** Authority drains all the time, about 1 point per 300 ticks. Shiny hand-outs, feasts and won fights refill it; it falls faster with hunger and lost raids. Below 40, every goblin's Chaos rises 1.5× as fast. Below 20, the strongest Brute challenges the Boss, and the winner takes over with their own quirks. A dead Boss is succeeded the same way: losing a Boss is a story, not the end of the run.
+
+**Litters and death.** When stored Grub is at least 1.5× the population, a Litter of 2–3 goblins is born every 2,000 ticks, up to a soft cap. More goblins than Sleeping Heap tiles slows Sleep. Solving food creates the next shortage by itself. Deaths are common and every one gets a line in the legends.
+
+**Wounds and titles.** A goblin that survives something bad can keep a Wound, such as One-Eyed or Dented, which changes one number and gives a nickname. Wounds are traits, not body-part combat. A goblin's first Legend gives it a Title, such as "Ugg the Stairholder", shown in hover.
+
+**Identity.** A goblin's index is its identity for the whole run and is never reused; the dead keep their index ([ADR 0005](../adr/0005-goblin-indices-are-never-reused.md)).
+
+The numbers in this section are starting guesses for playtests to tune.
 
 ## Threats and invasions
 
@@ -94,15 +118,40 @@ The warren is the dungeon. Hero parties come down from the surface to clear you 
 
 | Threat | Arrives | Behaviour | Counter |
 | --- | --- | --- | --- |
-| Adventurer party (3–5) | Surface entrance, more often as the warren grows richer | Heads for shinies and the Boss | Traps, chokepoints, Brutes |
+| Hero party (3–5) | Surface entrance, as Anger rises | Each hero goes for one thing (below) | Traps, chokepoints, Brutes |
 | Angry villagers | After a raid | Large, weak mob | Doors, numbers |
-| Dwarf expedition | Mid-game, through the stone band | Tough, digs its own tunnels | Flooding, collapses |
-| Deep thing | When you dig into the Deep | One huge monster | Seal it off, or feed it |
+| The Deep Thing | When you dig into the Deep | One huge monster; surviving it ends the run in triumph | Seal it off, or feed it |
 | Internal chaos | Any time | Fights, fires, thefts | Grub, grog, a strong Boss |
 
-**Raids (abstracted).** The player sends a raid party off-map to a target. After a timer, the survivors return with loot and a short story. Raids are not played as maps in this version.
+The dwarf expedition is on [the shelf](#the-shelf): an enemy that digs is the most expensive AI in the design, and heroes, villagers and the Deep Thing already cover the threat curve.
 
-**Raid risk.** Every raid raises surface anger, which brings bigger invasions. That is the core tension: you need loot, and loot brings heroes.
+**Heroes.** Each class wants one thing, so the player can read what a hero is after and bait it.
+
+| Hero | Goes for | Teaches |
+| --- | --- | --- |
+| Knight | The Boss, ignoring loot | Protect the Boss |
+| Rogue | The richest Pile, then the exit with the loot | Piles are bait you place on purpose |
+| Cleric | Heals allies and props up their Nerve | Kill the healer first |
+| Bard | Flees home once it has seen the Boss or a Trophy; escaping raises Anger sharply | Hunt the witness |
+
+Heroes have a name and a pompous epithet ("Sir Aldous the Mostly Brave"), written with `goblin-voice`. Classes have no gear or stat tiers: a class is its one behaviour.
+
+**Nerve.** Every hero has Nerve as well as health. Being outnumbered, traps going off and fallen allies drain it. A hero whose Nerve breaks flees, and Anger rises. A horde can win without killing anyone. A hero who is downed but not killed can be hauled to a Pile, where it becomes a Trophy. Heroes are never converted.
+
+**Traps.** There are four, and none of them takes sides: goblins set them off too. A Tinkerer makes them at the Workbench from Scrap, and re-arming one is an ordinary Job.
+
+| Trap | Does |
+| --- | --- |
+| Spike | Hurts whatever steps on its tile |
+| Trapdoor | Drops whoever stands on it one z-level, into a dug pit |
+| Rockfall | Collapses a marked tunnel tile, blocking the path |
+| Grog Bomb | A barrel of your own Grog that bursts into fire |
+
+**Raids (abstracted).** The player sends a raid party of Sneaks off-map to a target. After a timer, the survivors return with loot (Shinies, Scrap, Grub) and a short story. Raids are not played as maps.
+
+**Anger.** Anger comes from raids sent and from Shinies held in the warren, and it decides how big the next invasion is. Each threshold is announced before the threat arrives ("A bard in Lower Muckby is composing an unflattering ballad."), so the player can trace every threat back to something they did. That is the core tension: you need loot, and loot brings heroes. There are no fixed-clock waves.
+
+**The Director.** One set of pacing rules decides when an invasion the Anger has earned actually arrives: a grace period at the start of a run, a minimum rest after every fight, and no big threat while the warren's mean Chaos is already high. There is one Director, not a menu of storytellers.
 
 ## Legends
 
@@ -110,7 +159,13 @@ The game keeps a running chronicle of notable events, written in a pompous histo
 
 **What gets recorded:** deaths, Boss changes, invasions survived or lost, raids, first discoveries (a new band, the Deep), and big chaos events like fires.
 
-**How it's built:** each event fills a text template with names, places, and a cause. Two to four template variants per event type keep it from repeating too quickly.
+**How it's built:** each event fills a text template with names, places, and a cause. Two to four template variants per event type keep it from repeating too quickly, and the same variant never comes up twice in a row.
+
+- **Sifting.** The sim records notable events as plain data. A salience score picks the few worth a Legend: a Boss change or an invasion counts for more than a theft. An event scores higher when it involves a goblin with a Title, when it is the first of its kind, or when it is ironic, such as a Firebug dying in a fire. It scores lower when the same type has already been written up that day. Events below the bar stay in the plain event log.
+- **Footnotes carry the facts.** A template's main line is the historian's grand claim; its footnote, drawn from a small pool, gives what the sim actually recorded.
+- **Repeats become the joke.** When the same event keeps happening, the entries collapse into one counted line: "Seven goblins died of thirst this season. The historian has stopped writing them down individually."
+- **The Chronicle.** When a run ends, the Legends are written out as one Chronicle, with a short opening from the historian, the run's best entries in order, and an obituary list with titles.
+- **In the world, icons; in hover, text.** Goblins show incidents as icons over their heads, and the words live in the hover summary, the Legends panel and the Chronicle. A newly earned Legend gets its own brief icon so the eye finds the story.
 
 **Example entry:**
 
@@ -243,7 +298,16 @@ The first prototype answers one question: is it fun to dig a warren and watch go
     | Scuffle | 30 ticks, victim +15 Chaos once, instigator −40 Chaos on finishing |
     | Recovery | 100 ticks of no work, after a full scuffle |
 - [ ] **P5 — One invasion.** A 3-hero party walks in from the surface. One trap type. Brutes fight back.
-- [ ] **P6 — Legends.** Event log with templated entries for deaths, invasion, and chaos.
+
+  **Inputs for shaping P5** (decided 2026-12-12; the P5 decisions block is still to be shaped with `grill-with-docs`):
+
+  - **Heroes:** a Knight, a Rogue and a Cleric, each with its one goal from [Threats and invasions](#threats-and-invasions). Shinies and the Boss don't exist yet, so the Knight's and Rogue's targets need a P5 stand-in, such as the fullest Grog Pile.
+  - **Nerve,** so heroes can be routed as well as killed.
+  - **One trap,** the Spike, which hurts goblins too.
+  - **Brutes** and **death with a cause.** A dead goblin keeps its index ([ADR 0005](../adr/0005-goblin-indices-are-never-reused.md)).
+  - **Icons replace the chat bubbles,** with the bubble text moved into the goblin's hover summary, as Theo chose after the P4 playtest.
+  - **Judged on:** did the invasion disturb a settled warren in a way I wanted to tell someone about?
+- [ ] **P6 — Legends.** Event log with templated entries for deaths, invasion, and chaos. It uses the sifting, footnotes, counted repeats and Titles described in [Legends](#legends). The Chronicle waits for A5, when runs can end.
 
 **Fun tests (answer honestly after each playthrough)**
 
@@ -254,6 +318,42 @@ The first prototype answers one question: is it fun to dig a warren and watch go
 5. Would I play a second run with a different warren layout?
 
 **Go / no-go:** if 3 or more are a clear yes after P6, the idea has legs. If questions 2 and 3 are no, the emergence is not working, and more content won't fix it.
+
+## The road to 1.0
+
+After P6 passes the go/no-go, the game grows in five more tracer bullets, built the same way as P1–P6: shape, ticket, TDD, play, log the fun check. Each one has a fun question it must answer, and a failed check pauses new features until the cause is understood. Sizes are relative, not estimates.
+
+The plan comes from a research pass on 2026-12-12. It looked at Dwarf Fortress; at games where you play the villain or the dungeon (Dungeon Keeper, Evil Genius, Legend of Keepers); at colony-sim pacing (RimWorld, Oxygen Not Included, Against the Storm); and at emergent-narrative work (Caves of Qud, the Nemesis system, James Ryan's story sifting). An idea got in only if it reuses Needs, Chaos, Piles, Jobs, z-levels or Legends. Only three are new systems: the Director, Chaos that spreads, and Nerve. Everything else sharpens a line this document already had.
+
+| Step | Size | Adds | Fun question |
+| --- | --- | --- | --- |
+| **A1 — The horde** | M | Litters, Quirks that pick the act, fire, Grudges, Chaos that spreads, Wounds and Titles | Did I recognise a goblin by what it had survived? |
+| **A2 — The Boss** | M | The Boss and Boss Throne, Authority decay, Shiny hand-outs, the Brute challenge and succession | Did a change of Boss change how I played? |
+| **A3 — Steal, don't produce** | M | Sneaks, Raids that bring Shinies and Scrap, heralded Anger, the villager mob | Did I send a Raid knowing it would bring trouble? |
+| **A4 — Be the dungeon** | L | Tinkerer and Workbench, all four Traps, the Bard, Trophies, Stone walls and doors, the Director | Did my tunnel layout win or lose a fight? |
+| **A5 — Deeper, and an ending** | L | The generated 64×64×10 map, one hazard per Band, the Deep Thing, the Fall, the Chronicle | Did I want a second run with a new warren? |
+| **Beta** | M | A save menu, about 80 goblins (chunks, hierarchical paths), a few animation frames, sound, settings | — |
+
+Food and drink balance is left alone until A1: Litters are meant to eat the surplus. If a full warren makes P5 too dull to test, a cheap Litter rule can come forward.
+
+### The shelf
+
+Ideas that are fun but wait until a fun check shows the warren needs them:
+
+- **Fit of Greed,** after Dwarf Fortress's strange moods. A goblin seizes the Workbench and demands something only a Raid can bring. Success makes a named Trophy; failure sends it berserk.
+- **Make an Example,** after Dungeon Keeper's slap. The Boss wallops a shirker. It would be the first order to a single goblin, so it waits until Authority needs a lever.
+- **The Divvy:** a Stingy, Fair or Lavish split of loot after each Raid.
+- **Returning heroes:** a routed hero comes back with a scar title.
+- **Cut from the design but kept here:** the Shaman, the dwarf expedition, and rats and disease from messy Piles.
+- **Small extras:** brag scrawls on walls, brawls in a Grog hall, the stink of unburied corpses, Grub spoilage, rats breeding out of control, deserters who guide heroes in, a sprite overlay for each standout, and a comic pause before a disaster.
+
+### Rejected
+
+- **A fourth Need,** such as Bloodlust or Loot-lust. Authority decay does the job with no new meter.
+- **Laws, policy books, tech trees, or a choice of storytellers.** These are parallel control systems: they break designations-only and the solo budget.
+- **Converting heroes, possession, trap upgrade trees.** Each is a whole system for a small gain.
+- **Fixed-clock waves.** Threats come from what the player did.
+- **Fluid simulation, ghosts, vampires, necromancers.** These are out of scope, or magic.
 
 ## Tech plan in Godot
 
@@ -283,7 +383,8 @@ The biggest risk for a solo colony sim is scope, not tech. The prototype is deli
 | --- | --- | --- |
 | Scope creep | Colony sims invite endless systems | Nothing outside the Not-in-scope list until P6 passes the fun tests |
 | Emergence feels flat | Simple systems can produce boring stories | Judge by fun tests 2 and 3; tune chaos and quirks before adding content |
-| Pathfinding performance | Many agents on a 3D grid | Cap at 30 goblins in the prototype; hierarchical paths later |
+| Pathfinding performance | Many agents on a 3D grid | Cap at 30 goblins in the prototype; a 64×64×10 map; chunks and hierarchical paths for about 80 goblins in Beta |
+| Pressure goes flat | A provisioned warren went quiet in P4 | Success makes trouble: Litters, Authority decay and Anger |
 | Comedy needs a lot of writing | Repeated jokes go stale fast | Templates with variants; write jokes after systems work |
 | Readability of z-levels | Players get lost in layers | Faded lower level, clear stair markers, a depth indicator |
 | Comparison to existing games | Players will compare it to DF and Rimworld | Lean hard into goblin identity: theft, chaos, the Boss |
@@ -291,10 +392,13 @@ The biggest risk for a solo colony sim is scope, not tech. The prototype is deli
 **Open questions**
 
 - [ ] How does the goblin brain choose between needs, jobs, and chaos? (P3 settles needs against jobs; chaos is the next design pass.)
-- [ ] Is there a win condition, or is it endless until the warren falls?
-- [ ] Food and drink balance: Grub and Grog are too easy to over-produce, so a well-provisioned warren goes quiet (P4 playtest, 2026-11-21). Deferred by Theo: fine for testing, to be balanced properly later.
+- [x] Is there a win condition, or is it endless until the warren falls? **Endless, with a finale** (2026-12-12): a run ends in the Fall or by surviving the Deep, and both print the Chronicle. See [Pitch and pillars](#pitch-and-pillars). The alternative was short runs against an overlord's tribute deadline, after Against the Storm. It was rejected because it pushes play toward optimising and away from story.
+- [x] Food and drink balance: Grub and Grog are too easy to over-produce, so a well-provisioned warren goes quiet (P4 playtest, 2026-11-21). **Don't nerf yields** (2026-12-12): under the success-makes-trouble rule, Litters eat the surplus in A1, and Authority decay and Anger keep a fed warren under pressure.
+- [x] Map size: **64×64×10 instead of 96×96×16** (2026-12-12), so goblins stay close enough to meet and paths stay cheap.
+- [x] What happens to a goblin's identity when it dies? **Its index is never reused** within a run ([ADR 0005](../adr/0005-goblin-indices-are-never-reused.md)).
+- [x] Cuts (2026-12-12): the Shaman, the dwarf expedition, the Shrine, rats and disease from messy Piles, wood as a resource, and ramp and water tiles. The Shaman, the expedition and the rats go to [the shelf](#the-shelf).
 - [x] Real-time with pause, or a fixed set of speeds? **Both:** real-time with pause, plus 1×, 2× and 4× speeds. Speed changes how many ticks run per frame, never the tick length.
-- [x] How much direct control: designations only, or can you order a specific goblin? **Designations only** for the prototype.
+- [x] How much direct control: designations only, or can you order a specific goblin? **Designations only**, through 1.0 (extended 2026-12-12). The Boss's Authority is the player's indirect lever; Make an Example waits on [the shelf](#the-shelf).
 - [x] Art direction for the visual version: **chunky pixel art**, with a square map viewed from above and characters drawn at a slight front angle so their faces, clothes and carried items are visible.
 - [x] Camera: **whole-map overview plus a closer zoom** for watching goblins. Implemented for Theo's sprite check: wheel over the map zooms from 1× to 4× around the pointer; middle-drag pans within the map bounds. Home or the Overview button restores 1× and the original position. The HUD stays fixed, zoomed drawing is clipped to the map panel, and zoom/pan persist when changing levels. Shift-wheel over a tile keeps the Inspector scrolling shortcut; ordinary wheel over the Inspector scrolls its list. Navigation does not change the simulation and zoom is ignored during a designation or Room drag.
 - [x] First sprite pass: **32×32-pixel tiles and goblin frames, static poses**, starting with one Grunt idle frame. No animation sheets for now. Art tests live in `tools/prototypes/sprites/`, separate from the game and sim. The initial woodcut experiment is retained; the subsequent reference study follows the supplied Goblin Town control-room aesthetic.
