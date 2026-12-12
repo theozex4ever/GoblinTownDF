@@ -5,8 +5,9 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Term | Meaning |
 | --- | --- |
 | Warren | The player's whole colony: tunnels, rooms, goblins. |
-| Goblin | One simulated colonist, identified by its index in the goblin arrays. |
-| Role | A goblin's job class: Grunt, Brute, Sneak, Tinkerer, Shaman, Boss. |
+| Goblin | One simulated colonist, identified by its index in the goblin arrays. The index is never reused in a run: a dead goblin keeps it. |
+| Litter | Two or three goblins born together when stored Grub well exceeds the population. |
+| Role | A goblin's job class: Grunt, Brute, Sneak, Tinkerer, Boss. |
 | Need | A 0–100 meter that drains over time. Prototype needs: Grub, Grog, Sleep. |
 | Craving | The state of a goblin whose Need has fallen below the threshold. A Craving it can satisfy pulls it off its Job at once. |
 | Starving | A goblin whose Grub Need is at 0. It walks and works at half speed; eating and drinking are not slowed, so a Starving goblin recovers as fast as any other. Grog at 0 has no such effect, though from P4 an unmet Need raises Chaos. |
@@ -18,17 +19,23 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Steal | Act out by taking one communal Grub or Grog from a Pile and consuming it privately a few steps away, even with no Craving. The thief is Sneaking to the nearest reachable Pile holding either (ties by tile index, Grog before Grub), Pilfering the unit for 5 ticks (the only moment stock leaves the Pile), MakingOff with it in hand to a tile that is no Pile on the source's level, up to four walking steps from it (the farthest, ties by tile index), and Scoffing it for 10 ticks. Finishing restores 50 to that Need, removes 40 Chaos and starts the 300-tick cooldown. Nothing is reserved, so the attempt fails if the unit is gone, the source stops being a Pile before the pickup, or the destination becomes a Pile or unreachable; no other destination is tried. A failure or a Need after the pickup puts the unit down by the Craving drop rule, and a thief with no legal place to put it is Stalled, holding the unit and waiting. There is no private stash and no Shinies. |
 | Lost Haul | A Haul a goblin had claimed that another goblin cancelled by consuming supplies on the same tile. The displaced hauler gains Chaos once. Claims are quantities on a tile, not particular units, and a Pile painted over the tile or another hauler collecting a unit cancels a claim without annoying anyone. |
 | Chat bubble | A provisional, purely visual note over a goblin when one of four incidents happens: a shirk begins, a scuffle starts (the instigator's), a thief picks up its unit, or another goblin's meal cancels a Haul. It shows a symbol, the goblin's name and a short goblin-voice line, for three seconds of unpaused real time (the same at 1× and 4×, frozen while paused). One per goblin and three overall; a newer bubble replaces the oldest, hidden ones counting. It follows its goblin's tile and level and is drawn only while that level is viewed; changing level hides it without deleting it, and it keeps ageing off-level. It is never saved, keeps no history, reads sim events and never writes the sim or draws from the RNG. Theo decides after play whether to keep it, replace it with icons or try something else. |
-| Authority | The Boss's hold on the warren; low authority triggers a challenge. |
-| Grudge | A goblin's remembered grievance against another goblin or faction. |
-| Quirk | A fixed personality trait that bends a goblin's choices. |
-| Band | A depth range of z-levels with shared materials and hazards: Surface, Dirt, Stone, Ore, The Deep. |
+| Authority | The Boss's hold on the warren. It drains over time and is refilled by Shinies, feasts and won fights; low Authority speeds everyone's Chaos and triggers a Brute's challenge. |
+| Grudge | A goblin's remembered grievance against another goblin or faction, earned by being hit, robbed or having a Haul eaten. A goblin's Grudges pick whom it fights or robs when it acts out. |
+| Quirk | A fixed personality trait that bends a goblin's choices. Each goblin has two; one of them sets how it acts out (Sulker, Brawler, Sticky-fingers, Firebug). |
+| Wound | A lasting trait a goblin keeps after surviving harm, such as One-Eyed; it changes one number and gives a nickname. Avoid: injury, body part. |
+| Title | An epithet a goblin earns from its first Legend, such as "Ugg the Stairholder". |
+| Band | A depth range of z-levels with shared materials and one hazard: Surface, Dirt, Stone, Ore, The Deep. |
+| Deep Thing | The one huge monster that wakes when the warren digs into the Deep. Surviving it ends a run in triumph. |
 | Z-level | One horizontal layer of the map. 0 is the surface; higher numbers are deeper. |
 | Tile | One cell of the map at an (x, y, z-level) position. Its kind is Solid, Floor, Open air, or Stairs. |
 | Solid | An undug tile made of a material; nothing walks through it. Avoid: wall (kept for walls goblins build). |
 | Floor | A tile goblins can walk on. |
 | Open air | An empty tile with nothing to stand on. |
 | Stairs | A walkable tile that links to a Stairs tile directly above or below it. |
-| Material | A kind of unit that can be carried and stored: dirt, stone, Grub, Fungus, Grog. Solid tiles are made of dirt or stone, and digging one yields that material. |
+| Material | A kind of unit that can be carried and stored: dirt, stone, Grub, Fungus, Grog. Solid tiles are made of dirt or stone, and digging one yields that material. Planned: Scrap, Shinies, Trophy. |
+| Scrap | A planned Material from ore, Raids and dead heroes, turned into weapons, tools and Traps at the Workbench. |
+| Shinies | A planned Material from the Ore Band and Raids. It refills Authority, and holding it raises Anger. Avoid: treasure, gold. |
+| Trophy | A downed hero hauled to a Pile. Trophies calm nearby Chaos and prop up Authority. |
 | Grub | The food Material, and the Need it feeds. Comes from a Grub Pit. |
 | Fungus | The Material brewed into Grog. Comes from a Fungus Farm. Not eaten. |
 | Grog | The drink Material, and the Need it feeds. Brewed from Fungus in a Brewery. |
@@ -50,16 +57,24 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Loose item | A unit of material on a tile that is not a Pile, such as the one a dug tile drops. Each loose unit is a Haul Job, so a tile holding several (a removed Pile's stock, or dirt and stone together) is hauled one unit per trip and claimed by at most as many goblins as it has units. |
 | Waiting carrier | A goblin holding a unit that no reachable Pile has room for. It stays put, still Carrying. Waiting raises its Chaos in P4, replacing P3's doubled Grog drain, until a Pile has room or it gives the unit up for a drink or a shirk. |
 | Haul | The Job of carrying one loose unit to the nearest reachable Pile tile with room for its material. Without suitable storage, the unit waits on the ground or stays with its carrier until delivery is possible or a Craving makes the carrier drop it. |
-| Room | A painted zone that works once it holds its required item: Sleeping Heap, Grub Pit, Fungus Farm, Brewery, Pile, Shrine, Boss Throne. The Pile needs no item, and no Room does until crafting and building exist. A tile holds one Room, so painting over a different Room skips that tile. |
+| Room | A painted zone that works once it holds its required item: Sleeping Heap, Grub Pit, Fungus Farm, Brewery, Pile, Workbench, Boss Throne. The Pile needs no item, and no Room does until crafting and building exist. A tile holds one Room, so painting over a different Room skips that tile. |
 | AwaitingBed | The Task of a goblin that craves Sleep or has Collapsed and finds no tile in reach without a sleeper. It waits where it stands, checks each tick, restores no Sleep and never displaces a sleeper; a lower Grub or Grog Craving may still take it away. |
 | Sleeping Heap | The Room where goblins sleep. One sleeper to a tile; awake goblins may share it. A sleeper gains 1 point of Sleep per 5 ticks on a Heap and 1 per 10 anywhere else, following the tile under it now, and its Sleep does not drain while it sleeps. Painted on Floor like the Pile; shown as "Heap" on the Tool and in the key hints. |
 | Grub Pit | The Room that produces Grub when Tended. One Tend of a tile takes 20 ticks and yields 3 Grub, the first 200 ticks after the Tend and one more every 200 ticks, each lying loose on the tile to be hauled. Removing the tile, or digging stairs through it, discards the Grub not yet spawned. |
 | Fungus Farm | The Room that produces Fungus when Tended. Works only below the Surface: painting skips z0 tiles. One Tend of a tile takes 20 ticks and yields 1 Fungus, lying loose on the tile 300 ticks after the Tend. Removing the tile, or digging stairs through it, discards a Fungus still growing. |
 | Brewery | The Room where a Brew Job turns Fungus into Grog. One brewer per tile. Painted on Floor at any depth like the Pile; shown as "Brewery" on the Tool and in the key hints. A Brewery tile is greyed out while no Pile in reach has room for Grog. |
-| Raid | An abstracted off-map trip that returns loot and a story after a timer. |
-| Anger | Surface factions' hostility; raised by raids, drives invasion size. |
+| Raid | An abstracted off-map trip by Sneaks that returns loot and a story after a timer. |
+| Anger | Surface factions' hostility, raised by Raids sent and by Shinies held. It drives Invasion size, and each threshold is announced before the threat arrives. |
+| Director | The single set of pacing rules that decides when an Invasion that Anger has earned arrives: a grace period, a rest after every fight, and no big threat while Chaos is high. Avoid: storyteller. |
 | Invasion | Enemies entering the warren from the map edge or surface. |
-| Legend | A chronicle entry written from a notable event. |
+| Hero | An invader with a name, an epithet and one goal set by its class: Knight, Rogue, Cleric or Bard. Avoid: adventurer. |
+| Nerve | A Hero's courage, drained by being outnumbered, Traps and fallen allies; a Hero whose Nerve breaks flees. |
+| Trap | A one-tile device a Tinkerer makes from Scrap: Spike, Trapdoor, Rockfall or Grog Bomb. It hits goblins as readily as Heroes. |
+| Workbench | The Room where a Tinkerer turns Scrap into a weapon, tool or Trap in one step. |
+| Legend | A Chronicle entry written from a notable event that is salient enough to keep. Less notable events stay in the plain event log. |
+| Chronicle | A run's Legends, read as one book and written out when the run ends. |
+| Run | One warren, from embark to its end in the Fall or the Deep. |
+| Fall | The end of a run when fewer than three goblins remain. Avoid: collapse (a goblin's Collapse is falling asleep), game over. |
 | Tick | One fixed sim step; 10 per second at normal speed. |
 | Speed | How many ticks run per second of real time: 1×, 2× or 4×. Never changes the tick length. |
 | Pause | A flag, separate from Speed, that stops ticks. Commands still apply, and Speed is kept for unpausing. The top bar shows an amber banner while paused. |

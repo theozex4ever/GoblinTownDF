@@ -35,7 +35,7 @@ All player-facing text (event lines, legends, names, tooltips) goes through the 
 
 ## Scope guard
 
-The GDD's **Not in scope** list is closed until P6 passes the fun check. A task that needs something on that list stops and asks Theo.
+The GDD's **Not in scope** and **Rejected** lists are closed through 1.0. Ideas on the GDD's **shelf** wait until a logged fun check asks for them. A task that needs something on any of these lists stops and asks Theo.
 
 ## Commits
 

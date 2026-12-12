@@ -20,7 +20,9 @@ This repo is single-context:
 │   └── adr/
 │       ├── 0001-headless-sim.md
 │       ├── 0002-data-oriented-goblins.md
-│       └── 0003-determinism.md
+│       ├── 0003-determinism.md
+│       ├── 0004-derived-state-is-rebuilt-on-load.md
+│       └── 0005-goblin-indices-are-never-reused.md
 ├── sim/
 └── game/
 ```
