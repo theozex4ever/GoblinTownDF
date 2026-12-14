@@ -36,6 +36,9 @@ public partial class WarrenView : Node2D
 	/// <summary>The ring and the mask on a goblin stealing, in any stage of a theft: a crimson clear of the lilac, the orange and the colours of Grub and Grog.</summary>
 	public static readonly Color ThiefColor = new(0.78f, 0.10f, 0.20f);
 	public const int PipSize = 4;
+	// The bar over a hurt goblin: what is left of its Health, on a dark backing as long as the whole of it.
+	public static readonly Color HealthColor = new(0.96f, 0.26f, 0.24f);
+	public static readonly Color HealthBackColor = new(0.10f, 0.04f, 0.04f);
 	/// <summary>The paper of a chat bubble, its rim and its two inks: the line, and the goblin's name over it.</summary>
 	public static readonly Color BubbleFillColor = new(0.97f, 0.94f, 0.84f);
 	public static readonly Color BubbleRimColor = new(0.10f, 0.09f, 0.08f);
@@ -181,6 +184,9 @@ public partial class WarrenView : Node2D
 		// Every body first, then every carried icon, so a goblin standing on a carrier's tile cannot cover its item.
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
+			// The dead leave no corpse. Past here they are Idle and hold nothing, so only the pip and the bar need to ask again.
+			if (s.IsDead(g))
+				continue;
 			var dz = s.GoblinZ[g] - ViewZ;
 			// The body first, so a ring stays visible round a Brute, whose body reaches past the ring.
 			if (dz == 0)
@@ -247,8 +253,18 @@ public partial class WarrenView : Node2D
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
 			var craving = NeedRules.LeadingCraving(s.GoblinGrub[g], s.GoblinGrog[g], s.GoblinSleep[g]);
-			if (s.GoblinZ[g] == ViewZ && craving != Need.None)
+			if (s.GoblinZ[g] == ViewZ && !s.IsDead(g) && craving != Need.None)
 				DrawRect(PipRect(MarkerRect(s, g, 0)), NeedColor(craving));
+		}
+
+		for (var g = 0; g < s.GoblinCount; g++)
+		{
+			var most = HealthRules.MaxOf((Role)s.GoblinRole[g]);
+			if (s.GoblinZ[g] != ViewZ || s.IsDead(g) || s.GoblinHealth[g] >= most)
+				continue;
+			var bar = HealthBarRect(new Rect2(s.GoblinX[g] * CellSize, s.GoblinY[g] * CellSize, CellSize, CellSize));
+			DrawRect(bar, HealthBackColor);
+			DrawRect(HealthFillRect(bar, s.GoblinHealth[g], most), HealthColor);
 		}
 
 		// Heroes stand over the goblins and their marks: they are narrow enough for a goblin under one to show at its sides.
@@ -303,13 +319,13 @@ public partial class WarrenView : Node2D
 		var map = new Vector2(s.Width, s.Height) * CellSize;
 		var cells = new List<Rect2>();
 		for (var g = 0; g < s.GoblinCount; g++)
-			if (s.GoblinZ[g] == ViewZ)
+			if (s.GoblinZ[g] == ViewZ && !s.IsDead(g))
 				cells.Add(new Rect2(s.GoblinX[g] * CellSize, s.GoblinY[g] * CellSize, CellSize, CellSize));
 
 		var placed = new List<Rect2>();
 		foreach (var bubble in Bubbles.Active)
 		{
-			if (bubble.Goblin >= s.GoblinCount || s.GoblinZ[bubble.Goblin] != ViewZ)
+			if (bubble.Goblin >= s.GoblinCount || s.IsDead(bubble.Goblin) || s.GoblinZ[bubble.Goblin] != ViewZ)
 				continue;
 			var cell = new Rect2(s.GoblinX[bubble.Goblin] * CellSize, s.GoblinY[bubble.Goblin] * CellSize, CellSize, CellSize);
 			var rect = BubbleLayout.Place(cell, BubbleLayout.Measure(bubble), map, placed, cells);
@@ -403,6 +419,13 @@ public partial class WarrenView : Node2D
 		var cell = new Rect2(s.GoblinX[goblin] * CellSize, s.GoblinY[goblin] * CellSize, CellSize, CellSize);
 		return (Role)s.GoblinRole[goblin] == Role.Brute ? cell.Grow(BruteGrow) : cell;
 	}
+
+	/// <summary>The Health bar of a goblin on the tile <paramref name="cell"/>: across its top edge, above the sprite's face and clear of a craving pip.</summary>
+	public static Rect2 HealthBarRect(Rect2 cell) => new(cell.Position.X + 2, cell.Position.Y - 1, cell.Size.X - 4, 3);
+
+	/// <summary>The part of a Health <paramref name="bar"/> that is filled, in whole pixels, never less than one for a living goblin.</summary>
+	public static Rect2 HealthFillRect(Rect2 bar, int health, int most) =>
+		new(bar.Position, new Vector2(Mathf.Ceil(bar.Size.X * health / most), bar.Size.Y));
 
 	/// <summary>The pip of a craving goblin, in the top right corner of its <paramref name="marker"/>, half outside it.</summary>
 	public static Rect2 PipRect(Rect2 marker) => new(marker.End.X - PipSize + 1, marker.Position.Y - 1, PipSize, PipSize);

@@ -1,6 +1,6 @@
 namespace Goblins.Sim;
 
-/// <summary>The Hero numbers, kept together for playtest tuning.</summary>
+/// <summary>The Hero numbers, kept together for playtest tuning. Their maximum Health is in <see cref="HealthRules"/>.</summary>
 public static class HeroRules
 {
 	/// <summary>A Party is a Knight, a Rogue and a Cleric.</summary>
@@ -18,14 +18,6 @@ public static class HeroRules
 	public const int WarningDeadline = 11_400;
 	/// <summary>Ticks from the warning to the Party's arrival.</summary>
 	public const int WarningTicks = 600;
-
-	public static int MaxHealth(HeroClass heroClass) => heroClass switch
-	{
-		HeroClass.Knight => 30,
-		HeroClass.Rogue => 15,
-		HeroClass.Cleric => 20,
-		_ => throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Unknown Hero class."),
-	};
 }
 
 /// <summary>
@@ -109,13 +101,14 @@ public sealed class HeroSystem
 				_ => (0, along),
 			};
 			s.HeroTile[h] = s.TileIndex(x, y, 0);
-			s.HeroHealth[h] = (byte)HeroRules.MaxHealth((HeroClass)s.HeroClass[h]);
+			s.HeroHealth[h] = (byte)HealthRules.MaxOf((HeroClass)s.HeroClass[h]);
 		}
 	}
 
 	/// <summary>
 	/// Takes <paramref name="damage"/> off a Hero's Health, which goes no lower than 0. At 0 the Hero is Downed: it stays
 	/// where it fell and does nothing more. A Hero that has left the map cannot be hurt.
+	/// Goblins die instead, by their own rule, <see cref="JobSystem.DamageGoblin"/>. Both kinds' maxima are in <see cref="HealthRules"/>.
 	/// </summary>
 	public static void Damage(SimState s, int hero, int damage)
 	{
@@ -140,7 +133,7 @@ public sealed class HeroSystem
 		{
 			if (!IsUp(s, h))
 				continue;
-			var missing = HeroRules.MaxHealth((HeroClass)s.HeroClass[h]) - s.HeroHealth[h];
+			var missing = HealthRules.MaxOf((HeroClass)s.HeroClass[h]) - s.HeroHealth[h];
 			if (missing > worst)
 				(target, worst) = (h, missing);
 			if (knight < 0 && (HeroClass)s.HeroClass[h] == HeroClass.Knight)
@@ -210,7 +203,8 @@ public sealed class HeroSystem
 		{
 			case HeroClass.Knight:
 				for (var g = 0; g < s.GoblinCount; g++)
-					_goals.Add(s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]));
+					if (!s.IsDead(g))
+						_goals.Add(s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]));
 				break;
 			case HeroClass.Rogue:
 				AddFattestPiles(s, hero);

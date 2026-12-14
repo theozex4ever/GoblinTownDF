@@ -73,7 +73,7 @@ public partial class WarrenView
 				}
 
 			DrawHero(heroClass, x, y, slot, count, state == HeroState.Downed);
-			var max = HeroRules.MaxHealth(heroClass);
+			var max = HealthRules.MaxOf(heroClass);
 			if (s.HeroHealth[h] >= max)
 				continue;
 			var bar = HeroBarRect(x, y, slot);

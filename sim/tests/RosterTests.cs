@@ -123,7 +123,7 @@ public class RosterTests
 		var roster = Simulation.NewWorld(seed: 11);
 		var grunts = Simulation.NewWorld(seed: 11);
 		Array.Fill(grunts.State.GoblinRole, (byte)Role.Grunt);
-		var acted = new bool[SimState.MaxGoblins];
+		var acted = new bool[SimState.InitialGoblinCapacity];
 
 		var next = 0;
 		for (var tick = 0; tick < 6000; tick++)

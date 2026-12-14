@@ -160,6 +160,22 @@ public class HeroTests
 	}
 
 	[Fact]
+	public void The_Knight_passes_over_a_dead_goblin_that_is_nearer()
+	{
+		var sim = EmptyWarren();
+		var s = sim.State;
+		var living = Pocket(sim, 1, 14, 10);
+		(s.GoblinX[0], s.GoblinY[0], s.GoblinZ[0]) = (4, 10, 0);
+		sim.DamageGoblin(0, HealthRules.GruntHealth, DeathCause.HeroHit);
+		Place(s, Knight, 6, 10);
+
+		// Eight tiles along z0 and one down the stairs, three ticks each.
+		RunTicks(sim, 27);
+
+		Assert.Equal(living, s.HeroTile[Knight]);
+	}
+
+	[Fact]
 	public void The_Knight_waits_while_no_goblin_can_be_reached_and_never_digs()
 	{
 		var sim = EmptyWarren();

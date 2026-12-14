@@ -4,11 +4,12 @@ namespace Goblins.Sim;
 
 /// <summary>
 /// All serialisable sim state, as flat arrays of plain data addressed by index (ADR 0002).
-/// Tiles are indexed x + y*Width + z*Width*Height. Goblins are indexed 0..GoblinCount-1.
+/// Tiles are indexed x + y*Width + z*Width*Height. Goblins are indexed 0..GoblinCount-1, the dead included: an index is never reused (ADR 0005).
 /// </summary>
 public sealed class SimState
 {
-	public const int MaxGoblins = 30;
+	/// <summary>The goblin arrays' size in a new world: a capacity, not a population cap. <see cref="GrowGoblins"/> raises it (ADR 0005).</summary>
+	public const int InitialGoblinCapacity = 30;
 	/// <summary>Units of each material a Pile tile holds. Materials count separately, so a tile can hold this many of each.</summary>
 	public const int PileCapacity = 30;
 
@@ -54,7 +55,7 @@ public sealed class SimState
 	/// <see cref="ProductionRules.GrubSpawnTicks"/> or <see cref="ProductionRules.FungusGrowTicks"/>, which is past a byte.
 	/// </summary>
 	public ushort[] FarmTicks { get; set; } = [];
-	// Per tile, the region (1 to MaxGoblins) of walkable tiles that a goblin stands in and can walk to, or 0 for a tile no
+	// Per tile, the region (1 to the number of living goblins) of walkable tiles that a goblin stands in and can walk to, or 0 for a tile no
 	// goblin can path to. Goblins never leave their region, so a unit can only be stored on a Pile tile of its own region.
 	// Derived and not saved, like Reachable; loading rebuilds it. Read through IsHaulReachable.
 	[JsonIgnore]
@@ -66,19 +67,23 @@ public sealed class SimState
 	// Per region and counted material (in Material order), at (region - 1) * CountedMaterials + (material - 1): 1 when some
 	// Pile tile of the region has room for one more unit of the material. Derived and not saved; loading rebuilds it. Read through HasStorageRoom.
 	[JsonIgnore]
-	public byte[] StorageRoom { get; set; } = new byte[MaxGoblins * CountedMaterials];
+	public byte[] StorageRoom { get; set; } = new byte[InitialGoblinCapacity * CountedMaterials];
 	// 1 on a designated tile some goblin can path to a tile it can dig from. Derived from the tiles, the
 	// designations and the goblin positions, so it is not saved: loading rebuilds it (see JobSystem.RecheckReachability).
 	[JsonIgnore]
 	public byte[] Reachable { get; set; } = [];
 
+	/// <summary>How many goblin indices are in use, the dead included.</summary>
 	public int GoblinCount { get; set; }
-	public int[] GoblinX { get; set; } = new int[MaxGoblins];
-	public int[] GoblinY { get; set; } = new int[MaxGoblins];
-	public int[] GoblinZ { get; set; } = new int[MaxGoblins];
-	public byte[] GoblinRole { get; set; } = new byte[MaxGoblins];
+	/// <summary>How many goblins the arrays hold room for.</summary>
+	[JsonIgnore]
+	public int GoblinCapacity => GoblinX.Length;
+	public int[] GoblinX { get; set; } = new int[InitialGoblinCapacity];
+	public int[] GoblinY { get; set; } = new int[InitialGoblinCapacity];
+	public int[] GoblinZ { get; set; } = new int[InitialGoblinCapacity];
+	public byte[] GoblinRole { get; set; } = new byte[InitialGoblinCapacity];
 	/// <summary>A <see cref="Goblins.Sim.GoblinTask"/> per goblin. Change through <see cref="GoblinTasks"/> only.</summary>
-	public byte[] GoblinTask { get; set; } = new byte[MaxGoblins];
+	public byte[] GoblinTask { get; set; } = new byte[InitialGoblinCapacity];
 	/// <summary>
 	/// The tile a goblin has claimed, or -1 while it has none: a designated tile while Walking or Digging, a tile with a
 	/// loose unit while Fetching or PickingUp. Change through <see cref="GoblinTasks"/> only.
@@ -88,26 +93,26 @@ public sealed class SimState
 	/// Ticks spent on the current step of a walk. Change through <see cref="GoblinTasks"/> only; the one
 	/// exception is <see cref="JobSystem"/>'s movement, which counts the ticks and resets them after each step.
 	/// </summary>
-	public byte[] GoblinStepTicks { get; set; } = new byte[MaxGoblins];
+	public byte[] GoblinStepTicks { get; set; } = new byte[InitialGoblinCapacity];
 	/// <summary>The tile a wandering goblin is walking to, or -1 while it is not wandering. Change through <see cref="GoblinTasks"/> only.</summary>
 	public int[] GoblinWanderTile { get; set; } = NoJobs();
 	/// <summary>
 	/// Ticks an idle goblin still pauses before it wanders; 0 until the pause is drawn from the Rng.
 	/// Change through <see cref="GoblinTasks"/> only.
 	/// </summary>
-	public byte[] GoblinWanderTicks { get; set; } = new byte[MaxGoblins];
+	public byte[] GoblinWanderTicks { get; set; } = new byte[InitialGoblinCapacity];
 	/// <summary>The <see cref="Goblins.Sim.Material"/> a goblin carries while Carrying or Dropping; None otherwise. Change through <see cref="GoblinTasks"/> only.</summary>
-	public byte[] GoblinCarry { get; set; } = new byte[MaxGoblins];
+	public byte[] GoblinCarry { get; set; } = new byte[InitialGoblinCapacity];
 	/// <summary>
 	/// Ticks spent so far picking a unit up, dropping it off, eating it, drinking it, tending or sleeping; while Sleeping, ticks counted
 	/// toward the next point of Sleep. Change through <see cref="GoblinTasks"/> only.
 	/// </summary>
-	public byte[] GoblinWorkTicks { get; set; } = new byte[MaxGoblins];
+	public byte[] GoblinWorkTicks { get; set; } = new byte[InitialGoblinCapacity];
 	/// <summary>
 	/// The Grub Need per goblin, 0 to <see cref="NeedRules.MeterMax"/>. <see cref="NeedsSystem"/> drains it and a meal in
 	/// <see cref="GoblinTasks"/> restores it. Numbers live in <see cref="NeedRules"/>.
 	/// </summary>
-	public byte[] GoblinGrub { get; set; } = new byte[MaxGoblins];
+	public byte[] GoblinGrub { get; set; } = new byte[InitialGoblinCapacity];
 	/// <summary>The Grog Need per goblin, kept as <see cref="GoblinGrub"/> is. A waiting carrier drains it at double rate.
 	/// Empty until a world fills it, so a save written before Grog existed is rejected rather than read as every goblin at 0.</summary>
 	public byte[] GoblinGrog { get; set; } = [];
@@ -153,6 +158,56 @@ public sealed class SimState
 	/// </summary>
 	public byte[] GoblinTheftSupply { get; set; } = [];
 
+	// ---- Health and death
+
+	/// <summary>
+	/// Health per goblin: 1 to <see cref="HealthRules.MaxOf(Role)"/> its Role while it lives, 0 once it is dead. Empty until a world fills it, so a
+	/// save written before Health existed is rejected rather than read as every goblin Downed.
+	/// </summary>
+	public byte[] GoblinHealth { get; set; } = [];
+	/// <summary>
+	/// 1 for a dead goblin. It keeps its index for the rest of the run as a tombstone that every system skips (ADR 0005). Read through
+	/// <see cref="IsDead"/>; <see cref="GoblinTasks.Die"/> sets it. Empty until a world fills it, like <see cref="GoblinHealth"/>.
+	/// </summary>
+	public byte[] GoblinDead { get; set; } = [];
+
+	public bool IsDead(int goblin) => GoblinDead[goblin] != 0;
+
+	/// <summary>
+	/// Raises the capacity of every goblin array. Goblins already there keep their index and their state; each new slot is a goblin doing
+	/// nothing, in full health, on tile (0, 0, 0) with empty meters, for whatever adds it to fill in.
+	/// </summary>
+	public void GrowGoblins(int capacity)
+	{
+		var old = GoblinCapacity;
+		if (capacity < old)
+			throw new ArgumentOutOfRangeException(nameof(capacity), capacity, $"The goblin arrays hold {old} and never shrink.");
+
+		GoblinX = Grown(GoblinX, capacity);
+		GoblinY = Grown(GoblinY, capacity);
+		GoblinZ = Grown(GoblinZ, capacity);
+		GoblinRole = Grown(GoblinRole, capacity);
+		GoblinGrub = Grown(GoblinGrub, capacity);
+		GoblinGrog = Grown(GoblinGrog, capacity);
+		GoblinSleep = Grown(GoblinSleep, capacity);
+		GoblinChaos = Grown(GoblinChaos, capacity);
+		GoblinActCooldown = Grown(GoblinActCooldown, capacity);
+		GoblinHealth = Grown(GoblinHealth, capacity);
+		for (var g = old; g < capacity; g++)
+			GoblinHealth[g] = (byte)HealthRules.MaxOf((Role)GoblinRole[g]);
+		GoblinDead = Grown(GoblinDead, capacity);
+		GoblinTasks.Grow(this, capacity);
+	}
+
+	/// <summary>A longer copy of a per-goblin array, the new slots holding <paramref name="fill"/>.</summary>
+	internal static T[] Grown<T>(T[] array, int capacity, T fill = default) where T : struct
+	{
+		var grown = new T[capacity];
+		Array.Fill(grown, fill);
+		array.CopyTo(grown, 0);
+		return grown;
+	}
+
 	// ---- Heroes (ADR 0006): their own arrays, indexed 0..HeroCount-1. A Hero's index is never reused, and it takes no goblin slot. ----
 
 	/// <summary>
@@ -164,7 +219,7 @@ public sealed class SimState
 	public int[] HeroTile { get; set; } = [];
 	/// <summary>A <see cref="Goblins.Sim.HeroClass"/> per Hero.</summary>
 	public byte[] HeroClass { get; set; } = [];
-	/// <summary>Health per Hero, 0 to <see cref="HeroRules.MaxHealth"/>; 0 exactly while it is Downed. Change through <see cref="HeroSystem.Damage"/>.</summary>
+	/// <summary>Health per Hero, 0 to <see cref="HealthRules.MaxOf(HeroClass)"/> its class; 0 exactly while it is Downed. Change through <see cref="HeroSystem.Damage"/>.</summary>
 	public byte[] HeroHealth { get; set; } = [];
 	/// <summary>A <see cref="Goblins.Sim.HeroState"/> per Hero.</summary>
 	public byte[] HeroState { get; set; } = [];
@@ -322,7 +377,7 @@ public sealed class SimState
 
 	public static int[] NoJobs()
 	{
-		var jobs = new int[MaxGoblins];
+		var jobs = new int[InitialGoblinCapacity];
 		Array.Fill(jobs, -1);
 		return jobs;
 	}
