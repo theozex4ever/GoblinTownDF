@@ -726,19 +726,19 @@ public partial class CarryDrawChecks : Node
 	// Each kind of icon draws whole inside the map, for a goblin in the open, in each corner and along each edge; the goblin's body is left showing.
 	async System.Threading.Tasks.Task EventIconCheck()
 	{
-		var spots = new[] { (-1, -1), (0, 0), (31, 0), (0, 31), (31, 31), (15, 0), (15, 31), (0, 15), (31, 15) };
+		// (10,10) is in the open: the starting cluster hems goblin 0 in, which puts its icon on its own body.
+		var spots = new[] { (10, 10), (0, 0), (31, 0), (0, 31), (31, 31), (15, 0), (15, 31), (0, 15), (31, 15) };
 		foreach (var kind in Enum.GetValues<EventIconKind>())
 		foreach (var (x, y) in spots)
 		{
 			var sim = Simulation.NewWorld(seed: 1);
 			var s = sim.State;
-			if (x >= 0)
-				(s.GoblinX[0], s.GoblinY[0]) = (x, y);
+			(s.GoblinX[0], s.GoblinY[0]) = (x, y);
 			var board = new EventIconBoard();
 			board.Observe([IncidentFor(kind, 0)], s);
 			var image = await Render(sim, icons: board);
 			var (_, rect) = LayoutOf(sim, board).Single();
-			var where = $"{kind} at ({s.GoblinX[0]},{s.GoblinY[0]})";
+			var where = $"{kind} at ({x},{y})";
 
 			Require(new Rect2(0, 0, image.GetWidth(), image.GetHeight()).Encloses(rect), $"{where}: the icon {rect} leaves the map.");
 			ExpectIcon(image, rect, kind, where);

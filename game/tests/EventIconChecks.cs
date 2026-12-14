@@ -227,23 +227,27 @@ public partial class EventIconChecks : Node
 		}
 	}
 
-	// Goblins sharing a tile, standing next to each other or two rows apart at the map's edge: every icon shows, none over another and, with
-	// room around them, none over a goblin. An icon whose place above is taken moves below.
+	// Goblins sharing a tile, standing next to each other or two rows apart at the map's edge: every icon shows. An icon beside its tile is over
+	// no icon and no goblin, and beside no other goblin; one whose place above is taken moves below. Where every place beside a tile is taken or
+	// runs along a neighbour, its row lies within the tile.
 	void OverlappingGoblins()
 	{
-		var cases = new[]
+		// Each arrangement, and the tile whose row has to lie on it.
+		var cases = new ((int X, int Y)[] Tiles, (int X, int Y)? OnOwnTile)[]
 		{
-			new[] { (10, 10), (10, 10), (10, 10) },
-			new[] { (10, 10), (10, 10), (10, 10), (10, 10), (10, 10), (10, 10), (10, 10) },
-			new[] { (10, 10), (11, 10), (10, 11), (11, 11) },
-			new[] { (10, 10), (10, 10), (11, 10), (11, 10), (12, 10) },
+			([(10, 10), (10, 10), (10, 10)], null),
+			([(10, 10), (10, 10), (10, 10), (10, 10), (10, 10), (10, 10), (10, 10)], null),
+			([(10, 10), (11, 10), (10, 11), (11, 11)], null),
+			// The middle pair's row is wider than its tile, so above or below it would run along both neighbours.
+			([(10, 10), (10, 10), (11, 10), (11, 10), (12, 10)], (11, 10)),
 			// The top row's icons drop below it, into the gap that the third row's icons reach up into.
-			new[] { (5, 0), (5, 2) },
-			new[] { (0, 0), (0, 0), (1, 0), (0, 2) },
+			([(5, 0), (5, 2)], null),
+			// The corner pair's row below would run along the goblin east of them.
+			([(0, 0), (0, 0), (1, 0), (0, 2)], (0, 0)),
 			// A scuffle from below: the instigator's icon must not sit on its victim.
-			new[] { (10, 11), (10, 10) },
+			([(10, 11), (10, 10)], null),
 		};
-		foreach (var tiles in cases)
+		foreach (var (tiles, onOwnTile) in cases)
 		{
 			_scenarios++;
 			var sim = Simulation.NewWorld(seed: 1);
@@ -265,11 +269,18 @@ public partial class EventIconChecks : Node
 			var map = new Rect2(0, 0, s.Width * WarrenView.CellSize, s.Height * WarrenView.CellSize);
 			for (var i = 0; i < laid.Count; i++)
 			{
+				var own = tiles[laid[i].Icon.Goblin];
 				Require(map.Encloses(laid[i].Rect), $"{where}: {laid[i].Rect} leaves the map.");
-				foreach (var (x, y) in tiles)
-					Require(!laid[i].Rect.Intersects(Cell(x, y)), $"{where}: goblin {laid[i].Icon.Goblin}'s icon covers the goblin at ({x},{y}).");
+				if (own == onOwnTile)
+					Require(Cell(own.X, own.Y).Encloses(laid[i].Rect), $"{where}: goblin {laid[i].Icon.Goblin}'s icon {laid[i].Rect} is not within its tile.");
+				else
+				{
+					Require(!laid[i].Rect.Intersects(Cell(own.X, own.Y)), $"{where}: goblin {laid[i].Icon.Goblin}'s icon covers its own goblin.");
+					NotAlongside(s, laid[i].Icon.Goblin, laid[i].Rect);
+				}
 				for (var j = 0; j < i; j++)
-					Require(!laid[i].Rect.Intersects(laid[j].Rect), $"{where}: icons {laid[i].Rect} and {laid[j].Rect} overlap.");
+					Require(own == onOwnTile && tiles[laid[j].Icon.Goblin] == own || !laid[i].Rect.Intersects(laid[j].Rect),
+						$"{where}: icons {laid[i].Rect} and {laid[j].Rect} overlap.");
 			}
 		}
 	}
@@ -294,41 +305,56 @@ public partial class EventIconChecks : Node
 		return (s, laid);
 	}
 
-	// Hemmed in on all four sides: the icon takes a corner of its own goblin's tile, and covers no neighbour.
+	// Hemmed in on all four sides, every corner runs along a neighbour's side, so the icon lies on its own goblin, clear of all four.
 	void HemmedInGoblin()
 	{
 		_scenarios++;
 		var (s, laid) = LayOut(Plus, 0);
 		var (rect, cell) = (laid[0].Rect, Cell(10, 10));
-		OverGoblin(s, 0, rect);
-		Require((rect.End.X < cell.Position.X || rect.Position.X > cell.End.X) && (rect.End.Y < cell.Position.Y || rect.Position.Y > cell.End.Y),
-			$"Hemmed in: goblin 0's icon {rect} is not at a corner of its tile {cell}.");
+		Require(cell.Encloses(rect), $"Hemmed in: goblin 0's icon {rect} is not on its own tile {cell}.");
+		NotAlongside(s, 0, rect);
+
+		// With the north empty, goblins to either side and at a shoulder do not push the icon off its usual place above.
+		var (open, above) = LayOut([(10, 10), (9, 10), (11, 10), (9, 9), (11, 9)], 0);
+		Require(above[0].Rect.End.Y == cell.Position.Y - EventIconLayout.Gap, $"North empty: goblin 0's icon {above[0].Rect} is not above its tile {cell}.");
+		OverGoblin(open, 0, above[0].Rect);
 	}
 
-	// The same, with the northern neighbour showing an icon too: each stays beside its own goblin.
+	// The same, with the northern neighbour showing an icon too: each touches or lies on its own goblin and runs beside no other.
 	void HemmedInNeighbours()
 	{
 		_scenarios++;
 		var (s, laid) = LayOut(Plus, 0, 1);
 		foreach (var (icon, rect) in laid)
-			OverGoblin(s, icon.Goblin, rect);
+		{
+			Require(rect.Intersects(Cell(s.GoblinX[icon.Goblin], s.GoblinY[icon.Goblin]).Grow(EventIconLayout.Gap + 1)), $"Hemmed in: goblin {icon.Goblin}'s icon {rect} is away from its tile.");
+			NotAlongside(s, icon.Goblin, rect);
+		}
 		Require(!laid[0].Rect.Intersects(laid[1].Rect), $"Hemmed in: icons {laid[0].Rect} and {laid[1].Rect} overlap.");
 	}
 
-	// With every side and corner taken, the icon lies on its own goblin, whatever else is already there; a row too wide for the tile is centred on it.
+	// With every side and corner taken, the icon lies on its own goblin, whatever else is already there. A row wider than the tile closes up to
+	// its width, the icons lapping over each other.
 	void SurroundedGoblin()
 	{
 		_scenarios++;
 		(int X, int Y)[] block = [(10, 10), (9, 9), (10, 9), (11, 9), (9, 10), (11, 10), (9, 11), (10, 11), (11, 11)];
 		var cell = Cell(10, 10);
-		var (_, laid) = LayOut(block, 0);
+		var (s, laid) = LayOut(block, 0);
 		Require(cell.Encloses(laid[0].Rect), $"Surrounded: goblin 0's icon {laid[0].Rect} is not on its own tile {cell}.");
+		NotAlongside(s, 0, laid[0].Rect);
 
-		var (_, pair) = LayOut([.. block, (10, 10)], 0, 9);
-		var row = pair[0].Rect.Merge(pair[1].Rect);
-		Require(row.Position.Y >= cell.Position.Y && row.End.Y <= cell.End.Y && Math.Abs(row.GetCenter().X - cell.GetCenter().X) <= 1,
-			$"Surrounded: the pair's row {row} is not centred on their tile {cell}.");
-		Require(!pair[0].Rect.Intersects(pair[1].Rect), "Surrounded: the pair's icons overlap each other.");
+		foreach (var sharing in new[] { 2, 3, 7 })
+		{
+			var shirking = new[] { 0 }.Concat(Enumerable.Range(block.Length, sharing - 1)).ToArray();
+			var (_, many) = LayOut([.. block, .. Enumerable.Repeat((10, 10), sharing - 1)], shirking);
+			var row = many.Select(l => l.Rect).Aggregate((a, b) => a.Merge(b));
+			Require(cell.Encloses(row) && Math.Abs(row.GetCenter().X - cell.GetCenter().X) <= 1,
+				$"Surrounded: the row of {sharing} {row} is not centred within their tile {cell}.");
+			Require(many.All(l => l.Rect.Position == l.Rect.Position.Floor()), $"Surrounded: a row of {sharing} is off the pixel grid.");
+			Require(many.Zip(many.Skip(1)).All(p => p.First.Rect.Position.X <= p.Second.Rect.Position.X) && many[0].Rect.Position.X < many[^1].Rect.Position.X,
+				$"Surrounded: the row of {sharing} is not spread in goblin order.");
+		}
 
 		// In the map's corners, and with an icon already lying on the tile.
 		var map = new Vector2(32, 32) * WarrenView.CellSize;
@@ -345,21 +371,18 @@ public partial class EventIconChecks : Node
 		}
 	}
 
-	// A pair in the map's corner with their one neighbour's icon in the way: the row lies on their own tile. It is wider than the tile and held
-	// inside the map, so here it laps onto the neighbour.
+	// A pair in the map's corner with their one neighbour's icon in the way: the row lies within their own tile, covering none of the neighbour.
 	void EdgePairBesideANeighbour()
 	{
 		_scenarios++;
 		var (s, laid) = LayOut([(31, 31), (30, 31), (31, 31)], 0, 1, 2);
-		var cell = Cell(31, 31);
-		var map = new Rect2(0, 0, s.Width * WarrenView.CellSize, s.Height * WarrenView.CellSize);
+		var (cell, west) = (Cell(31, 31), Cell(30, 31));
 		foreach (var (icon, rect) in laid)
 		{
-			Require(map.Encloses(rect), $"Edge pair: {rect} leaves the map.");
 			if (icon.Goblin == 1)
 				OverGoblin(s, 1, rect);
 			else
-				Require(rect.Position.Y >= cell.Position.Y && rect.End.Y <= cell.End.Y && rect.Intersects(cell), $"Edge pair: goblin {icon.Goblin}'s icon {rect} is not on its tile {cell}.");
+				Require(cell.Encloses(rect) && !rect.Intersects(west), $"Edge pair: goblin {icon.Goblin}'s icon {rect} is not within its tile {cell}.");
 		}
 	}
 
@@ -590,14 +613,24 @@ public partial class EventIconChecks : Node
 		finally { Dispose(main); }
 	}
 
-	// The icon is right beside its own goblin's tile (a side or a corner), not on it, and on no other goblin's.
+	// The icon is right beside its own goblin's tile (a side or a corner), not on it, and beside no other goblin's.
 	static void OverGoblin(SimState s, int goblin, Rect2 rect)
 	{
 		var cell = Cell(s.GoblinX[goblin], s.GoblinY[goblin]);
 		Require(!rect.Intersects(cell) && rect.Intersects(cell.Grow(EventIconLayout.Gap + 1)), $"Goblin {goblin}'s icon {rect} is not beside its tile {cell}.");
+		NotAlongside(s, goblin, rect);
+	}
+
+	// The icon neither covers another goblin's tile nor comes within the Gap of one. A tile shared with the owner is the owner's.
+	static void NotAlongside(SimState s, int goblin, Rect2 rect)
+	{
+		var cell = Cell(s.GoblinX[goblin], s.GoblinY[goblin]);
 		for (var g = 0; g < s.GoblinCount; g++)
-			if (s.GoblinZ[g] == s.GoblinZ[goblin])
-				Require(!rect.Intersects(Cell(s.GoblinX[g], s.GoblinY[g])), $"Goblin {goblin}'s icon {rect} covers goblin {g}.");
+		{
+			var other = Cell(s.GoblinX[g], s.GoblinY[g]);
+			if (s.GoblinZ[g] == s.GoblinZ[goblin] && other != cell)
+				Require(!rect.Grow(EventIconLayout.Gap + 1).Intersects(other), $"Goblin {goblin}'s icon {rect} runs alongside goblin {g}'s tile {other}.");
+		}
 	}
 
 	// The hover carries the words: the line shows for exactly as long as the icon does, names the scuffle's other goblin and the stolen supply,
