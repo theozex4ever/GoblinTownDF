@@ -127,6 +127,7 @@ public static class SimJson
 
 		ValidateHeroes(s);
 		ValidateCombat(s);
+		ValidateNerve(s);
 
 		// The structure is sound, so the Task rules can read it.
 		if (GoblinTasks.FindViolation(s) is { } violation)
@@ -212,6 +213,22 @@ public static class SimJson
 		Require(s.HeroHitTicks?.Length == s.HeroCount, $"HeroHitTicks must hold {s.HeroCount} entries.");
 		for (var h = 0; h < s.HeroCount; h++)
 			Require(s.HeroHitTicks![h] <= HealthRules.HitTicks, $"Hero {h} waits {s.HeroHitTicks[h]} ticks to hit, past {HealthRules.HitTicks}.");
+	}
+
+	// Runs once the Heroes have passed, as above.
+	static void ValidateNerve(SimState s)
+	{
+		Require(s.HeroNerve?.Length == s.HeroCount && s.HeroHealTicks?.Length == s.HeroCount,
+			$"HeroNerve and HeroHealTicks must hold {s.HeroCount} entries each.");
+		for (var h = 0; h < s.HeroCount; h++)
+		{
+			var nerve = s.HeroNerve![h];
+			Require(nerve <= NerveRules.Max, $"Hero {h} has Nerve {nerve}, past {NerveRules.Max}.");
+			Require(nerve > 0 || (HeroState)s.HeroState[h] != HeroState.Visiting, $"Hero {h} has no Nerve left and is still visiting.");
+			var beat = s.HeroHealTicks![h];
+			Require(beat < HealthRules.ClericHealTicks, $"Hero {h} has heal ticks {beat}, past {HealthRules.ClericHealTicks}.");
+			Require(beat == 0 || (HeroClass)s.HeroClass[h] == HeroClass.Cleric, $"Hero {h} is no Cleric but has heal ticks.");
+		}
 	}
 
 	static void Require(bool condition, string message)

@@ -244,6 +244,16 @@ public sealed class SimState
 	/// over at the next tick.
 	/// </summary>
 	public byte[] HeroLootTicks { get; set; } = [];
+	// ---- Nerve and the Cleric's beat
+
+	/// <summary>
+	/// Nerve per Hero, 0 to <see cref="NerveRules.Max"/>: it only goes down, through <see cref="NerveSystem"/>. At 0 a Hero still up is Routed,
+	/// and so Leaving.
+	/// </summary>
+	public byte[] HeroNerve { get; set; } = [];
+	/// <summary>Ticks a standing Cleric has counted towards its next healing, below <see cref="HealthRules.ClericHealTicks"/>; 0 on every other Hero.</summary>
+	public byte[] HeroHealTicks { get; set; } = [];
+
 	/// <summary>Units in a Hero's sack.</summary>
 	public int SackTotal(int hero) => HeroSackGrog[hero] + HeroSackGrub[hero];
 	/// <summary>The edge of z0 the Party arrived from and leaves by. Meaningful only once <see cref="HeroCount"/> is above 0.</summary>

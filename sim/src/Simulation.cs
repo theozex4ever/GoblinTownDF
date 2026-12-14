@@ -219,6 +219,14 @@ public sealed class Simulation
 		return drained;
 	}
 
+	// One tick, in this order. It decides outcomes, so a change to it changes what a save and its command log replay.
+	//  1. Goblin Need drain, goblin healing, Chaos, farms, then goblin Jobs.
+	//  2. Hero steps. A Spike or a fall drains Nerve as it happens, and a Hero it breaks sets off home at once.
+	//  3. Hits, so they land where goblins and Heroes end the tick.
+	//  4. The Cleric heals what this tick hurt.
+	//  5. The outnumbered Nerve drain, so this tick's dead outnumber nobody. A Hero it breaks sets off on the next Hero step.
+	//  6. The arrival, last, so a Party that comes on its own starts where a summoned one does: standing on its edge, its first
+	//     Hits and healing count on the next tick. It counts the stores as this tick's Jobs, Looting and Hits left them.
 	void Step()
 	{
 		State.Tick++;
@@ -229,10 +237,9 @@ public sealed class Simulation
 		_jobs.Step(State, _events);
 		if (_heroes.Step(State))
 			RecheckReachability();
-		// Hits come last, so they land where goblins and Heroes end the tick.
 		CombatSystem.Step(State, _jobs, _events);
-		// The arrival comes after the Hits, so a Party that comes on its own starts where a summoned one does: standing on its
-		// edge, its first Hits on the next tick. It counts the stores as this tick's Jobs, Looting and Hits left them.
+		ClericSystem.Heal(State);
+		NerveSystem.Step(State);
 		_heroes.Lure(State, _events);
 	}
 }
