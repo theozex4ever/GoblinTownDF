@@ -35,6 +35,7 @@ namespace Goblins.Sim;
 /// A Hit ends any Task through <see cref="Interrupt"/>, and the goblin looks again on its next turn.
 /// A Grunt with a Hero near, or hit by one, leaves any Task for Fleeing and keeps whatever it carries (<see cref="BeginFlee"/>). It is Cornered while no step
 /// would get it farther off, and <see cref="StopFleeing"/> sends it back to Carrying, if its hands are full, or Idle.
+/// A Brute with a Hero to go after leaves any Task for Attacking, naming that Hero in <see cref="SimState.GoblinHeroTarget"/>, and a Hit does not end it.
 /// Death is the last transition: <see cref="Die"/> leaves a goblin Idle and holding nothing for the rest of the run.
 /// A new Task is added here and nowhere else. Movement along a path stays in <see cref="JobSystem"/>,
 /// which only counts <see cref="SimState.GoblinStepTicks"/>.
@@ -356,7 +357,7 @@ public static class GoblinTasks
 	public static void BeginShirk(SimState s, int g, int dropTile)
 	{
 		var task = (GoblinTask)s.GoblinTask[g];
-		if (IsSatisfyingTask(task) || IsActingOutTask(task))
+		if (IsSatisfyingTask(task) || IsActingOutTask(task) || task == GoblinTask.Attacking)
 			throw new InvalidOperationException($"Goblin {g} is {task} and cannot begin to shirk.");
 		BeginNeedTask(s, g, dropTile, GoblinTask.Shirking);
 	}
@@ -370,7 +371,7 @@ public static class GoblinTasks
 	public static void BeginTheft(SimState s, int g, int source, Material supply, int destination, int dropTile, bool atSource)
 	{
 		var task = (GoblinTask)s.GoblinTask[g];
-		if (IsSatisfyingTask(task) || IsActingOutTask(task))
+		if (IsSatisfyingTask(task) || IsActingOutTask(task) || task == GoblinTask.Attacking)
 			throw new InvalidOperationException($"Goblin {g} is {task} and cannot begin to steal.");
 		if (supply is not (Material.Grub or Material.Grog))
 			throw new ArgumentOutOfRangeException(nameof(supply), supply, "A thief takes Grub or Grog.");
@@ -514,7 +515,7 @@ public static class GoblinTasks
 	public static void BeginPursuit(SimState s, int g, int target, int dropTile)
 	{
 		var task = (GoblinTask)s.GoblinTask[g];
-		if (IsSatisfyingTask(task) || IsActingOutTask(task))
+		if (IsSatisfyingTask(task) || IsActingOutTask(task) || task == GoblinTask.Attacking)
 			throw new InvalidOperationException($"Goblin {g} is {task} and cannot begin a pursuit.");
 		if (target == g || target < 0 || target >= s.GoblinCount || s.IsDead(target))
 			throw new ArgumentOutOfRangeException(nameof(target), target, "A pursuit needs another goblin as its target.");
@@ -541,7 +542,7 @@ public static class GoblinTasks
 		if ((GoblinTask)s.GoblinTask[instigator] != GoblinTask.Pursuing || s.GoblinFightPartner[instigator] != victim)
 			throw new InvalidOperationException($"Goblin {instigator} is not pursuing goblin {victim}.");
 		var task = (GoblinTask)s.GoblinTask[victim];
-		if (IsSatisfyingTask(task) || IsActingOutTask(task))
+		if (IsSatisfyingTask(task) || IsActingOutTask(task) || task == GoblinTask.Attacking)
 			throw new InvalidOperationException($"Goblin {victim} is {task} and cannot be set upon.");
 		BeginNeedTask(s, victim, victimDropTile, GoblinTask.Scuffled);
 		s.GoblinFightPartner[victim] = instigator;
@@ -615,6 +616,33 @@ public static class GoblinTasks
 		s.GoblinFightTicks = new ushort[SimState.InitialGoblinCapacity];
 	}
 
+	// ---- Attacking Heroes
+
+	/// <summary>
+	/// Any Task → Attacking Hero <paramref name="hero"/>: a Brute turns on the Party. Whatever it was doing ends as a Hit ends it, a carried unit going
+	/// down on <paramref name="dropTile"/> first. A goblin with nowhere legal for its unit is not passed here.
+	/// </summary>
+	public static void BeginAttack(SimState s, int g, int hero, int dropTile)
+	{
+		if ((GoblinTask)s.GoblinTask[g] == GoblinTask.Attacking)
+			throw new InvalidOperationException($"Goblin {g} is already attacking; it retargets instead.");
+		BeginNeedTask(s, g, dropTile, GoblinTask.Attacking);
+		Retarget(s, g, hero);
+	}
+
+	/// <summary>Attacking → Attacking Hero <paramref name="hero"/>. A walk already begun carries on, toward the new Hero.</summary>
+	public static void Retarget(SimState s, int g, int hero)
+	{
+		if ((GoblinTask)s.GoblinTask[g] != GoblinTask.Attacking)
+			throw new InvalidOperationException($"Goblin {g} is not attacking.");
+		if (hero < 0 || hero >= s.HeroCount)
+			throw new ArgumentOutOfRangeException(nameof(hero), hero, "No such Hero.");
+		s.GoblinHeroTarget[g] = hero;
+	}
+
+	/// <summary>Gives a new world its attack array: no goblin after a Hero.</summary>
+	public static void StartAttacks(SimState s) => s.GoblinHeroTarget = SimState.NoJobs();
+
 	/// <summary>Gives a new world its theft arrays: no goblin stealing, nothing chosen.</summary>
 	public static void StartThefts(SimState s)
 	{
@@ -636,6 +664,7 @@ public static class GoblinTasks
 		s.GoblinFightTicks = SimState.Grown(s.GoblinFightTicks, capacity);
 		s.GoblinTheftDestination = SimState.Grown(s.GoblinTheftDestination, capacity, -1);
 		s.GoblinTheftSupply = SimState.Grown(s.GoblinTheftSupply, capacity);
+		s.GoblinHeroTarget = SimState.Grown(s.GoblinHeroTarget, capacity, -1);
 	}
 
 	/// <summary>Recovering → Idle: the goblin has rested its full time. Its cooldown, started with the scuffle, runs on.</summary>
@@ -712,6 +741,7 @@ public static class GoblinTasks
 		s.GoblinFightTicks[g] = 0;
 		s.GoblinTheftDestination[g] = -1;
 		s.GoblinTheftSupply[g] = (byte)Material.None;
+		s.GoblinHeroTarget[g] = -1;
 		s.GoblinTask[g] = (byte)task;
 		if (before is GoblinTask.Shirking or GoblinTask.Pursuing or GoblinTask.Scuffling or GoblinTask.Scuffled || IsTheftTask(before))
 			s.GoblinActCooldown[g] = ChaosRules.CooldownTicks;
@@ -851,6 +881,7 @@ public static class GoblinTasks
 		s.GoblinFightTicks[g] = 0;
 		s.GoblinTheftDestination[g] = -1;
 		s.GoblinTheftSupply[g] = (byte)Material.None;
+		s.GoblinHeroTarget[g] = -1;
 	}
 
 	/// <summary>
@@ -1010,6 +1041,8 @@ public static class GoblinTasks
 				return fightViolation;
 			if (FindTheftViolation(s, g, task) is { } theftViolation)
 				return theftViolation;
+			if (FindAttackViolation(s, g, task) is { } attackViolation)
+				return attackViolation;
 
 			var job = s.GoblinJobTile[g];
 			var wanderTile = s.GoblinWanderTile[g];
@@ -1134,7 +1167,9 @@ public static class GoblinTasks
 
 				case GoblinTask.Fleeing:
 				case GoblinTask.Cornered:
-					if ((Role)s.GoblinRole[g] != Role.Grunt)
+				case GoblinTask.Attacking:
+					// Only a Grunt flees; that only a Brute attacks is FindAttackViolation's.
+					if (IsFleeTask(task) && (Role)s.GoblinRole[g] != Role.Grunt)
 						return $"Goblin {g} is {task} but is no Grunt.";
 					if (job != -1)
 						return $"Goblin {g} is not working but holds job tile {job}.";
@@ -1180,6 +1215,17 @@ public static class GoblinTasks
 		return null;
 	}
 
+	// The first broken rule of a goblin's Hero target, or null. Only a Brute attacks, and it names one of the Party's Heroes while it does; no one else names any.
+	static string? FindAttackViolation(SimState s, int g, GoblinTask task)
+	{
+		var hero = s.GoblinHeroTarget[g];
+		if (task != GoblinTask.Attacking)
+			return hero == -1 ? null : $"Goblin {g} is {task} but is after Hero {hero}.";
+		if ((Role)s.GoblinRole[g] != Role.Brute)
+			return $"Goblin {g} is Attacking but is no Brute.";
+		return hero >= 0 && hero < s.HeroCount ? null : $"Goblin {g} is Attacking Hero {hero}, and there is no such Hero.";
+	}
+
 	// The first broken rule of a dead goblin, or null: it is Idle and has nothing on, so no system finds it holding anything.
 	static string? FindDeadViolation(SimState s, int g, GoblinTask task)
 	{
@@ -1195,6 +1241,8 @@ public static class GoblinTasks
 			return $"Goblin {g} is dead but still in a fight.";
 		if (s.GoblinTheftDestination[g] != -1 || (Material)s.GoblinTheftSupply[g] != Material.None)
 			return $"Goblin {g} is dead but still stealing.";
+		if (s.GoblinHeroTarget[g] != -1)
+			return $"Goblin {g} is dead but still after a Hero.";
 		return null;
 	}
 

@@ -112,7 +112,7 @@ public static class ChaosSystem
 			unmet++;
 	}
 
-	/// <summary>True when a goblin may begin to act out now: enough Chaos, no cooldown, and not already satisfying a Need, sleeping, shirking or in a fight.</summary>
+	/// <summary>True when a goblin may begin to act out now: enough Chaos, no cooldown, and not already satisfying a Need, sleeping, shirking, in a fight or attacking a Hero.</summary>
 	public static bool CanActOut(SimState s, int goblin)
 	{
 		var task = (GoblinTask)s.GoblinTask[goblin];
@@ -121,6 +121,7 @@ public static class ChaosSystem
 			&& s.GoblinActCooldown[goblin] == 0
 			&& !GoblinTasks.IsFleeTask(task)
 			&& !GoblinTasks.IsSatisfyingTask(task)
-			&& !GoblinTasks.IsActingOutTask(task);
+			&& !GoblinTasks.IsActingOutTask(task)
+			&& task != GoblinTask.Attacking;
 	}
 }

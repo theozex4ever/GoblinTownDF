@@ -124,6 +124,12 @@ public class RosterTests
 		var grunts = Simulation.NewWorld(seed: 11);
 		Array.Fill(grunts.State.GoblinRole, (byte)Role.Grunt);
 		var acted = new bool[SimState.InitialGoblinCapacity];
+		// The run's one Party comes and goes before the first tick, so these stores draw none later and every tick is peacetime.
+		foreach (var sim in new[] { roster, grunts })
+		{
+			sim.Apply(new SummonHeroes());
+			Array.Fill(sim.State.HeroState, (byte)HeroState.Gone);
+		}
 
 		var next = 0;
 		for (var tick = 0; tick < 6000; tick++)

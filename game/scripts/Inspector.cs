@@ -101,6 +101,7 @@ public static class Inspector
 		var mood = task == GoblinTask.Sleeping ? "Fast asleep. Hunger and thirst may take a number."
 			: task == GoblinTask.Fleeing ? "Has made a tactical decision, at considerable speed."
 			: task == GoblinTask.Cornered ? "Has run out of warren. The Hero now faces one very small fist."
+			: task == GoblinTask.Attacking ? "Has found a problem, and means to solve it by hitting it."
 			: shirking ? "Has withdrawn labour. The principle is very important, and so is the floor."
 			: task is GoblinTask.Pursuing or GoblinTask.Scuffling ? "Has a grievance and a target. Dignity is taking cover."
 			: task == GoblinTask.Scuffled ? "Was minding its work. The work has been rudely interrupted."
@@ -168,6 +169,7 @@ public static class Inspector
 			GoblinTask.Fleeing when carried != Material.None => $"Legging it from {Pursuer(s, position)}, still clutching the {Word(carried)}",
 			GoblinTask.Fleeing => $"Legging it from {Pursuer(s, position)}",
 			GoblinTask.Cornered => $"Cornered by {Pursuer(s, position)}, and punching upwards",
+			GoblinTask.Attacking => AttackWords(s, goblin),
 			var task => task.ToString(),
 		};
 	}
@@ -177,6 +179,16 @@ public static class Inspector
 	{
 		var hero = FleeRules.NearestHero(s, tile);
 		return hero < 0 ? "somebody large" : $"the {(HeroClass)s.HeroClass[hero]}";
+	}
+
+	// What an Attacking Brute is about: the Hero it is after, by class. That Hero may have gone since the Brute last looked, at the end of a tick.
+	static string AttackWords(SimState s, int goblin)
+	{
+		var hero = s.GoblinHeroTarget[goblin];
+		if (!HeroSystem.IsUp(s, hero))
+			return "Looking round for someone else to hit";
+		var heroClass = (HeroClass)s.HeroClass[hero];
+		return CombatSystem.InReach(s, goblin, hero) ? $"Hitting the {heroClass}, with conviction" : $"Stomping off to hit the {heroClass}";
 	}
 
 	// The supply a thief set out to take.

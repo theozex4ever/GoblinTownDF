@@ -259,6 +259,12 @@ public sealed class SimState
 	public int SackTotal(int hero) => HeroSackGrog[hero] + HeroSackGrub[hero];
 	/// <summary>The edge of z0 the Party arrived from and leaves by. Meaningful only once <see cref="HeroCount"/> is above 0.</summary>
 	public MapEdge PartyEdge { get; set; }
+	/// <summary>
+	/// The tick the warning of the Party showed, which commits its arrival <see cref="HeroRules.WarningTicks"/> later; 0 while
+	/// none has, and for good when a summoned Party came first. -1 until a world fills it, so a save written before the warning
+	/// existed is rejected.
+	/// </summary>
+	public long PartyWarningTick { get; set; } = -1;
 	/// <summary>The tick the Party arrived on, 0 while none has. It leaves <see cref="HeroRules.StayTicks"/> ticks later.</summary>
 	public long PartyArrivalTick { get; set; }
 
@@ -269,6 +275,12 @@ public sealed class SimState
 
 	/// <summary>Ticks until each goblin may hit again, kept as <see cref="HeroHitTicks"/> is. Empty until a world fills it, like <see cref="GoblinChaos"/>.</summary>
 	public byte[] GoblinHitTicks { get; set; } = [];
+	/// <summary>
+	/// The Hero an Attacking Brute is after, by Hero index, or -1 while a goblin is not Attacking. It only ever names a Hero (ADR 0006). The Hero may
+	/// have gone down or left since the Brute last looked, earlier in the same tick. Change through <see cref="GoblinTasks"/> only.
+	/// Empty until a world fills it, like <see cref="GoblinChaos"/>.
+	/// </summary>
+	public int[] GoblinHeroTarget { get; set; } = [];
 
 	/// <summary>The per-goblin meter of a Need.</summary>
 	public byte[] MeterOf(Need need) => need switch

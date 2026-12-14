@@ -5,8 +5,9 @@ namespace Goblins.Sim;
 /// A fighter with an enemy on its own tile or an orthogonal neighbour of it, on its level, lands a fixed Hit, then waits
 /// <see cref="HealthRules.HitTicks"/> ticks; there are no misses and nothing is drawn from the Rng. Heroes' goals only decide where they walk.
 /// Order is fixed: Heroes hit first, in index order, then goblins in index order. A Hero with several goblins in reach hits the lowest
-/// index, and one killed is out of reach for every Hero after, and hits no more. Of goblins only a Cornered Grunt hits, the lowest-indexed
-/// Hero still up in its reach, and a Hero it Downs is out of reach for every goblin after.
+/// index, and one killed is out of reach for every Hero after, and hits no more.
+/// Goblins then take their turns in one index order, Brutes and Grunts together: only an Attacking Brute or a Cornered Grunt hits, the lowest-indexed
+/// Hero still up in its reach, and a Hero one of them Downs is out of reach for every goblin after. Both wait on the one timer, <see cref="SimState.GoblinHitTicks"/>.
 /// </summary>
 public static class CombatSystem
 {
@@ -60,14 +61,21 @@ public static class CombatSystem
 				continue;
 			if (s.GoblinHitTicks[g] > 0)
 				s.GoblinHitTicks[g]--;
-			if (s.GoblinHitTicks[g] > 0 || (GoblinTask)s.GoblinTask[g] != GoblinTask.Cornered)
+			// ---- The one goblin Hit rule: the Task says whether the goblin fights, and how hard.
+			var hit = (GoblinTask)s.GoblinTask[g] switch
+			{
+				GoblinTask.Attacking => HealthRules.BruteHit,
+				GoblinTask.Cornered => HealthRules.GruntHit,
+				_ => 0,
+			};
+			if (s.GoblinHitTicks[g] > 0 || hit == 0)
 				continue;
 
 			var enemy = EnemyInReach(s, g);
 			if (enemy < 0)
 				continue;
 			s.GoblinHitTicks[g] = HealthRules.HitTicks;
-			HeroSystem.Damage(s, enemy, HealthRules.GruntHit);
+			HeroSystem.Damage(s, enemy, hit);
 		}
 	}
 }

@@ -237,6 +237,28 @@ public partial class CombatTests
 		Assert.Equal(HealthRules.ClericHealth, s.HeroHealth[Cleric]);
 	}
 
+	// The one goblin Hit rule: Brutes and cornered Grunts take one index order, and a Hero one of them Downs is out of reach for the next.
+	[Theory]
+	[InlineData(0, 0)] // the Brute goes first and Downs it, so the Grunt never hits
+	[InlineData(1, HealthRules.HitTicks)] // the Grunt goes first, leaving the Brute enough to finish
+	public void A_Brute_and_a_cornered_Grunt_hit_in_goblin_index_order(int brute, int otherTimer)
+	{
+		var grunt = 1 - brute;
+		var sim = Field(grunt == 0 ? [(10, 10), (12, 10)] : [(12, 10), (10, 10)]);
+		var s = sim.State;
+		(s.GoblinRole[brute], s.GoblinHealth[brute]) = ((byte)Role.Brute, HealthRules.BruteHealth);
+		Wall(sim, (9, 10), (10, 9), (10, 11));
+		Arrive(sim, 11, 10, Cleric);
+		s.HeroHealth[Cleric] = HealthRules.BruteHit;
+
+		RunTicks(sim, 1);
+
+		Assert.Equal((GoblinTask.Attacking, GoblinTask.Cornered), (TaskOf(s, brute), TaskOf(s, grunt)));
+		Assert.Equal(HeroState.Downed, (HeroState)s.HeroState[Cleric]);
+		Assert.Equal(HealthRules.HitTicks, s.GoblinHitTicks[0]);
+		Assert.Equal(otherTimer, s.GoblinHitTicks[1]);
+	}
+
 	[Fact]
 	public void A_cornered_Grunt_runs_again_once_the_Hero_leaves_it_a_way()
 	{

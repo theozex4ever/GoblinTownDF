@@ -8,7 +8,7 @@ using Material = Goblins.Sim.Material;
 namespace AThousandGoblinsDeep;
 
 /// <summary>
-/// The Heroes through the bridge: the summon key, the hover and the Inspector panel, and how the map draws them. The pixel
+/// The Heroes through the bridge: the summon key, the Party coming on its own, the hover and the Inspector panel, and how the map draws them. The pixel
 /// checks need a real renderer: under --headless they are reported as skipped, not passed.
 /// </summary>
 public partial class HeroChecks : Node
@@ -20,9 +20,12 @@ public partial class HeroChecks : Node
 		try
 		{
 			SummonKeyCheck();
+			await ArrivalCheck(new Vector2I(1280, 720));
+			await ArrivalCheck(new Vector2I(1152, 660));
 			HoverCheck();
 			PanelCheck();
 			SackCheck();
+			BruteTargetCheck();
 			NerveCheck();
 			BodyLayoutCheck();
 			SharedTileCheck();
@@ -61,6 +64,117 @@ public partial class HeroChecks : Node
 			Key(main, Godot.Key.I);
 			Require(s.HeroCount == 3 && s.HeroTile.SequenceEqual(tiles), "A second summons brought more Heroes.");
 		});
+	}
+
+	// A provisioned warren draws the Party with no summon key: the warning line, then the banner and Speed 1×, with the clock
+	// running and the view left alone. Both lines fit the top bar beside the pause cue, which keeps its height.
+	async Task ArrivalCheck(Vector2I size)
+	{
+		var viewport = new SubViewport { Size = size };
+		AddChild(viewport);
+		var main = new Main();
+		viewport.AddChild(main);
+		// Only this check drives the clock, so a slow frame cannot move the run on.
+		main.SetProcess(false);
+		try
+		{
+			var view = main.View;
+			var sim = view.Sim!;
+			var s = sim.State;
+			// The warren as a player would have it: Grub and Grog stored on Piles. No goblins, so nothing is eaten on the way.
+			s.GoblinCount = 0;
+			Array.Clear(s.TileItems);
+			sim.Apply(new PaintPile(0, 4, 4, 5, 4));
+			s.AddItems(s.TileIndex(4, 4, 0), Goblins.Sim.Material.Grub, 30);
+			s.AddItems(s.TileIndex(5, 4, 0), Goblins.Sim.Material.Grog, 30);
+			sim.RecheckReachability();
+			Key(main, Godot.Key.Key4);
+			await Settle();
+
+			var level = main.DepthText;
+			var origin = view.GlobalPosition;
+			var (position, scale) = (view.Position, view.Scale);
+			var barHeight = TopBarRect(main).Size.Y;
+			Require(main.NewsText == "", $"A new warren already has news: '{main.NewsText}'.");
+
+			// One tick at 4×: the warning.
+			main._Process(0.025);
+			await Settle();
+			Require(main.NewsText == TopBar.WarningLine && s.HeroCount == 0, $"The first tick of a full larder reads '{main.NewsText}'.");
+			Require(s.Speed == 4, "The warning slowed the game.");
+			Fits(main.NewsBanner, TopBar.WarningLine, size);
+			await Capture(viewport, $"warning-{size.X}");
+
+			// Paused, the warning and the pause cue are both whole.
+			Key(main, Godot.Key.Space);
+			await Settle();
+			Require(main.NewsText == TopBar.WarningLine && main.PausedText == TopBar.PausedLine, "Pausing hid the warning or the pause cue.");
+			Fits(main.NewsBanner, TopBar.WarningLine, size);
+			Fits(main.PausedBanner, TopBar.PausedLine, size);
+			Require(TopBarRect(main).Size.Y == barHeight && view.GlobalPosition == origin, "Two cues grew the top bar and moved the map.");
+			Key(main, Godot.Key.Space);
+
+			// Up to the last tick before arrival, the warning holds even with the larder emptied.
+			Array.Clear(s.TileItems);
+			sim.RecheckReachability();
+			for (var tick = 0; tick < HeroRules.WarningTicks - 1; tick++)
+				main._Process(0.025);
+			Require(main.NewsText == TopBar.WarningLine && s.HeroCount == 0 && s.Speed == 4, $"One tick early, the top bar reads '{main.NewsText}'.");
+			main._Process(0.025);
+			await Settle();
+			Require(s.HeroCount == 3 && main.NewsText == TopBar.ArrivalLine, $"The Party's arrival reads '{main.NewsText}'.");
+			Require(s.Speed == 1 && !s.Paused, $"On arrival the game is at {s.Speed}×, paused {s.Paused}.");
+			var speeds = main.FindChildren("Speed?", nameof(Button), recursive: true, owned: false).Cast<Button>().ToList();
+			Require(speeds.Count == 3 && speeds.Single(button => button.ButtonPressed).Name == "Speed1", "The top bar does not show Speed 1×.");
+			Require(main.DepthText == level && view.GlobalPosition == origin && view.Position == position && view.Scale == scale, "The arrival moved the view.");
+			Fits(main.NewsBanner, TopBar.ArrivalLine, size);
+			await Capture(viewport, $"arrival-{size.X}");
+
+			// A save taken now shows the banner again, and no second Party comes.
+			var loaded = SimJson.Deserialize(SimJson.Serialize(sim));
+			var bar = new TopBar();
+			bar.Sync(loaded.State, 0);
+			Require(bar.NewsText == TopBar.ArrivalLine, "A loaded save lost the arrival banner.");
+			bar.Free();
+
+			// The banner goes once no Hero is up.
+			for (var h = 0; h < s.HeroCount; h++)
+				HeroSystem.Damage(s, h, 100);
+			Key(main, Godot.Key.Space);
+			Require(main.NewsText == "" && main.PausedText == TopBar.PausedLine, $"With every Hero Downed the top bar still reads '{main.NewsText}'.");
+		}
+		finally
+		{
+			RemoveChild(viewport);
+			viewport.Free();
+		}
+	}
+
+	static Rect2 TopBarRect(Main main) => ((Control)main.NewsBanner.GetParent().GetParent()).GetGlobalRect();
+
+	static void Fits(Label label, string line, Vector2I size)
+	{
+		var rect = label.GetGlobalRect();
+		var width = label.GetThemeFont("font").GetStringSize(line, HorizontalAlignment.Left, -1, label.GetThemeFontSize("font_size")).X;
+		Require(label.IsVisibleInTree() && rect.Size.X >= width && rect.End.X <= size.X + 0.5f && rect.Position.Y >= 0,
+			$"'{line}' is clipped or off screen at {size.X}x{size.Y}: {rect}, and the line needs {width} px.");
+	}
+
+	async Task Settle()
+	{
+		for (var frame = 0; frame < 3; frame++)
+			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+	}
+
+	static async Task Capture(SubViewport viewport, string name)
+	{
+		var captures = OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR");
+		if (captures == "" || DisplayServer.GetName() == "headless")
+			return;
+		viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+		await viewport.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+		System.IO.Directory.CreateDirectory(captures);
+		viewport.GetTexture().GetImage().SavePng(System.IO.Path.Combine(captures, $"{name}.png"));
 	}
 
 	// Hovering a Hero shows its class, goal and Health, beside any goblin sharing the tile.
@@ -171,6 +285,40 @@ public partial class HeroChecks : Node
 		Require(summary.Loose(Material.Grog) == 3 && summary.Loose(Material.Grub) == 1, "The spilled sack is not counted as loose.");
 		RemoveChild(panel);
 		panel.Free();
+	}
+
+	// The Inspector names the Hero a Brute is after, on the way there, in reach and once that Hero has fallen.
+	void BruteTargetCheck()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		const int brute = 5;
+		sim.Apply(new SummonHeroes());
+		HeroSystem.Damage(s, Knight, 100);
+		HeroSystem.Damage(s, Rogue, 100);
+		// The Cleric stands alone, well away, with no one to walk after.
+		s.HeroTile[Cleric] = s.TileIndex(25, 25, 0);
+		sim.RecheckReachability();
+
+		GoblinReading Read() => Inspector.Inspect(s, s.TileIndex(s.GoblinX[brute], s.GoblinY[brute], s.GoblinZ[brute])).Goblins
+			.Single(goblin => goblin.Title.StartsWith(GoblinNames.For(brute)));
+
+		Require(sim.Advance(0.1) == 1, "The sim did not tick.");
+		var reading = Read();
+		Require(reading.Doing == "Stomping off to hit the Cleric" && reading.Note.Contains("hitting"), $"A Brute on its way reads '{reading.Doing}' and '{reading.Note}'.");
+
+		s.HeroTile[Cleric] = s.TileIndex(s.GoblinX[brute], s.GoblinY[brute], s.GoblinZ[brute]);
+		Require(Read().Doing == "Hitting the Cleric, with conviction", $"A Brute in reach reads '{Read().Doing}'.");
+
+		var panel = new InspectorPanel();
+		AddChild(panel);
+		panel.Show(Inspector.Inspect(s, s.HeroTile[Cleric]));
+		Require(panel.EntryCount > 0 && panel.HeroEntries.Count() == 1, "The Brute and its Hero are not both shown.");
+		RemoveChild(panel);
+		panel.Free();
+
+		HeroSystem.Damage(s, Cleric, 100);
+		Require(Read().Doing == "Looking round for someone else to hit", $"A Brute whose Hero has fallen reads '{Read().Doing}'.");
 	}
 
 	// Hovering shows a Hero's Nerve, in the panel too, and a fleeing Hero reads as one.

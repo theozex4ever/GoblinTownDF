@@ -200,6 +200,12 @@ public sealed partial class JobSystem
 			// A Grunt with a Hero close by runs, and leaves its Cravings and its Chaos for later.
 			if (TryFlee(s, g))
 				continue;
+			// A Brute with a Hero to go after has no time for Cravings or Chaos.
+			if (TryAttack(s, g))
+			{
+				Attack(s, g);
+				continue;
+			}
 			TryCraving(s, g);
 			TryActOut(s, g, events);
 			var task = (GoblinTask)s.GoblinTask[g];

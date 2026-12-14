@@ -135,6 +135,8 @@ public enum GoblinTask : byte
 	/// <summary>Carrying the Stone to the claimed Spike tile.</summary>
 	BringingStone,
 	SettingSpike,
+	/// <summary>A Brute going after the Hero it targets and hitting it, while one it can reach is in the warren.</summary>
+	Attacking,
 	/// <summary>A Grunt running from a Hero close by on its level, a step at a time, keeping whatever it carries.</summary>
 	Fleeing,
 	/// <summary>A fleeing Grunt with no step that gets it farther away: it stays put and hits a Hero in reach.</summary>
