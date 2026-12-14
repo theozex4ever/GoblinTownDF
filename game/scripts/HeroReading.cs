@@ -18,7 +18,7 @@ public static class HeroReadings
 			if (s.HeroTile[h] != tile || (HeroState)s.HeroState[h] == HeroState.Gone)
 				continue;
 			var heroClass = (HeroClass)s.HeroClass[h];
-			heroes.Add(new HeroReading(heroClass, $"{heroClass}, Hero", GoalWords(s, h), s.HeroHealth[h], HeroRules.MaxHealth(heroClass)));
+			heroes.Add(new HeroReading(heroClass, $"{heroClass}, Hero", GoalWords(s, h), s.HeroHealth[h], HealthRules.MaxOf(heroClass)));
 		}
 		return heroes;
 	}
@@ -44,7 +44,7 @@ public static class HeroReadings
 		if (target == hero)
 			return "Standing still, being the most hurt of all.";
 		var followed = (HeroClass)s.HeroClass[target];
-		return s.HeroHealth[target] < HeroRules.MaxHealth(followed)
+		return s.HeroHealth[target] < HealthRules.MaxOf(followed)
 			? $"Hurrying after the {followed}, who is hurt."
 			: $"Trailing the {followed}, in case of bruises.";
 	}

@@ -113,15 +113,15 @@ public static class NeedsSystem
 	{
 		if (s.Tick % NeedRules.GrubDrainTicks == 0)
 			for (var g = 0; g < s.GoblinCount; g++)
-				if (s.GoblinGrub[g] > 0)
+				if (!s.IsDead(g) && s.GoblinGrub[g] > 0)
 					s.GoblinGrub[g]--;
 		if (s.Tick % NeedRules.GrogDrainTicks == 0)
 			for (var g = 0; g < s.GoblinCount; g++)
-				if (s.GoblinGrog[g] > 0)
+				if (!s.IsDead(g) && s.GoblinGrog[g] > 0)
 					s.GoblinGrog[g]--;
 		if (s.Tick % NeedRules.SleepDrainTicks == 0)
 			for (var g = 0; g < s.GoblinCount; g++)
-				if (s.GoblinSleep[g] > 0 && (GoblinTask)s.GoblinTask[g] != GoblinTask.Sleeping)
+				if (!s.IsDead(g) && s.GoblinSleep[g] > 0 && (GoblinTask)s.GoblinTask[g] != GoblinTask.Sleeping)
 					s.GoblinSleep[g]--;
 	}
 

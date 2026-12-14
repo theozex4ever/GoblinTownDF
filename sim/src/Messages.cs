@@ -60,6 +60,16 @@ public sealed record PausedChanged(bool Paused) : SimEvent;
 
 public sealed record SpeedChanged(int Speed) : SimEvent;
 
+/// <summary>What killed a goblin. Only violence kills: starving only slows.</summary>
+public enum DeathCause : byte
+{
+	HeroHit,
+	Spike,
+}
+
+/// <summary>A goblin was Downed and died; it leaves no corpse. A transient fact for the view; nothing is logged.</summary>
+public sealed record GoblinDied(int Goblin, DeathCause Cause) : SimEvent;
+
 /// <summary>A tile was dug out. It carries the material the tile is made of; P2 turns that into hauling.</summary>
 public sealed record TileDug(int X, int Y, int Z, Material Material) : SimEvent;
 
