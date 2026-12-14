@@ -487,6 +487,23 @@ public partial class CombatTests
 		Assert.Equal(-1, s.GoblinHeroTarget[0]);
 	}
 
+	[Fact]
+	public void A_Brute_takes_the_long_way_to_a_Hero_rather_than_cross_an_armed_Spike()
+	{
+		var sim = Brutes((10, 10));
+		var s = sim.State;
+		var spike = At(s, 12, 10);
+		s.Spikes[spike] = (byte)SpikeState.Armed;
+		ArriveAt(sim, (Cleric, 16, 10));
+
+		RunTicks(sim, 40);
+
+		Assert.Equal(SpikeState.Armed, s.SpikeAt(spike));
+		Assert.Empty(sim.DrainEvents().OfType<GoblinSpiked>());
+		Assert.True(CombatSystem.InReach(s, 0, Cleric), $"The Brute stopped at ({s.GoblinX[0]}, {s.GoblinY[0]}).");
+		Assert.True(s.HeroHealth[Cleric] < HealthRules.MaxOf(HeroClass.Cleric), "The Brute never hit the Hero.");
+	}
+
 	// ---- Saves and replay
 
 	// The starting warren mid-fight: the Party is in and a Brute has landed a Hit.

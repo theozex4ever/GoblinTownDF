@@ -55,7 +55,7 @@ public sealed partial class JobSystem
 			return -1;
 
 		var start = s.TileIndex(s.GoblinX[goblin], s.GoblinY[goblin], s.GoblinZ[goblin]);
-		return _pathfinder.TryFindPath(s, start, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out var goalIndex)
+		return _pathfinder.TryFindPath(s, start, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out var goalIndex, SpikeRouting.AvoidIfPossible)
 			? _goalJobs[goalIndex]
 			: -1;
 	}
@@ -69,6 +69,7 @@ public sealed partial class JobSystem
 
 		ClearGoals();
 		AddGoal(s.HeroTile[hero], hero);
+		// Routed as any goblin on an errand is (AvoidIfPossible): round an armed Spike unless there is no other way.
 		MoveToward(s, goblin);
 	}
 }
