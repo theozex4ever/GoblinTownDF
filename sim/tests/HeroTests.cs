@@ -154,7 +154,8 @@ public partial class HeroTests
 		var near = Pocket(sim, 1, 4, 10);
 		Place(s, Knight, 10, 10);
 
-		RunTicks(sim, 30);
+		// Six tiles along z0 and one down the stairs, three ticks each. The goblin runs once the Knight is down there.
+		RunTicks(sim, 21);
 
 		Assert.Equal(near, s.HeroTile[Knight]);
 	}
@@ -204,7 +205,8 @@ public partial class HeroTests
 		Place(s, Knight, 6, 10);
 
 		var last = s.HeroTile[Knight];
-		for (var i = 0; i < 90; i++)
+		// Once the Knight is on its tile the goblin runs, so the walk is over.
+		for (var i = 0; i < 90 && last != goblin; i++)
 		{
 			RunTicks(sim, 1);
 			var tile = s.HeroTile[Knight];
@@ -367,14 +369,16 @@ public partial class HeroTests
 		var s = sim.State;
 		Array.Clear(s.TileItems);
 		sim.State.GoblinCount = 0;
-		var goblin = Pocket(sim, 0, 16, 16);
+		sim.RecheckReachability();
 		RunTicks(sim, 40);
 		Summoned(sim);
-		var start = s.HeroTile.ToArray();
+		// Mid-map with no goal in reach, so there is a way home to walk.
+		for (var h = 0; h < s.HeroCount; h++)
+			Place(s, h, 16, 16);
 
 		RunTicks(sim, HeroRules.StayTicks - 1);
 		Assert.All(s.HeroState, state => Assert.Equal((byte)HeroState.Visiting, state));
-		Assert.Equal(goblin, s.HeroTile[Knight]);
+		Assert.Equal(s.TileIndex(16, 16, 0), s.HeroTile[Knight]);
 
 		RunTicks(sim, 1);
 		Assert.Equal((byte)HeroState.Leaving, s.HeroState[Knight]);
@@ -531,7 +535,11 @@ public partial class HeroTests
 		Loads(sim);
 
 		Summoned(sim);
-		RunTicks(sim, HeroRules.StayTicks);
+		RunTicks(sim, HeroRules.StayTicks - 1);
+		// Wherever the fleeing Grunts have led them, the Party sets out for home from mid-map.
+		for (var h = 0; h < sim.State.HeroCount; h++)
+			Place(sim.State, h, 16, 16);
+		RunTicks(sim, 1);
 		Assert.Contains((byte)HeroState.Leaving, sim.State.HeroState);
 		Loads(sim);
 

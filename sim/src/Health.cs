@@ -20,6 +20,9 @@ public static class HealthRules
 	public const int RogueHit = 2;
 	public const int ClericHit = 1;
 
+	/// <summary>The Health one Hit of a cornered Grunt takes.</summary>
+	public const int GruntHit = 1;
+
 	/// <summary>The Health one Hit of a Hero of the class takes.</summary>
 	public static int HitOf(HeroClass heroClass) => heroClass switch
 	{

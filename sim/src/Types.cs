@@ -116,4 +116,8 @@ public enum GoblinTask : byte
 	Stalled,
 	/// <summary>Craving or Collapsing with no sleeping space in reach: waiting in place, restoring no Sleep, for a tile with no sleeper.</summary>
 	AwaitingBed,
+	/// <summary>A Grunt running from a Hero close by on its level, a step at a time, keeping whatever it carries.</summary>
+	Fleeing,
+	/// <summary>A fleeing Grunt with no step that gets it farther away: it stays put and hits a Hero in reach.</summary>
+	Cornered,
 }

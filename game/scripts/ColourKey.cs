@@ -37,6 +37,8 @@ public partial class ColourKey : VBoxContainer
 		Row("Ring: in a fight (crossed mid-scuffle)", WarrenView.FightColor, outline: true);
 		Row("Ring: getting over a fight", WarrenView.FightRestColor, outline: true);
 		Row("Ring and mask: stealing", WarrenView.ThiefColor, outline: true);
+		Row("Ring and !: a Grunt fleeing a Hero", WarrenView.FleeColor, outline: true);
+		Row("Ring and !!: cornered, and hitting back", WarrenView.CorneredColor, outline: true);
 		foreach (var kind in System.Enum.GetValues<EventIconKind>())
 			Row($"Icon: {EventIcons.Label(kind).ToLowerInvariant()}", EventIcons.Icon(kind));
 		Row("Hero marked K: a Knight (I summons the Party)", WarrenView.HeroColor(HeroClass.Knight));

@@ -25,6 +25,7 @@ public partial class HeroChecks : Node
 			SackCheck();
 			BodyLayoutCheck();
 			SharedTileCheck();
+			FleeReadingCheck();
 
 			if (DisplayServer.GetName() == "headless")
 			{
@@ -34,6 +35,7 @@ public partial class HeroChecks : Node
 			}
 
 			await DrawCheck();
+			await FleeDrawCheck();
 			GD.Print("Hero checks passed (key, hover, layout, pixels).");
 			GetTree().Quit();
 		}

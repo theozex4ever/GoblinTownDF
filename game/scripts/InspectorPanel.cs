@@ -184,7 +184,7 @@ public partial class InspectorPanel : VBoxContainer
 		}
 	}
 
-	/// <summary>One goblin of the tile: its name, what it is doing (in the shirking colour while it shirks, the fight colour in a fight), its three Need bars and its Chaos bar.</summary>
+	/// <summary>One goblin of the tile: its name, what it is doing (in the colour of its ring on the map while it wears one), its three Need bars and its Chaos bar.</summary>
 	sealed partial class GoblinBlock : VBoxContainer
 	{
 		readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel);
@@ -221,7 +221,7 @@ public partial class InspectorPanel : VBoxContainer
 		{
 			_title.Text = reading.Title;
 			_doing.Text = reading.Doing;
-			_doing.AddThemeColorOverride("font_color", reading.Shirking ? WarrenView.ShirkColor : reading.Fighting ? WarrenView.FightColor : reading.Stealing ? WarrenView.ThiefColor : UiTheme.TextColor);
+			_doing.AddThemeColorOverride("font_color", reading.Shirking ? WarrenView.ShirkColor : reading.Fighting ? WarrenView.FightColor : reading.Stealing ? WarrenView.ThiefColor : reading.Fleeing ? WarrenView.FleeColor : reading.Cornered ? WarrenView.CorneredColor : UiTheme.TextColor);
 			_incident.Show(reading.Incident);
 			for (var i = 0; i < _bars.Length; i++)
 			{

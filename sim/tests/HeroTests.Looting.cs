@@ -53,18 +53,20 @@ public partial class HeroTests
 		var s = sim.State;
 		Place(s, Rogue, 12, 10);
 		(s.GoblinCount, s.GoblinX[0], s.GoblinY[0], s.GoblinZ[0]) = (1, 12, 10, 0);
-		(s.GoblinGrub[0], s.GoblinGrog[0], s.GoblinSleep[0]) = (10, 90, 90);
+		s.GoblinGrub[0] = 10;
 		sim.RecheckReachability();
+		GoblinTasks.BeginSeek(s, 0, dropTile: -1, eating: true, Material.Grub);
+		s.HeroLootTicks[Rogue] = 1;
 
-		// The Rogue starts on the Pile with its first step, on tick 3, and takes the Grub 5 ticks later, before the 10 tick meal is over.
-		RunTicks(sim, 7);
-		Assert.Equal(GoblinTask.Eating, (GoblinTask)s.GoblinTask[0]);
-		RunTicks(sim, 1);
+		// The Heroes' turns alone: a Grunt would not sit and eat beside a Rogue, and this is what the taking does to a meal.
+		var heroes = new HeroSystem(new GridPathfinder());
+		for (var tick = 0; tick < HeroRules.LootTicks; tick++)
+			heroes.Step(s);
 
 		Assert.Equal(1, s.HeroSackGrub[Rogue]);
 		Assert.NotEqual(GoblinTask.Eating, (GoblinTask)s.GoblinTask[0]);
 		Assert.Equal(0, s.ItemCount(pile, Material.Grub));
-		Assert.True(s.GoblinGrub[0] <= 10, "The goblin was fed by a unit the Rogue had taken.");
+		Assert.Null(GoblinTasks.FindViolation(s));
 	}
 
 	[Fact]
