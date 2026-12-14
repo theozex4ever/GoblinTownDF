@@ -215,8 +215,12 @@ public static class SimJson
 		Require(s.HeroHitTicks?.Length == s.HeroCount, $"HeroHitTicks must hold {s.HeroCount} entries.");
 		for (var h = 0; h < s.HeroCount; h++)
 			Require(s.HeroHitTicks![h] <= HealthRules.HitTicks, $"Hero {h} waits {s.HeroHitTicks[h]} ticks to hit, past {HealthRules.HitTicks}.");
+		// Every Role fights, a Brute Attacking and a Grunt Cornered, so any goblin may wait on the timer, but only once there is a Party to have hit.
 		for (var g = 0; g < s.GoblinCount; g++)
+		{
 			Require(s.GoblinHitTicks[g] <= HealthRules.HitTicks, $"Goblin {g} waits {s.GoblinHitTicks[g]} ticks to hit, past {HealthRules.HitTicks}.");
+			Require(s.HeroCount > 0 || s.GoblinHitTicks[g] == 0, $"Goblin {g} waits to hit again, but there is no Party to have hit.");
+		}
 	}
 
 	// Runs once the Heroes have passed, as above.

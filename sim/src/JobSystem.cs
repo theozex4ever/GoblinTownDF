@@ -12,7 +12,8 @@ namespace Goblins.Sim;
 /// nearest reachable walkable tile; with none free it waits in AwaitingBed, restoring nothing, and a lower Grub or Grog Craving can
 /// pull it away. With several Cravings the lowest meter wins (Grub, then Grog, then Sleep on a tie), and a Craving with no unit in
 /// reach does not count. A goblin at Sleep 0 collapses whatever else it was doing: it sleeps on its own tile if no goblin sleeps
-/// there, otherwise walks to the nearest tile without a sleeper, or waits in AwaitingBed when there is none.
+/// there, otherwise walks to the nearest tile without a sleeper, or waits in AwaitingBed when there is none. A Grunt with a Hero near
+/// flees before any of this (see <see cref="FleeRules"/>).
 /// Loops over the state arrays; the only memory it owns is reused scratch lists.
 /// </summary>
 public sealed partial class JobSystem
@@ -196,6 +197,9 @@ public sealed partial class JobSystem
 				continue;
 			// A Craving comes before any Job, and before a Starving goblin sits a tick out. Eating, drinking, sleeping and shirking are not slowed.
 			_bedMemo = null;
+			// A Grunt with a Hero close by runs, and leaves its Cravings and its Chaos for later.
+			if (TryFlee(s, g))
+				continue;
 			// A Brute with a Hero to go after has no time for Cravings or Chaos.
 			if (TryAttack(s, g))
 			{

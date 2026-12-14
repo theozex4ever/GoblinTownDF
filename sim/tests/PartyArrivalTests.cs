@@ -281,6 +281,20 @@ public class PartyArrivalTests
 		Assert.Throws<JsonException>(() => SimJson.Deserialize(node.ToJsonString()));
 	}
 
+	[Fact]
+	public void A_save_of_a_pending_warning_holds_no_goblin_Hit_timers()
+	{
+		var sim = Still();
+		Provision(sim);
+		RunTicks(sim, 300);
+		Assert.Empty(sim.State.HeroHitTicks);
+		sim.State.GoblinCount = 1; // one of the world's goblins, to hold the timer
+		SimJson.Deserialize(Save(sim));
+		sim.State.GoblinHitTicks[0] = 1; // no Party to have hit
+
+		Assert.Throws<JsonException>(() => SimJson.Deserialize(Save(sim)));
+	}
+
 	// ---- saves and replay ----
 
 	[Theory]

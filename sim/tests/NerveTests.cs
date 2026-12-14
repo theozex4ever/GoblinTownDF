@@ -613,10 +613,13 @@ public partial class NerveTests
 			var sim = Simulation.NewWorld(seed: 7);
 			var s = sim.State;
 			sim.Apply(new SummonHeroes());
-			// The whole warren crowds the Party, whose nerve is already thin.
+			// The whole warren, all Brutes so that none flees, crowds the Party, whose nerve is already thin.
 			for (var g = 0; g < s.GoblinCount; g++)
+			{
 				(s.GoblinX[g], s.GoblinY[g]) = (s.PartyEdge switch { MapEdge.East => 28, MapEdge.West => 3, _ => 13 + g },
 					s.PartyEdge switch { MapEdge.North => 3, MapEdge.South => 28, _ => 13 + g });
+				(s.GoblinRole[g], s.GoblinHealth[g]) = ((byte)Role.Brute, HealthRules.BruteHealth);
+			}
 			sim.RecheckReachability();
 			Array.Fill(s.HeroNerve, (byte)5);
 			(long Tick, Command Command)[] log =

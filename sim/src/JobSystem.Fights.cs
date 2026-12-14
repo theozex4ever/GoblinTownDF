@@ -42,7 +42,9 @@ public sealed partial class JobSystem
 	{
 		dropTile = -1;
 		var task = (GoblinTask)s.GoblinTask[goblin];
-		if (GoblinTasks.IsSatisfyingTask(task) || GoblinTasks.IsActingOutTask(task) || task == GoblinTask.Attacking || s.GoblinActCooldown[goblin] != 0)
+		if (GoblinTasks.IsFleeTask(task) || task == GoblinTask.Attacking)
+			return false;
+		if (GoblinTasks.IsSatisfyingTask(task) || GoblinTasks.IsActingOutTask(task) || s.GoblinActCooldown[goblin] != 0)
 			return false;
 		var carried = (Material)s.GoblinCarry[goblin];
 		return carried == Material.None || TryFindDropTile(s, goblin, carried, out dropTile);

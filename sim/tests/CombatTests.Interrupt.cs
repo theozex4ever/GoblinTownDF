@@ -6,7 +6,7 @@ namespace Goblins.Sim.Tests;
 
 public partial class CombatTests
 {
-	// ---- A goblin that is hit stops what it is doing
+	// ---- A goblin that is hit, or has a Hero beside it, stops what it is doing. A Grunt runs, and keeps what it carries.
 
 	// A Knight arrives west of goblin 0 (which stands on (10, 10) unless the setup moved it) and lands its first Hit this tick.
 	static void HitNow(Simulation sim)
@@ -17,17 +17,16 @@ public partial class CombatTests
 		Assert.Equal(6, s.GoblinHealth[0]);
 	}
 
-	static void AssertStopped(SimState s, int g)
+	static void AssertLetGo(SimState s, int g)
 	{
-		Assert.Equal(GoblinTask.Idle, TaskOf(s, g));
+		Assert.True(GoblinTasks.IsFleeTask(TaskOf(s, g)), $"Goblin {g} is {TaskOf(s, g)}.");
 		Assert.Equal(-1, s.GoblinJobTile[g]);
-		Assert.Equal(Material.None, (Material)s.GoblinCarry[g]);
 		Assert.Equal(-1, s.GoblinFightPartner[g]);
 		Assert.Equal(-1, s.GoblinTheftDestination[g]);
 	}
 
 	[Fact]
-	public void A_sleeper_that_is_hit_wakes_and_then_goes_back_to_ordinary_behaviour()
+	public void A_sleeper_that_is_hit_wakes_and_goes_back_to_bed_once_no_Hero_is_near()
 	{
 		var sim = Field((10, 10));
 		var s = sim.State;
@@ -37,8 +36,9 @@ public partial class CombatTests
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
+		AssertLetGo(s, 0);
 		Assert.Equal(10, s.GoblinSleep[0]);
+		HeroSystem.Damage(s, Knight, 100);
 		RunTicks(sim, 1);
 		Assert.Equal(GoblinTask.Sleeping, TaskOf(s, 0));
 	}
@@ -56,15 +56,16 @@ public partial class CombatTests
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
-		Assert.Equal(progress + 1, s.DigProgress[job]);
+		AssertLetGo(s, 0);
+		Assert.Equal(progress, s.DigProgress[job]);
 		Assert.NotEqual(DesignationKind.None, s.DesignationAt(job));
+		HeroSystem.Damage(s, Knight, 100);
 		RunTicks(sim, 1);
 		Assert.Equal(job, s.GoblinJobTile[0]);
 	}
 
 	[Fact]
-	public void A_carrier_that_is_hit_drops_its_unit_where_it_stands()
+	public void A_carrier_that_is_hit_keeps_its_unit()
 	{
 		var sim = Field((10, 10));
 		var s = sim.State;
@@ -72,12 +73,29 @@ public partial class CombatTests
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
+		AssertLetGo(s, 0);
+		Assert.Equal(Material.Stone, (Material)s.GoblinCarry[0]);
+		Assert.Equal(0, s.LooseCount(At(s, 10, 10), Material.Stone));
+	}
+
+	[Fact]
+	public void A_Brute_that_is_hit_drops_its_unit_where_it_stands()
+	{
+		var sim = Field((10, 10));
+		var s = sim.State;
+		s.GoblinRole[0] = (byte)Role.Brute;
+		GoblinTasks.FinishPickUp(s, 0, Material.Stone);
+		Arrive(sim, 9, 10, Knight);
+
+		new JobSystem(new GridPathfinder()).Hit(s, 0, Knight, []);
+
+		Assert.Equal(GoblinTask.Idle, TaskOf(s, 0));
+		Assert.Equal(Material.None, (Material)s.GoblinCarry[0]);
 		Assert.Equal(1, s.LooseCount(At(s, 10, 10), Material.Stone));
 	}
 
 	[Fact]
-	public void A_dropping_goblin_that_is_hit_leaves_the_unit_on_the_Pile_underfoot()
+	public void A_dropping_goblin_that_is_hit_does_not_finish_the_drop()
 	{
 		var sim = Field((10, 10));
 		var s = sim.State;
@@ -87,12 +105,13 @@ public partial class CombatTests
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
-		Assert.Equal(1, s.StoredCount(At(s, 10, 10), Material.Dirt));
+		AssertLetGo(s, 0);
+		Assert.Equal(Material.Dirt, (Material)s.GoblinCarry[0]);
+		Assert.Equal(0, s.StoredCount(At(s, 10, 10), Material.Dirt));
 	}
 
 	[Fact]
-	public void A_carrier_with_nowhere_legal_to_put_its_unit_keeps_it_and_its_Task()
+	public void A_carrier_boxed_in_on_a_full_Pile_is_cornered_still_holding_its_unit()
 	{
 		var sim = Field((10, 10));
 		var s = sim.State;
@@ -108,7 +127,7 @@ public partial class CombatTests
 		RunTicks(sim, 1);
 
 		Assert.Equal(6, s.GoblinHealth[0]);
-		Assert.Equal(GoblinTask.Carrying, TaskOf(s, 0));
+		Assert.Equal(GoblinTask.Cornered, TaskOf(s, 0));
 		Assert.Equal(Material.Dirt, (Material)s.GoblinCarry[0]);
 		Assert.Equal(SimState.PileCapacity, s.StoredCount(At(s, 10, 10), Material.Dirt));
 	}
@@ -130,8 +149,8 @@ public partial class CombatTests
 		HitNow(walking);
 		HitNow(fetching);
 
-		AssertStopped(walking.State, 0);
-		AssertStopped(fetching.State, 0);
+		AssertLetGo(walking.State, 0);
+		AssertLetGo(fetching.State, 0);
 		Assert.Equal(1, fetching.State.LooseCount(At(fetching.State, 15, 10), Material.Dirt));
 	}
 
@@ -146,12 +165,12 @@ public partial class CombatTests
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
+		AssertLetGo(s, 0);
 		Assert.Equal(0, s.GoblinWorkTicks[0]);
 	}
 
 	[Fact]
-	public void A_brewer_that_is_hit_drops_its_Fungus_and_frees_the_Brewery()
+	public void A_brewer_that_is_hit_keeps_its_Fungus_and_frees_the_Brewery()
 	{
 		var sim = Field((10, 10));
 		var s = sim.State;
@@ -164,13 +183,12 @@ public partial class CombatTests
 		for (var tick = 0; tick < 20 && TaskOf(s, 0) != GoblinTask.Bringing; tick++)
 			RunTicks(sim, 1);
 		Assert.Equal(brewery, s.GoblinJobTile[0]);
-		var fell = At(s, s.GoblinX[0], s.GoblinY[0]);
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
+		AssertLetGo(s, 0);
 		Assert.False(GoblinTasks.IsBreweryClaimed(s, brewery));
-		Assert.Equal(1, s.LooseCount(fell, Material.Fungus));
+		Assert.Equal(Material.Fungus, (Material)s.GoblinCarry[0]);
 	}
 
 	[Theory]
@@ -189,7 +207,7 @@ public partial class CombatTests
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
+		AssertLetGo(s, 0);
 		Assert.Equal(1, s.ItemCount(At(s, 10, 10), supply));
 		Assert.Equal(10, meter[0]);
 	}
@@ -212,8 +230,8 @@ public partial class CombatTests
 		HitNow(hungry);
 		HitNow(tired);
 
-		AssertStopped(hungry.State, 0);
-		AssertStopped(tired.State, 0);
+		AssertLetGo(hungry.State, 0);
+		AssertLetGo(tired.State, 0);
 	}
 
 	[Fact]
@@ -226,7 +244,7 @@ public partial class CombatTests
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
+		AssertLetGo(s, 0);
 		Assert.Equal(80, s.GoblinChaos[0]);
 		Assert.Equal(ChaosRules.CooldownTicks, s.GoblinActCooldown[0]);
 	}
@@ -240,7 +258,7 @@ public partial class CombatTests
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
+		AssertLetGo(s, 0);
 		Assert.Equal(ChaosRules.CooldownTicks, s.GoblinActCooldown[0]);
 		Assert.Equal(GoblinTask.Idle, TaskOf(s, 1));
 		Assert.Equal(0, s.GoblinActCooldown[1]);
@@ -270,7 +288,7 @@ public partial class CombatTests
 
 		for (var g = 0; g < 2; g++)
 		{
-			AssertStopped(s, g);
+			AssertLetGo(s, g);
 			Assert.Equal(ChaosRules.CooldownTicks, s.GoblinActCooldown[g]);
 			Assert.Equal(chaos[g], s.GoblinChaos[g]);
 		}
@@ -284,11 +302,13 @@ public partial class CombatTests
 		RunTicks(sim, ChaosRules.ScuffleTicks + 5);
 		Assert.Equal(GoblinTask.Recovering, TaskOf(s, 0));
 		var cooldown = s.GoblinActCooldown[0];
+		Arrive(sim, 9, 10, Knight);
 
-		HitNow(sim);
+		// The Hit alone: on a tick of its own the other would see the Knight and run too.
+		new JobSystem(new GridPathfinder()).Hit(s, 0, Knight, []);
 
-		AssertStopped(s, 0);
-		Assert.Equal(cooldown - 1, s.GoblinActCooldown[0]);
+		AssertLetGo(s, 0);
+		Assert.Equal(cooldown, s.GoblinActCooldown[0]);
 		Assert.Equal(GoblinTask.Recovering, TaskOf(s, 1));
 	}
 
@@ -308,24 +328,22 @@ public partial class CombatTests
 	[InlineData(GoblinTask.Pilfering, 1)]
 	[InlineData(GoblinTask.MakingOff, GoblinTasks.HaulActionTicks + 3)]
 	[InlineData(GoblinTask.Scoffing, GoblinTasks.HaulActionTicks + 14)]
-	public void A_thief_that_is_hit_gives_up_and_puts_down_what_it_took(GoblinTask stage, int ticks)
+	public void A_thief_that_is_hit_gives_up_and_keeps_what_it_took(GoblinTask stage, int ticks)
 	{
 		var sim = Theft();
 		var s = sim.State;
 		RunTicks(sim, ticks);
 		Assert.Equal(stage, TaskOf(s, 0));
-		var here = At(s, s.GoblinX[0], s.GoblinY[0]);
 
 		HitNow(sim);
 
-		AssertStopped(s, 0);
+		AssertLetGo(s, 0);
 		Assert.Equal(ChaosRules.CooldownTicks, s.GoblinActCooldown[0]);
-		var units = s.ItemCount(At(s, 10, 10), Material.Grub);
-		Assert.Equal(2, here == At(s, 10, 10) ? units : units + s.LooseCount(here, Material.Grub));
+		Assert.Equal(2, s.ItemCount(At(s, 10, 10), Material.Grub) + (s.GoblinCarry[0] == (byte)Material.Grub ? 1 : 0));
 	}
 
 	[Fact]
-	public void A_thief_with_nowhere_legal_to_put_its_loot_is_Stalled_holding_it()
+	public void A_thief_boxed_in_with_its_loot_is_cornered_holding_it()
 	{
 		var sim = Field((10, 10));
 		var s = sim.State;
@@ -339,27 +357,32 @@ public partial class CombatTests
 		Arrive(sim, 10, 10, Knight);
 
 		RunTicks(sim, 1);
-		Assert.Equal(GoblinTask.Stalled, TaskOf(s, 0));
+		Assert.Equal(GoblinTask.Cornered, TaskOf(s, 0));
 		RunTicks(sim, HealthRules.HitTicks);
 
 		Assert.Equal(2, s.GoblinHealth[0]);
-		Assert.Equal(GoblinTask.Stalled, TaskOf(s, 0));
+		Assert.Equal(GoblinTask.Cornered, TaskOf(s, 0));
 		Assert.Equal(Material.Grub, (Material)s.GoblinCarry[0]);
 	}
 
 	[Fact]
-	public void A_Hit_leaves_an_idle_goblins_pause_and_a_wander_as_they_were()
+	public void A_Hit_leaves_an_idle_Brutes_pause_and_a_wander_as_they_were()
 	{
 		var idle = Field((10, 10));
+		idle.State.GoblinRole[0] = (byte)Role.Brute;
 		RunTicks(idle, 1);
 		var pause = idle.State.GoblinWanderTicks[0];
 		var wandering = Field((10, 10));
+		wandering.State.GoblinRole[0] = (byte)Role.Brute;
 		GoblinTasks.BeginWander(wandering.State, 0, At(wandering.State, 13, 10));
 
-		HitNow(idle);
-		HitNow(wandering);
+		foreach (var sim in new[] { idle, wandering })
+		{
+			Arrive(sim, 9, 10, Knight);
+			new JobSystem(new GridPathfinder()).Hit(sim.State, 0, Knight, []);
+		}
 
-		Assert.Equal(pause - 1, idle.State.GoblinWanderTicks[0]);
+		Assert.Equal(pause, idle.State.GoblinWanderTicks[0]);
 		Assert.Equal(GoblinTask.Wandering, TaskOf(wandering.State, 0));
 	}
 }

@@ -119,6 +119,7 @@ public static class ChaosSystem
 		return !s.IsDead(goblin)
 			&& s.GoblinChaos[goblin] >= ChaosRules.ActingOutThreshold
 			&& s.GoblinActCooldown[goblin] == 0
+			&& !GoblinTasks.IsFleeTask(task)
 			&& !GoblinTasks.IsSatisfyingTask(task)
 			&& !GoblinTasks.IsActingOutTask(task)
 			&& task != GoblinTask.Attacking;

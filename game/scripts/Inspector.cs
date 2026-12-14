@@ -11,9 +11,9 @@ public readonly record struct IncidentReading(EventIconKind Kind, string Caption
 
 /// <summary>
 /// One goblin on an inspected tile: its <see cref="Title"/> (stable name and Role), what it is <see cref="Doing"/> in plain words, its meters, its
-/// <see cref="Chaos"/>, whether it is <see cref="Shirking"/>, <see cref="Fighting"/> in any stage of a fight or <see cref="Stealing"/> in any stage of a theft (the map wears a marker for each), a <see cref="Note"/> in the goblin voice, and the <see cref="Incident"/> of its Event icon while that is live.
+/// <see cref="Chaos"/>, whether it is <see cref="Shirking"/>, <see cref="Fighting"/> in any stage of a fight, <see cref="Stealing"/> in any stage of a theft, <see cref="Fleeing"/> a Hero or <see cref="Cornered"/> by one (the map wears a marker for each), a <see cref="Note"/> in the goblin voice, and the <see cref="Incident"/> of its Event icon while that is live.
 /// </summary>
-public readonly record struct GoblinReading(string Title, string Doing, IReadOnlyList<MeterReading> Meters, int Chaos, bool Shirking, string Note, bool Fighting = false, bool Stealing = false, IncidentReading? Incident = null);
+public readonly record struct GoblinReading(string Title, string Doing, IReadOnlyList<MeterReading> Meters, int Chaos, bool Shirking, string Note, bool Fighting = false, bool Stealing = false, IncidentReading? Incident = null, bool Fleeing = false, bool Cornered = false);
 
 /// <summary>
 /// One material's count on an inspected tile. <see cref="Full"/> marks a Pile count at capacity; <see cref="Waiting"/> marks
@@ -99,6 +99,8 @@ public static class Inspector
 		var fighting = GoblinTasks.IsFightTask(task);
 		var stealing = GoblinTasks.IsTheftTask(task);
 		var mood = task == GoblinTask.Sleeping ? "Fast asleep. Hunger and thirst may take a number."
+			: task == GoblinTask.Fleeing ? "Has made a tactical decision, at considerable speed."
+			: task == GoblinTask.Cornered ? "Has run out of warren. The Hero now faces one very small fist."
 			: task == GoblinTask.Attacking ? "Has found a problem, and means to solve it by hitting it."
 			: shirking ? "Has withdrawn labour. The principle is very important, and so is the floor."
 			: task is GoblinTask.Pursuing or GoblinTask.Scuffling ? "Has a grievance and a target. Dignity is taking cover."
@@ -116,7 +118,8 @@ public static class Inspector
 		var doing = TaskWords(s, goblin);
 		if (s.GoblinHealth[goblin] < HealthRules.MaxOf(role))
 			doing += $". Health {s.GoblinHealth[goblin]} of {HealthRules.MaxOf(role)}";
-		return new GoblinReading($"{GoblinNames.For(goblin)}, {role}", doing, meters, s.GoblinChaos[goblin], shirking, mood, fighting, stealing);
+		return new GoblinReading($"{GoblinNames.For(goblin)}, {role}", doing, meters, s.GoblinChaos[goblin], shirking, mood, fighting, stealing,
+			Fleeing: task == GoblinTask.Fleeing, Cornered: task == GoblinTask.Cornered);
 	}
 
 	/// <summary>A goblin's Task in plain words, naming what it carries or where it is headed.</summary>
@@ -163,9 +166,19 @@ public static class Inspector
 			GoblinTask.MakingOff => $"Making off with a {Word(Stolen(s, goblin))}, looking innocent",
 			GoblinTask.Scoffing => $"Scoffing a stolen {Word(Stolen(s, goblin))}, in private",
 			GoblinTask.Stalled => $"Stuck holding a stolen {Word(Stolen(s, goblin))}, nowhere to put it",
+			GoblinTask.Fleeing when carried != Material.None => $"Legging it from {Pursuer(s, position)}, still clutching the {Word(carried)}",
+			GoblinTask.Fleeing => $"Legging it from {Pursuer(s, position)}",
+			GoblinTask.Cornered => $"Cornered by {Pursuer(s, position)}, and punching upwards",
 			GoblinTask.Attacking => AttackWords(s, goblin),
 			var task => task.ToString(),
 		};
+	}
+
+	// The Hero a goblin on the tile is running from, by class. It may have left the level or fallen since the goblin last looked.
+	static string Pursuer(SimState s, int tile)
+	{
+		var hero = FleeRules.NearestHero(s, tile);
+		return hero < 0 ? "somebody large" : $"the {(HeroClass)s.HeroClass[hero]}";
 	}
 
 	// What an Attacking Brute is about: the Hero it is after, by class. That Hero may have gone since the Brute last looked, at the end of a tick.

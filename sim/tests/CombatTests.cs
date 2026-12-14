@@ -144,7 +144,10 @@ public partial class CombatTests
 	{
 		var sim = Field((10, 10), (12, 10));
 		var s = sim.State;
-		Arrive(sim, 11, 10, Knight);
+		// Both boxed in, so neither runs, and the Rogue has no Pile to walk to.
+		Wall(sim, (9, 10), (10, 9), (10, 11), (13, 10), (12, 9), (12, 11));
+		s.GoblinHealth[0] = 6;
+		Arrive(sim, 11, 10, Rogue);
 
 		RunTicks(sim, 21);
 		Assert.True(s.IsDead(0));
@@ -152,7 +155,7 @@ public partial class CombatTests
 		RunTicks(sim, 9);
 		Assert.Equal(10, s.GoblinHealth[1]);
 		RunTicks(sim, 1);
-		Assert.Equal(6, s.GoblinHealth[1]);
+		Assert.Equal(8, s.GoblinHealth[1]);
 	}
 
 	[Fact]

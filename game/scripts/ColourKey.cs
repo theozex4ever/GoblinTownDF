@@ -40,6 +40,8 @@ public partial class ColourKey : VBoxContainer
 		Row("Spike, designated (grey: no Stone)", SpikeSprites.Icon(SpikeSprites.Marked));
 		Row("Spike, armed. Mind your feet", SpikeSprites.Icon(SpikeSprites.Armed));
 		Row("Spike, sprung. Wants another Stone", SpikeSprites.Icon(SpikeSprites.Spent));
+		Row("Ring and !: a Grunt fleeing a Hero", WarrenView.FleeColor, outline: true);
+		Row("Ring and !!: cornered, and hitting back", WarrenView.CorneredColor, outline: true);
 		foreach (var kind in System.Enum.GetValues<EventIconKind>())
 			Row($"Icon: {EventIcons.Label(kind).ToLowerInvariant()}", EventIcons.Icon(kind));
 		Row("Hero marked K: a Knight (I summons the Party)", WarrenView.HeroColor(HeroClass.Knight));

@@ -194,6 +194,8 @@ public partial class WarrenView : Node2D
 				DrawRect(MarkerRect(s, g, dz).Grow(2), ring, filled: false, width: 2);
 			else if (dz == 0 && GoblinTasks.IsTheftTask((GoblinTask)s.GoblinTask[g]))
 				DrawRect(MarkerRect(s, g, dz).Grow(2), ThiefColor, filled: false, width: 2);
+			else if (dz == 0 && FleeRingColor((GoblinTask)s.GoblinTask[g]) is { } flight)
+				DrawRect(MarkerRect(s, g, dz).Grow(2), flight, filled: false, width: 2);
 		}
 
 		// A scuffler carries nothing either, so its cross has the body to itself; the pip and a hovering cursor still draw over it.
@@ -216,6 +218,11 @@ public partial class WarrenView : Node2D
 		for (var g = 0; g < s.GoblinCount; g++)
 			if (s.GoblinZ[g] == ViewZ && (GoblinTask)s.GoblinTask[g] == GoblinTask.Shirking)
 				DrawRect(ShirkBandRect(MarkerRect(s, g, 0)), ShirkColor);
+
+		// One "!" on a fleeing goblin and two on a cornered one, down the left of its tile: clear of the pip, and of anything it carries.
+		for (var g = 0; g < s.GoblinCount; g++)
+			if (s.GoblinZ[g] == ViewZ && !s.IsDead(g))
+				DrawFleeMarks((GoblinTask)s.GoblinTask[g], MarkerRect(s, g, 0));
 
 		for (var g = 0; g < s.GoblinCount; g++)
 		{

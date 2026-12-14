@@ -33,6 +33,8 @@ namespace Goblins.Sim;
 /// BringingStone to the claimed Spike tile and SettingSpike there for <see cref="SpikeRules.SetTicks"/> ticks, after which the Spike is armed and the goblin is Idle.
 /// The claimed Spike tile is its Job tile from start to end.
 /// A Hit ends any Task through <see cref="Interrupt"/>, and the goblin looks again on its next turn.
+/// A Grunt with a Hero near, or hit by one, leaves any Task for Fleeing and keeps whatever it carries (<see cref="BeginFlee"/>). It is Cornered while no step
+/// would get it farther off, and <see cref="StopFleeing"/> sends it back to Carrying, if its hands are full, or Idle.
 /// A Brute with a Hero to go after leaves any Task for Attacking, naming that Hero in <see cref="SimState.GoblinHeroTarget"/>, and a Hit does not end it.
 /// Death is the last transition: <see cref="Die"/> leaves a goblin Idle and holding nothing for the rest of the run.
 /// A new Task is added here and nowhere else. Movement along a path stays in <see cref="JobSystem"/>,
@@ -461,6 +463,51 @@ public static class GoblinTasks
 	/// </summary>
 	public static void Interrupt(SimState s, int g, int dropTile) => BeginNeedTask(s, g, dropTile, GoblinTask.Idle);
 
+	// ---- Fleeing
+
+	/// <summary>
+	/// Any Task → Fleeing: a Grunt runs. A Job or a claim is let go and an act ends for no relief, as a Hit ends them, but whatever is in its hands
+	/// stays there.
+	/// </summary>
+	public static void BeginFlee(SimState s, int g)
+	{
+		var before = (GoblinTask)s.GoblinTask[g];
+		if ((Role)s.GoblinRole[g] != Role.Grunt || IsFleeTask(before))
+			throw new InvalidOperationException($"Goblin {g} is a {(Role)s.GoblinRole[g]} and {before}, and cannot begin to flee.");
+		BeginNeedTask(s, g, dropTile: -1, GoblinTask.Fleeing, keepUnit: true);
+	}
+
+	/// <summary>Fleeing → Cornered, or Cornered still: no step gets the goblin farther off, so it stays, and a step begun is forgotten.</summary>
+	public static void Corner(SimState s, int g)
+	{
+		RequireFleeing(s, g);
+		s.GoblinStepTicks[g] = 0;
+		s.GoblinTask[g] = (byte)GoblinTask.Cornered;
+	}
+
+	/// <summary>Cornered → Fleeing, or Fleeing still: there is a step that gets the goblin farther off.</summary>
+	public static void RunAgain(SimState s, int g)
+	{
+		RequireFleeing(s, g);
+		s.GoblinTask[g] = (byte)GoblinTask.Fleeing;
+	}
+
+	/// <summary>Fleeing or Cornered → Carrying, for a goblin with a unit in hand, or else Idle: no Hero is near any more.</summary>
+	public static void StopFleeing(SimState s, int g)
+	{
+		RequireFleeing(s, g);
+		if ((Material)s.GoblinCarry[g] != Material.None)
+			ResumeCarrying(s, g);
+		else
+			Release(s, g);
+	}
+
+	static void RequireFleeing(SimState s, int g)
+	{
+		if (!IsFleeTask((GoblinTask)s.GoblinTask[g]))
+			throw new InvalidOperationException($"Goblin {g} is not fleeing.");
+	}
+
 	/// <summary>
 	/// Any Task but a seeking, consuming, sleeping or acting-out one → Pursuing goblin <paramref name="target"/>, for at most <see cref="ChaosRules.PursuitTicks"/> ticks.
 	/// Drops any wander and abandons any Job, and puts a carried unit down on <paramref name="dropTile"/> first, exactly as <see cref="BeginShirk"/> does. The target is told nothing.
@@ -670,14 +717,14 @@ public static class GoblinTasks
 		BeginNeedTask(s, g, dropTile, start);
 	}
 
-	// The common start of a Task that takes a goblin off its work, to satisfy a Need, to shirk, to fight or because it was hit: any carried unit goes down on dropTile,
-	// which the caller has chosen as a walkable tile that can take it, the Job and wander are dropped, and the counters start from nothing.
+	// The common start of a Task that takes a goblin off its work, to satisfy a Need, to shirk, to fight, to flee or because it was hit: any carried unit, unless kept
+	// (a goblin that flees keeps it), goes down on dropTile, which the caller has chosen as a walkable tile that can take it, the Job and wander are dropped, and the counters start from nothing.
 	// An act this ends was interrupted, so it starts the goblin's cooldown and gives it no relief: a shirk or a pursuit, or a scuffle, which ends for the
 	// other fighter too, with a cooldown for both. A recovery this ends starts nothing: its cooldown began with the scuffle.
-	static void BeginNeedTask(SimState s, int g, int dropTile, GoblinTask task)
+	static void BeginNeedTask(SimState s, int g, int dropTile, GoblinTask task, bool keepUnit = false)
 	{
 		var before = (GoblinTask)s.GoblinTask[g];
-		if ((Material)s.GoblinCarry[g] != Material.None)
+		if (!keepUnit && (Material)s.GoblinCarry[g] != Material.None)
 			PutDown(s, g, dropTile);
 		if (before is GoblinTask.Scuffling or GoblinTask.Scuffled)
 		{
@@ -773,6 +820,9 @@ public static class GoblinTasks
 		meter[g] = NeedRules.Restore(meter[g]);
 		Release(s, g);
 	}
+
+	/// <summary>True for Fleeing and Cornered: a Grunt running from a Hero, or with its back to the wall.</summary>
+	public static bool IsFleeTask(GoblinTask task) => task is GoblinTask.Fleeing or GoblinTask.Cornered;
 
 	/// <summary>True for SeekingGrog and Seeking: walking to a unit to consume.</summary>
 	public static bool IsSeekingTask(GoblinTask task) => task is GoblinTask.Seeking or GoblinTask.SeekingGrog;
@@ -979,7 +1029,8 @@ public static class GoblinTasks
 			var carrying = task is GoblinTask.Carrying or GoblinTask.Dropping or GoblinTask.MakingOff or GoblinTask.Scoffing or GoblinTask.Stalled or GoblinTask.BringingStone or GoblinTask.SettingSpike || IsBreweryTask(task);
 			if (carrying && carry == Material.None)
 				return $"Goblin {g} is {task} with nothing to carry.";
-			if (!carrying && carry != Material.None)
+			// A fleeing goblin keeps whatever it had in hand, if anything.
+			if (!carrying && !IsFleeTask(task) && carry != Material.None)
 				return $"Goblin {g} is {task} but carries {carry}.";
 			if (s.GoblinWorkTicks[g] >= (IsConsumingTask(task) || task == GoblinTask.Scoffing ? NeedRules.EatTicks : task == GoblinTask.Tending ? ProductionRules.TendTicks : task == GoblinTask.Sleeping ? NeedRules.FloorRecoveryTicks : task == GoblinTask.Brewing ? ProductionRules.BrewTicks : task == GoblinTask.Shirking ? ChaosRules.ShirkTicks : task == GoblinTask.SettingSpike ? SpikeRules.SetTicks : HaulActionTicks))
 				return $"Goblin {g} has work ticks {s.GoblinWorkTicks[g]}.";
@@ -1114,11 +1165,18 @@ public static class GoblinTasks
 						return $"Goblin {g} is {task} with a cooldown of {s.GoblinActCooldown[g]}, which only starts when the act ends.";
 					break;
 
+				case GoblinTask.Fleeing:
+				case GoblinTask.Cornered:
 				case GoblinTask.Attacking:
+					// Only a Grunt flees; that only a Brute attacks is FindAttackViolation's.
+					if (IsFleeTask(task) && (Role)s.GoblinRole[g] != Role.Grunt)
+						return $"Goblin {g} is {task} but is no Grunt.";
 					if (job != -1)
 						return $"Goblin {g} is not working but holds job tile {job}.";
 					if (wanderTile != -1 || wanderTicks != 0)
 						return $"Goblin {g} is {task} but wanders.";
+					if (task == GoblinTask.Cornered && s.GoblinStepTicks[g] != 0)
+						return $"Goblin {g} is Cornered but part way through a step.";
 					break;
 
 				case GoblinTask.Carrying:
