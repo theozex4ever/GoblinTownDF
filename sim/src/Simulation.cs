@@ -231,5 +231,9 @@ public sealed class Simulation
 			RecheckReachability();
 		// Hits come last, so they land where goblins and Heroes end the tick.
 		CombatSystem.Step(State, _jobs, _events);
+		// After the Hits, on where everyone ends the tick: the Cleric heals what this tick hurt, then the dead outnumber nobody. A Hero
+		// that breaks here sets off home on the next Hero step; one broken by a Spike or a fall sets off on the step that did it.
+		ClericSystem.Heal(State);
+		NerveSystem.Step(State);
 	}
 }

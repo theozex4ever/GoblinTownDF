@@ -287,7 +287,8 @@ public partial class HeroTests
 		Place(s, Rogue, 20, 20);
 		Place(s, Cleric, 12, 12);
 		HeroSystem.Damage(s, Knight, 3);
-		HeroSystem.Damage(s, Rogue, 4);
+		// Hurt enough to stay the worst off once the Cleric has started on it.
+		HeroSystem.Damage(s, Rogue, 10);
 
 		RunTicks(sim, 60);
 
