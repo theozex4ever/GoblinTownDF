@@ -251,6 +251,9 @@ public partial class WarrenView : Node2D
 				DrawRect(PipRect(MarkerRect(s, g, 0)), NeedColor(craving));
 		}
 
+		// Heroes stand over the goblins and their marks: they are narrow enough for a goblin under one to show at its sides.
+		DrawHeroes(s);
+
 		if (Selection is { } sel)
 		{
 			var min = new Vector2I(Math.Min(sel.From.X, sel.To.X), Math.Min(sel.From.Y, sel.To.Y));

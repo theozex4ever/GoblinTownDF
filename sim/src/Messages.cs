@@ -50,6 +50,9 @@ public sealed record PaintPile(int Z, int X0, int Y0, int X1, int Y1) : Command;
 /// </summary>
 public sealed record RemovePile(int Z, int X0, int Y0, int X1, int Y1) : Command;
 
+/// <summary>Brings the Party of Heroes at once, for playtests. One Party per run, so it does nothing once one has come.</summary>
+public sealed record SummonHeroes : Command;
+
 /// <summary>An output from the sim to Godot.</summary>
 public abstract record SimEvent;
 

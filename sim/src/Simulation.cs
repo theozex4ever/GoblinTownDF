@@ -20,11 +20,14 @@ public sealed class Simulation
 	readonly List<SimEvent> _events = [];
 
 	readonly JobSystem _jobs;
+	readonly HeroSystem _heroes;
 
 	public Simulation(SimState state, IPathfinder? pathfinder = null)
 	{
 		State = state;
-		_jobs = new JobSystem(pathfinder ?? new GridPathfinder());
+		var paths = pathfinder ?? new GridPathfinder();
+		_jobs = new JobSystem(paths);
+		_heroes = new HeroSystem(paths);
 		// Reachability is derived, never saved, so every sim builds it from its tiles.
 		RecheckReachability();
 	}
@@ -61,6 +64,7 @@ public sealed class Simulation
 			Width = MapWidth,
 			Height = MapHeight,
 			Depth = MapDepth,
+			HeroCount = 0,
 		};
 
 		var layer = MapWidth * MapHeight;
@@ -153,6 +157,9 @@ public sealed class Simulation
 				RoomRules.Remove(State, c.Room, c.Z, c.X0, c.Y0, c.X1, c.Y1);
 				RecheckReachability();
 				break;
+			case SummonHeroes:
+				_heroes.Summon(State);
+				break;
 			default:
 				throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command));
 		}
@@ -200,5 +207,6 @@ public sealed class Simulation
 		ChaosSystem.Tick(State);
 		FarmSystem.Grow(State);
 		_jobs.Step(State, _events);
+		_heroes.Step(State);
 	}
 }
