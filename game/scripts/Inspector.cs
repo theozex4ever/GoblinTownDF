@@ -6,11 +6,14 @@ namespace AThousandGoblinsDeep;
 /// <summary>One Need meter of an inspected goblin.</summary>
 public readonly record struct MeterReading(Need Need, int Value);
 
+/// <summary>The words of an inspected goblin's live Event icon: its kind, a <see cref="Caption"/> naming what happened and a <see cref="Line"/> in the goblin voice.</summary>
+public readonly record struct IncidentReading(EventIconKind Kind, string Caption, string Line);
+
 /// <summary>
 /// One goblin on an inspected tile: its <see cref="Title"/> (stable name and Role), what it is <see cref="Doing"/> in plain words, its meters, its
-/// <see cref="Chaos"/>, whether it is <see cref="Shirking"/>, <see cref="Fighting"/> in any stage of a fight or <see cref="Stealing"/> in any stage of a theft (the map wears a marker for each), and a <see cref="Note"/> in the goblin voice.
+/// <see cref="Chaos"/>, whether it is <see cref="Shirking"/>, <see cref="Fighting"/> in any stage of a fight or <see cref="Stealing"/> in any stage of a theft (the map wears a marker for each), a <see cref="Note"/> in the goblin voice, and the <see cref="Incident"/> of its Event icon while that is live.
 /// </summary>
-public readonly record struct GoblinReading(string Title, string Doing, IReadOnlyList<MeterReading> Meters, int Chaos, bool Shirking, string Note, bool Fighting = false, bool Stealing = false);
+public readonly record struct GoblinReading(string Title, string Doing, IReadOnlyList<MeterReading> Meters, int Chaos, bool Shirking, string Note, bool Fighting = false, bool Stealing = false, IncidentReading? Incident = null);
 
 /// <summary>
 /// One material's count on an inspected tile. <see cref="Full"/> marks a Pile count at capacity; <see cref="Waiting"/> marks
@@ -37,8 +40,8 @@ public sealed record Inspection(string Title, string Doing, IReadOnlyList<MeterR
 /// <summary>Reads what is on one tile for the Inspector. Reads sim state; never writes it.</summary>
 public static class Inspector
 {
-	/// <summary>Every goblin on the tile, in index order, ahead of anything else there; else the tile itself.</summary>
-	public static Inspection Inspect(SimState s, int tile)
+	/// <summary>Every goblin on the tile, in index order, ahead of anything else there; else the tile itself. <paramref name="icons"/> gives each goblin with a live Event icon its words.</summary>
+	public static Inspection Inspect(SimState s, int tile, EventIconBoard? icons = null)
 	{
 		var goblins = GoblinHover.GoblinsAt(s, tile);
 		if (goblins.Count == 0)
@@ -46,7 +49,10 @@ public static class Inspector
 
 		var readings = new GoblinReading[goblins.Count];
 		for (var i = 0; i < readings.Length; i++)
-			readings[i] = ReadGoblin(s, goblins[i]);
+			readings[i] = ReadGoblin(s, goblins[i]) with
+			{
+				Incident = icons?.Of(goblins[i]) is { } icon ? new IncidentReading(icon.Kind, icon.Caption, icon.Line) : null,
+			};
 		var first = readings[0];
 		return new Inspection(first.Title, first.Doing, first.Meters, [], first.Note, readings);
 	}

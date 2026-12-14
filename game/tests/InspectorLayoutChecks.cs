@@ -422,11 +422,14 @@ public partial class InspectorLayoutChecks : Node
 
 	static bool Visible(Control entry, ScrollContainer scroll) => VisibleRect(scroll).Grow(0.5f).Encloses(entry.GetGlobalRect());
 
+	// The text a player can read: a hidden Control and everything under it says nothing.
 	static List<string> Labels(Node node)
 	{
 		var texts = new List<string>();
 		foreach (var child in node.GetChildren())
 		{
+			if (child is CanvasItem { Visible: false })
+				continue;
 			if (child is Label label)
 				texts.Add(label.Text);
 			texts.AddRange(Labels(child));

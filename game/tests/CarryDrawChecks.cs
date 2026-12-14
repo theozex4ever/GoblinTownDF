@@ -75,10 +75,10 @@ public partial class CarryDrawChecks : Node
 			await ShirkMarkCheck();
 			await FightMarkCheck();
 			await ThiefMarkCheck();
-			await BubbleSymbolCheck();
-			await BubblePileUpCheck();
-			await BubbleKeepsCuesCheck();
-			await BubbleOffLevelCheck();
+			await EventIconCheck();
+			await EventIconPileUpCheck();
+			await EventIconKeepsCuesCheck();
+			await EventIconOffLevelCheck();
 			GD.Print("Carry draw checks passed (layout, colours, count order, 21 pixel scenarios).");
 			GetTree().Quit();
 		}
@@ -693,107 +693,85 @@ public partial class CarryDrawChecks : Node
 	}
 
 
-	static SimEvent IncidentFor(BubbleKind kind, int goblin) => kind switch
+	static SimEvent IncidentFor(EventIconKind kind, int goblin) => kind switch
 	{
-		BubbleKind.Shirk => new ShirkStarted(goblin),
-		BubbleKind.Scuffle => new ScuffleStarted(goblin, (goblin + 1) % 7),
-		BubbleKind.Theft => new TheftPickedUp(goblin, Material.Grog),
+		EventIconKind.Shirk => new ShirkStarted(goblin),
+		EventIconKind.Scuffle => new ScuffleStarted(goblin, (goblin + 1) % 7),
+		EventIconKind.Theft => new TheftPickedUp(goblin, Material.Grog),
 		_ => new HaulCancelled(goblin),
 	};
 
-	static List<(Bubble Bubble, Rect2 Rect, Rect2 Anchor)> LayoutOf(Simulation sim, BubbleBoard board, int viewZ = 0)
+	static List<(EventIcon Icon, Rect2 Rect)> LayoutOf(Simulation sim, EventIconBoard board, int viewZ = 0)
 	{
-		var view = new WarrenView { Sim = sim, Bubbles = board, ViewZ = viewZ };
-		var laid = view.LayoutBubbles();
+		var view = new WarrenView { Sim = sim, Icons = board, ViewZ = viewZ };
+		var laid = view.LayoutIcons();
 		view.Free();
 		return laid;
 	}
 
-	static Color Pixel(Image image, Vector2 at) => image.GetPixel((int)at.X, (int)at.Y);
+	// The whole of an icon as drawn: rim, plate, and its symbol in the kind's colour. The middle pixel of every symbol is inked.
+	static void ExpectIcon(Image image, Rect2 rect, EventIconKind kind, string where)
+	{
+		var at = (Vector2I)rect.Position;
+		ExpectColor(image, at.X + EventIcons.Size / 2, at.Y, EventIcons.RimColor, $"{where}: no rim.");
+		ExpectColor(image, at.X + 1, at.Y + EventIcons.Size / 2, EventIcons.PlateColor, $"{where}: no plate.");
+		ExpectColor(image, at.X + EventIcons.Size / 2, at.Y + EventIcons.Size / 2, EventIcons.ColorOf(kind), $"{where}: the symbol is not in its colour.");
+		using var picture = EventIcons.TextureOf(kind).GetImage();
+		for (var y = 0; y < EventIcons.Size; y++)
+		for (var x = 0; x < EventIcons.Size; x++)
+			if (picture.GetPixel(x, y).A > 0.5f)
+				ExpectColor(image, at.X + x, at.Y + y, picture.GetPixel(x, y), $"{where}: the drawn icon differs from its picture.");
+	}
 
-	// Each kind of bubble draws its paper, rim, symbol in its colour and some ink for the name and the line, whole inside the map, for a goblin
-	// in the open, in each corner and along each edge; and the goblin's own body is left showing.
-	async System.Threading.Tasks.Task BubbleSymbolCheck()
+	// Each kind of icon draws whole inside the map, for a goblin in the open, in each corner and along each edge; the goblin's body is left showing.
+	async System.Threading.Tasks.Task EventIconCheck()
 	{
 		var spots = new[] { (-1, -1), (0, 0), (31, 0), (0, 31), (31, 31), (15, 0), (15, 31), (0, 15), (31, 15) };
-		foreach (var kind in Enum.GetValues<BubbleKind>())
+		foreach (var kind in Enum.GetValues<EventIconKind>())
 		foreach (var (x, y) in spots)
 		{
 			var sim = Simulation.NewWorld(seed: 1);
 			var s = sim.State;
 			if (x >= 0)
 				(s.GoblinX[0], s.GoblinY[0]) = (x, y);
-			var board = new BubbleBoard();
+			var board = new EventIconBoard();
 			board.Observe([IncidentFor(kind, 0)], s);
-			var image = await Render(sim, bubbles: board);
-			var (bubble, rect, anchor) = LayoutOf(sim, board).Single();
+			var image = await Render(sim, icons: board);
+			var (_, rect) = LayoutOf(sim, board).Single();
 			var where = $"{kind} at ({s.GoblinX[0]},{s.GoblinY[0]})";
 
-			Require(new Rect2(0, 0, image.GetWidth(), image.GetHeight()).Encloses(rect), $"{where}: the bubble {rect} leaves the map.");
-			Require(!rect.Intersects(anchor), $"{where}: the bubble covers its goblin.");
-			ExpectColor(image, (int)rect.Position.X + 1, (int)rect.Position.Y + 1, WarrenView.BubbleFillColor, $"{where}: no paper.");
-			ExpectColor(image, (int)rect.Position.X - 1, (int)rect.Position.Y + 3, WarrenView.BubbleRimColor, $"{where}: no rim.");
-			var symbol = WarrenView.BubbleSymbolCentre(rect);
-			ExpectColor(image, (int)symbol.X, (int)symbol.Y, WarrenView.BubbleColor(kind), $"{where}: the symbol is not in its colour.");
-			var ink = 0;
-			for (var py = (int)rect.Position.Y; py < (int)rect.End.Y; py++)
-			for (var px = (int)rect.Position.X + BubbleLayout.Pad + BubbleLayout.SymbolSize + BubbleLayout.Gap; px < (int)rect.End.X; px++)
-				if (IsNear(image.GetPixel(px, py), WarrenView.BubbleTextColor) || IsNear(image.GetPixel(px, py), WarrenView.BubbleNameColor))
-					ink++;
-			Require(ink >= 20, $"{where}: only {ink} pixels of text.");
+			Require(new Rect2(0, 0, image.GetWidth(), image.GetHeight()).Encloses(rect), $"{where}: the icon {rect} leaves the map.");
+			ExpectIcon(image, rect, kind, where);
 			var marker = new Rect2(s.GoblinX[0] * WarrenView.CellSize + 3, s.GoblinY[0] * WarrenView.CellSize + 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6);
 			ExpectColor(image, (int)marker.GetCenter().X, (int)marker.GetCenter().Y, SpritePixel(9, 9), $"{where}: the goblin's body is covered.");
 		}
-		Require(Enum.GetValues<BubbleKind>().Select(WarrenView.BubbleColor).Distinct().Count() == 4, "Two kinds of bubble share a symbol colour.");
 	}
 
-	// Three goblins on one tile all speaking at once: three bubbles, none over another or over the tile, each readable; a fourth makes three.
-	async System.Threading.Tasks.Task BubblePileUpCheck()
+	// Four goblins on one tile with an incident each: four icons side by side, each whole.
+	async System.Threading.Tasks.Task EventIconPileUpCheck()
 	{
 		var sim = Simulation.NewWorld(seed: 1);
 		var s = sim.State;
 		for (var g = 0; g < 4; g++)
 			(s.GoblinX[g], s.GoblinY[g]) = (s.GoblinX[0], s.GoblinY[0]);
-		var board = new BubbleBoard();
+		var board = new EventIconBoard();
 		board.Observe([new ShirkStarted(0), new HaulCancelled(1), new TheftPickedUp(2, Material.Grub), new ScuffleStarted(3, 0)], s);
-		Require(board.Active.Count == 3, "Four incidents on one tile left more than three bubbles.");
-		var image = await Render(sim, bubbles: board);
+		var image = await Render(sim, icons: board);
 		var laid = LayoutOf(sim, board);
-		Require(laid.Count == 3, "Three bubbles did not all lay out.");
-		for (var i = 0; i < laid.Count; i++)
-		{
-			ExpectColor(image, (int)WarrenView.BubbleSymbolCentre(laid[i].Rect).X, (int)WarrenView.BubbleSymbolCentre(laid[i].Rect).Y, WarrenView.BubbleColor(laid[i].Bubble.Kind), $"Bubble {i} lost its symbol.");
-			Require(!laid[i].Rect.Intersects(laid[i].Anchor), $"Bubble {i} covers the tile.");
-			for (var j = 0; j < i; j++)
-				Require(!laid[i].Rect.Intersects(laid[j].Rect), $"Bubbles {i} and {j} overlap.");
-		}
-		// The oldest surviving bubble must be just as readable with the others present: their tails may cross its rectangle.
-		// Advance the authoring count once so the solo reference has the exact same name and line as the crowd's first bubble.
-		var solo = new BubbleBoard();
-		solo.Observe([new ShirkStarted(0)], s);
-		solo.Advance(BubbleBoard.LifetimeSeconds);
-		solo.Observe([new HaulCancelled(1)], s);
-		var reference = await Render(sim, bubbles: solo);
-		Require(LayoutOf(sim, solo)[0].Rect == laid[0].Rect, "The solo reference moved the first bubble.");
-		var first = laid[0].Rect;
-		var changed = 0;
-		for (var y = (int)Math.Ceiling(first.Position.Y); y < (int)first.End.Y; y++)
-		for (var x = (int)Math.Ceiling(first.Position.X); x < (int)first.End.X; x++)
-			if (!IsNear(image.GetPixel(x, y), reference.GetPixel(x, y)))
-				changed++;
+		Require(laid.Count == 4, $"{laid.Count} of four icons laid out.");
+		foreach (var (icon, rect) in laid)
+			ExpectIcon(image, rect, icon.Kind, $"Crowd, goblin {icon.Goblin}");
 		var captures = System.Environment.GetEnvironmentVariable("GOBLINTOWN_CAPTURE_DIR");
 		if (!string.IsNullOrEmpty(captures))
 		{
 			System.IO.Directory.CreateDirectory(captures);
-			image.SavePng(System.IO.Path.Combine(captures, "crowd.png"));
-			reference.SavePng(System.IO.Path.Combine(captures, "solo.png"));
+			image.SavePng(System.IO.Path.Combine(captures, "event-icons.png"));
 		}
-		Require(changed == 0, $"Later bubbles overwrite {changed} pixels of the first bubble's paper, name or line.");
 	}
 
-	// A bubble does not cover the cues of the goblin it hangs from (pip, carried square, shirk band) nor of its neighbour; once it expires the
-	// same cues are there and its paper is gone.
-	async System.Threading.Tasks.Task BubbleKeepsCuesCheck()
+	// An icon does not cover the cues of the goblin it shows over (pip, carried square) nor of its neighbour; once it expires the same cues
+	// are there and its plate is gone.
+	async System.Threading.Tasks.Task EventIconKeepsCuesCheck()
 	{
 		var sim = Simulation.NewWorld(seed: 1);
 		var s = sim.State;
@@ -801,7 +779,7 @@ public partial class CarryDrawChecks : Node
 		GoblinTasks.FinishPickUp(s, 0, Material.Dirt);
 		(s.GoblinX[1], s.GoblinY[1]) = (s.GoblinX[0] + 1, s.GoblinY[0]);
 		(s.GoblinGrub[1], s.GoblinGrog[1], s.GoblinSleep[1]) = (100, 10, 100);
-		var board = new BubbleBoard();
+		var board = new EventIconBoard();
 		board.Observe([new HaulCancelled(0), new ShirkStarted(1)], s);
 
 		Rect2 Marker(int g) => new(s.GoblinX[g] * WarrenView.CellSize + 3, s.GoblinY[g] * WarrenView.CellSize + 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6);
@@ -813,32 +791,32 @@ public partial class CarryDrawChecks : Node
 			ExpectColor(image, (int)Marker(0).GetCenter().X, (int)Marker(0).Position.Y + 1, SpritePixel(9, 4), $"{when}: a body is covered.");
 		}
 
-		ExpectCues(await Render(sim, bubbles: board), "With bubbles");
+		ExpectCues(await Render(sim, icons: board), "With icons");
 		var rects = LayoutOf(sim, board).Select(l => l.Rect).ToList();
-		board.Advance(BubbleBoard.LifetimeSeconds);
-		Require(board.Active.Count == 0, "The bubbles did not expire.");
-		var after = await Render(sim, bubbles: board);
+		board.Advance(EventIconBoard.LifetimeSeconds);
+		Require(board.Active.Count == 0, "The icons did not expire.");
+		var after = await Render(sim, icons: board);
 		ExpectCues(after, "After expiry");
 		foreach (var rect in rects)
-			Require(!IsNear(Pixel(after, rect.Position + new Vector2(1, 1)), WarrenView.BubbleFillColor), $"The paper of {rect} outlived its bubble.");
+			Require(!IsNear(after.GetPixel((int)rect.Position.X + 1, (int)rect.Position.Y + EventIcons.Size / 2), EventIcons.PlateColor), $"The plate of {rect} outlived its icon.");
 	}
 
-	// A bubble for a goblin on another level is not drawn on this one, wherever that goblin's coordinates would put it.
-	async System.Threading.Tasks.Task BubbleOffLevelCheck()
+	// An icon for a goblin on another level is not drawn on this one, wherever that goblin's coordinates would put it.
+	async System.Threading.Tasks.Task EventIconOffLevelCheck()
 	{
 		var sim = Simulation.NewWorld(seed: 1);
 		var s = sim.State;
 		s.GoblinZ[0] = 1;
-		var board = new BubbleBoard();
+		var board = new EventIconBoard();
 		board.Observe([new ShirkStarted(0)], s);
-		Require(board.Active.Count == 1, "The level-1 goblin had no bubble to hide.");
-		Require(LayoutOf(sim, board, viewZ: 0).Count == 0, "A bubble for a level-1 goblin laid out on level 0.");
-		var below = await Render(sim, viewZ: 0, bubbles: board);
-		var above = await Render(sim, viewZ: 1, bubbles: board);
+		Require(board.Active.Count == 1, "The level-1 goblin had no icon to hide.");
+		Require(LayoutOf(sim, board, viewZ: 0).Count == 0, "An icon for a level-1 goblin laid out on level 0.");
+		var below = await Render(sim, viewZ: 0, icons: board);
+		var above = await Render(sim, viewZ: 1, icons: board);
 		var rect = LayoutOf(sim, board, viewZ: 1).Single().Rect;
-		var at = rect.Position + new Vector2(1, 1);
-		Require(!IsNear(Pixel(below, at), WarrenView.BubbleFillColor), "Level 0 shows a level-1 goblin's bubble.");
-		Require(IsNear(Pixel(above, at), WarrenView.BubbleFillColor), "Level 1 does not show its own goblin's bubble.");
+		var (px, py) = ((int)rect.Position.X + 1, (int)rect.Position.Y + EventIcons.Size / 2);
+		Require(!IsNear(below.GetPixel(px, py), EventIcons.PlateColor), "Level 0 shows a level-1 goblin's icon.");
+		Require(IsNear(above.GetPixel(px, py), EventIcons.PlateColor), "Level 1 does not show its own goblin's icon.");
 	}
 
 	// The "zzz" lies inside its tile, from the left edge of the goblin marker.
@@ -1003,11 +981,11 @@ public partial class CarryDrawChecks : Node
 		Require(opaque > 0, $"{material} has no visible opaque pixels at {rect.Size}.");
 	}
 
-	async System.Threading.Tasks.Task<Image> Render(Simulation sim, int viewZ = 0, BubbleBoard? bubbles = null)
+	async System.Threading.Tasks.Task<Image> Render(Simulation sim, int viewZ = 0, EventIconBoard? icons = null)
 	{
 		var size = new Vector2I(sim.State.Width * WarrenView.CellSize, sim.State.Height * WarrenView.CellSize);
 		var viewport = new SubViewport { Size = size, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
-		viewport.AddChild(new WarrenView { Sim = sim, ViewZ = viewZ, Bubbles = bubbles });
+		viewport.AddChild(new WarrenView { Sim = sim, ViewZ = viewZ, Icons = icons });
 		AddChild(viewport);
 		await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
 		var image = viewport.GetTexture().GetImage();
