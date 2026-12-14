@@ -340,6 +340,8 @@ The first prototype answers one question: is it fun to dig a warren and watch go
     | Goblin healing | +1 Health per 50 ticks with no enemy adjacent |
     | Nerve | 100; ally Downed −40, trap −30, outnumbered −1 per 2 ticks; halved within 5 tiles of the Cleric |
     | Spike | 10 damage, 1 Stone to build or re-arm |
+
+  - **Built so far (#74):** Grunts flee. Distance is counted in orthogonal steps on one level (|x| + |y|), the measure a Hit's reach uses, with walls not counted. Only Heroes still up (Visiting or Leaving) on the Grunt's level count. A step goes to an orthogonal neighbour, or by Stairs to the Stairs above or below, and must gain distance; among equal gains the tile farthest in a straight line wins, so that a Grunt runs directly away, then the lowest tile index. A level with no Hero is farthest of all. An armed Spike is solid unless no other step gains, and a Grunt that runs onto one dies. A Hit starts a Grunt fleeing. Two things outrank a Hero: a Collapse, and a sleep not yet slept off (a sleeper gets up once Sleep is no longer a Craving, or when hit). Other Cravings and all Chaos acts wait, and a fleeing Grunt is nobody's fight target. A Starving Grunt flees at half speed. The Warren summary counts fleeing and cornered Grunts as idle. A carried unit is hauled on once the Grunt calms down. Saves gain each goblin's hit timer, so older saves are rejected.
 - [ ] **P6 — Legends.** Event log with templated entries for deaths, invasion, and chaos. It uses the sifting, footnotes, counted repeats and Titles described in [Legends](#legends). The Chronicle waits for A5, when runs can end.
 
 **Fun tests (answer honestly after each playthrough)**

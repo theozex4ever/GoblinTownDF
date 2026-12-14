@@ -147,6 +147,42 @@ public partial class CombatTests
 		Assert.Equal(1, s.GoblinZ[0]);
 	}
 
+	// ---- Armed Spikes
+
+	static void ArmSpikes(Simulation sim, params (int X, int Y)[] at)
+	{
+		foreach (var (x, y) in at)
+			sim.State.Spikes[At(sim.State, x, y)] = (byte)SpikeState.Armed;
+	}
+
+	[Fact]
+	public void A_fleeing_Grunt_takes_a_safe_step_over_a_farther_one_onto_an_armed_Spike()
+	{
+		var sim = Threatened(8, 10);
+		ArmSpikes(sim, (11, 10));
+
+		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
+
+		// East is straight away from the Hero, but north gains as many steps with nothing to tread on.
+		Assert.Equal((10, 9), Pos(sim.State, 0));
+		Assert.False(sim.State.IsDead(0));
+	}
+
+	[Fact]
+	public void With_no_safe_step_that_gains_a_fleeing_Grunt_runs_onto_the_armed_Spike_and_dies()
+	{
+		var sim = Threatened(8, 10);
+		var s = sim.State;
+		Wall(sim, (10, 9), (10, 11));
+		ArmSpikes(sim, (11, 10));
+
+		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
+
+		Assert.True(s.IsDead(0));
+		Assert.Equal((11, 10), Pos(s, 0));
+		Assert.Equal(SpikeState.Spent, s.SpikeAt(At(s, 11, 10)));
+	}
+
 	// ---- Cornered
 
 	// A dead end: the Grunt on (10, 10) with rock on three sides, and the Cleric in the only way out.

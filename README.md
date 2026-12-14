@@ -163,7 +163,9 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 **Goblins.** Every goblin uses one static 32×32-pixel sprite: a rough tunic, rope belt and bare feet. The overview draws a Grunt inside an 18-pixel tile with nearest-neighbour filtering, and a Brute larger, spilling 3 pixels past each side of its tile; wheel zoom enlarges tiles up to 72 pixels for a closer look. Carried materials and Need, Sleep and Chaos markers draw over it; goblins one level away still appear as faint markers. Zoom and pan stay within the map panel, leaving the HUD in place, and carry across level changes.
 
-**Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They are placeholder figures marked **K**, **R** and **C**. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. A Hero still up hits a goblin on its own tile or one beside it, at once and then every 10 ticks: the Knight for 4 Health, the Rogue for 2, the Cleric for 1. A hit goblin drops what it was doing and then carries on as usual, does not heal while a Hero is next to it, and dies at 0 Health. Goblins do not hit back yet.
+**Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They are placeholder figures marked **K**, **R** and **C**. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. A Hero still up hits a goblin on its own tile or one beside it, at once and then every 10 ticks: the Knight for 4 Health, the Rogue for 2, the Cleric for 1. A hit goblin does not heal while a Hero is next to it, and dies at 0 Health; a hit Brute drops what it was doing and then carries on as usual.
+
+**Fleeing.** A Grunt with a Hero within 5 tiles on its level drops its Job, keeps what it carries and runs, until no Hero is within 8. With no step that gets it farther away it is cornered: it stays put and hits a Hero beside it for 1 every 10 ticks. It runs onto an armed Spike only when no other step gets it away. Brutes do not flee, and do not hit back yet.
 
 **Spikes.** <kbd>T</kbd> picks the Trap tool, which marks bare Floor for Spikes. A goblin fetches one Stone from a Pile and sets it on the tile; with none to hand the Spike waits, greyed. Whoever steps on an armed Spike, goblin or Hero, takes 10 damage and springs it, and another Stone re-arms it. Goblins walk round an armed Spike unless there is no other way, and will not wander onto one. Heroes walk straight over. Right-drag with the tool removes Spikes, leaving an armed one's Stone on the floor.
 
@@ -186,6 +188,8 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 | Yellow goblin | Starving |
 | Lilac ring and band | Shirking |
 | Orange ring (crossed while scuffling) | Pursuing, scuffling or being scuffled |
+| Pale blue ring and "!" | A Grunt fleeing a Hero |
+| Pink ring and "!!" | A cornered Grunt, hitting back |
 | Dull orange ring | Recovering from a scuffle |
 | Small cream badge over a goblin, three seconds | Something has just happened to it: it started shirking (lilac ⊘), started a scuffle (orange starburst), picked up stolen supplies (crimson mask), or had its Haul eaten (grey crossed box). Hover the goblin while it shows to read its line. |
 | Straw bedding on a blue-tinted tile | Sleeping Heap |
@@ -200,7 +204,7 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Saves
 
-Saves are whole-state JSON and are never migrated. A save from before Spikes or from before Heroes is rejected. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
+Saves are whole-state JSON and are never migrated. A save from before fleeing Grunts, from before Spikes or from before Heroes is rejected. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
 
 ## Development
 

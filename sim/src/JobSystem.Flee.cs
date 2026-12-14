@@ -39,18 +39,15 @@ public sealed partial class JobSystem
 		}
 		GoblinTasks.RunAgain(s, goblin);
 		if (NeedRules.ActsThisTick(s.GoblinGrub[goblin], s.Tick) && StepDue(s, goblin))
-		{
-			s.GoblinX[goblin] = next % s.Width;
-			s.GoblinY[goblin] = next / s.Width % s.Height;
-			s.GoblinZ[goblin] = next / (s.Width * s.Height);
-		}
+			Enter(s, goblin, next);
 		return true;
 	}
 
 	// The neighbour of a tile, one walking step off (orthogonal on its level, or by Stairs to the Stairs above or below), that is farthest from the nearest
 	// Hero, and farther than the tile itself; a level with no Hero is farthest of all. Among equals the one farthest in a straight line wins, so a Grunt runs
 	// directly away: without that it sidesteps, and a Knight walking after it sidesteps back, for ever. Any tie left goes to the lowest tile index, the order
-	// they are weighed in. -1 when no step gains. No path is searched.
+	// they are weighed in. A neighbour with an armed Spike counts only when no other gains: solid unless there is no other way, as on any errand.
+	// -1 when no step gains. No path is searched.
 	static int FleeStep(SimState s, int here, int distance)
 	{
 		var width = s.Width;
@@ -59,23 +56,24 @@ public sealed partial class JobSystem
 		var y = here / width % s.Height;
 		var z = here / layer;
 		var stairs = s.KindAt(here) == TileKind.Stairs;
-		var best = -1;
-		var bestStraight = 0;
+		var clear = (Tile: -1, Steps: distance, Straight: 0);
+		var spiked = clear;
 		if (stairs && z > 0 && s.KindAt(here - layer) == TileKind.Stairs) Weigh(here - layer);
 		if (y > 0) Weigh(here - width);
 		if (x > 0) Weigh(here - 1);
 		if (x < width - 1) Weigh(here + 1);
 		if (y < s.Height - 1) Weigh(here + width);
 		if (stairs && z < s.Depth - 1 && s.KindAt(here + layer) == TileKind.Stairs) Weigh(here + layer);
-		return best;
+		return clear.Tile >= 0 ? clear.Tile : spiked.Tile;
 
 		void Weigh(int tile)
 		{
 			if (!TileRules.IsWalkable(s.KindAt(tile)))
 				return;
 			var (steps, straight) = FleeRules.Nearest(s, tile);
-			if (steps > distance || best >= 0 && steps == distance && straight > bestStraight)
-				(best, distance, bestStraight) = (tile, steps, straight);
+			ref var best = ref s.SpikeAt(tile) == SpikeState.Armed ? ref spiked : ref clear;
+			if (steps > best.Steps || best.Tile >= 0 && steps == best.Steps && straight > best.Straight)
+				best = (tile, steps, straight);
 		}
 	}
 }
