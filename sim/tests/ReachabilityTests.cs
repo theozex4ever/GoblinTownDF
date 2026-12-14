@@ -21,11 +21,11 @@ public class ReachabilityTests
 		// Every tile a claim or walk ever asked for a path to.
 		public HashSet<int> GoalsSearched { get; } = [];
 
-		public bool TryFindPath(SimState state, int start, ReadOnlySpan<int> goals, List<int> path, out int goalIndex)
+		public bool TryFindPath(SimState state, int start, ReadOnlySpan<int> goals, List<int> path, out int goalIndex, SpikeRouting spikes)
 		{
 			foreach (var goal in goals)
 				GoalsSearched.Add(goal);
-			return _inner.TryFindPath(state, start, goals, path, out goalIndex);
+			return _inner.TryFindPath(state, start, goals, path, out goalIndex, spikes);
 		}
 
 		public void FloodReachable(SimState state, ReadOnlySpan<int> starts, byte[] reached)

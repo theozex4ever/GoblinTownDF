@@ -32,6 +32,9 @@ public sealed record Inspection(string Title, string Doing, IReadOnlyList<MeterR
 	/// <summary>Every Hero on the tile, in index order. With Heroes and no goblins, Title and Doing name the first and its goal.</summary>
 	public IReadOnlyList<HeroReading> Heroes { get; init; } = [];
 
+	/// <summary>The words of the trap icon at the tile, while that is live, whoever else is there.</summary>
+	public IncidentReading? Trap { get; init; }
+
 	/// <summary>The words of each live death icon over the tile: the goblins that fell here a moment ago, in index order.</summary>
 	public IReadOnlyList<IncidentReading> Fallen { get; init; } = [];
 
@@ -46,9 +49,16 @@ public sealed record Inspection(string Title, string Doing, IReadOnlyList<MeterR
 /// <summary>Reads what is on one tile for the Inspector. Reads sim state; never writes it.</summary>
 public static class Inspector
 {
-	/// <summary>Every goblin and Hero on the tile, in index order, ahead of anything else there; else the tile itself. <paramref name="icons"/> gives each goblin with a live Event icon its words, and each death still shown its own.</summary>
+	/// <summary>
+	/// Every goblin and Hero on the tile, in index order, ahead of anything else there; else the tile itself. <paramref name="icons"/> gives each
+	/// goblin with a live Event icon its words, each death still shown its own, and a live trap icon at the tile its own, whoever else is there.
+	/// </summary>
 	public static Inspection Inspect(SimState s, int tile, EventIconBoard? icons = null) =>
-		InspectStanding(s, tile, icons) with { Fallen = FallenAt(s, tile, icons) };
+		InspectStanding(s, tile, icons) with
+		{
+			Trap = icons?.OnTile(tile) is { } trap ? new IncidentReading(trap.Kind, trap.Caption, trap.Line) : null,
+			Fallen = FallenAt(s, tile, icons),
+		};
 
 	static IReadOnlyList<IncidentReading> FallenAt(SimState s, int tile, EventIconBoard? icons)
 	{
@@ -134,6 +144,10 @@ public static class Inspector
 			GoblinTask.SeekingHeap => "Looking for somewhere to sleep",
 			GoblinTask.AwaitingBed => "Waiting for a free patch of floor. Every bed is spoken for",
 			GoblinTask.Sleeping => s.RoomAt(position) == RoomKind.SleepingHeap ? "Asleep on a Heap" : "Asleep on the bare floor",
+			GoblinTask.ToStone => "Off to get a Stone for a Spike",
+			GoblinTask.TakingStone => "Choosing the pointiest Stone",
+			GoblinTask.BringingStone => "Carrying a Stone to the Spike",
+			GoblinTask.SettingSpike => "Setting a Spike, toes well back",
 			GoblinTask.Gathering => "Off to fetch Fungus for brewing",
 			GoblinTask.Taking => "Taking Fungus for brewing",
 			GoblinTask.Bringing => "Taking Fungus to the Brewery",
@@ -172,8 +186,10 @@ public static class Inspector
 
 		var room = s.RoomAt(tile);
 		var kind = s.KindAt(tile);
+		var spike = s.SpikeAt(tile);
 		var title = kind switch
 		{
+			_ when spike != SpikeState.None => "Spike",
 			TileKind.Solid => $"Solid {Word(s.MaterialAt(tile))}",
 			TileKind.Stairs => "Stairs",
 			TileKind.OpenAir => "Open air",
@@ -185,7 +201,7 @@ public static class Inspector
 		{
 			DesignationKind.Dig => "Marked for digging",
 			DesignationKind.DigStairs => "Marked for stairs",
-			_ => RoomDoing(s, tile, room),
+			_ => spike != SpikeState.None ? SpikeDoing(s, tile) : RoomDoing(s, tile, room),
 		};
 		var progress = s.DigProgress[tile];
 		if (s.DesignationAt(tile) != DesignationKind.None && progress > 0)
@@ -194,8 +210,22 @@ public static class Inspector
 		var note = s.DesignationAt(tile) != DesignationKind.None && !s.IsReachable(tile) ? "No goblin can reach it yet."
 			: room == RoomKind.Pile ? stock.Count == 0 ? "An empty Pile, waiting with great dignity." : "Counted solemnly."
 			: stock.Exists(line => line.Waiting) ? "Greyed things are waiting for a Pile with room. Patiently, for now."
+			: spike == SpikeState.Armed ? "Points up. Goblins go round, when there is a round to go."
+			: spike == SpikeState.Spent ? "It has done its bit and would like another Stone."
+			: spike == SpikeState.Marked ? "A Spike in spirit, one Stone short of a Spike in fact."
 			: "";
 		return new Inspection(title, doing, [], stock, note);
+	}
+
+	static string SpikeDoing(SimState s, int tile)
+	{
+		var doing = s.SpikeAt(tile) switch
+		{
+			SpikeState.Armed => "Armed",
+			SpikeState.Spent => "Sprung",
+			_ => "Marked for a Spike",
+		};
+		return SpikeRules.IsWaitingForStone(s, tile) ? $"{doing}. Waiting for Stone on a Pile" : doing;
 	}
 
 	static string RoomDoing(SimState s, int tile, RoomKind room) => room switch

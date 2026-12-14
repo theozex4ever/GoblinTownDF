@@ -47,7 +47,8 @@ public sealed partial class JobSystem
 
 			_goals.Clear();
 			_goals.Add(tile);
-			if (!_pathfinder.TryFindPath(s, source, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _)
+			// Any tile will do to eat on, so none behind a Spike is picked.
+			if (!_pathfinder.TryFindPath(s, source, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _, SpikeRouting.NeverCross)
 				|| _path.Count > range || _path.Count <= farthest)
 				continue;
 			farthest = _path.Count;

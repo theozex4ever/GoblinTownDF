@@ -88,10 +88,13 @@ public sealed partial class JobSystem
 		var target = s.GoblinFightPartner[goblin];
 		ClearGoals();
 		AddGoal(s.TileIndex(s.GoblinX[target], s.GoblinY[target], s.GoblinZ[target]), target);
-		if (MoveToward(s, goblin) == Move.NoPath)
+		switch (MoveToward(s, goblin))
 		{
-			GoblinTasks.FailPursuit(s, goblin);
-			return;
+			case Move.NoPath:
+				GoblinTasks.FailPursuit(s, goblin);
+				return;
+			case Move.Died:
+				return;
 		}
 		TryContact(s, goblin, events);
 	}

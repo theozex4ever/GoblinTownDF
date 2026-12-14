@@ -395,6 +395,7 @@ public partial class Main : Node
 			Tool.Dig => new Designate(DesignationKind.Dig, _viewZ, from.X, from.Y, to.X, to.Y),
 			Tool.DigStairs => new Designate(DesignationKind.DigStairs, _viewZ, from.X, from.Y, to.X, to.Y),
 			Tool.Pile or Tool.GrubPit or Tool.FungusFarm or Tool.Brewery or Tool.Heap => new PaintRoom(RoomOf(_tool), _viewZ, from.X, from.Y, to.X, to.Y),
+			Tool.Trap => new DesignateSpikes(_viewZ, from.X, from.Y, to.X, to.Y),
 			_ => throw new InvalidOperationException("A selection needs a tool."),
 		};
 		_sim.Apply(command);
@@ -402,11 +403,13 @@ public partial class Main : Node
 		UpdateHover();
 	}
 
-	// Right-drag removes what the active Tool makes: Designations for Dig and Dig stairs (and with no Tool), that Room for a Room's Tool.
+	// Right-drag removes what the active Tool makes: Designations for Dig and Dig stairs (and with no Tool), that Room for a Room's Tool,
+	// Spikes for the Trap Tool.
 	void OnRemoved(Vector2I from, Vector2I to)
 	{
 		Command command = _tool is Tool.Pile or Tool.GrubPit or Tool.FungusFarm or Tool.Brewery or Tool.Heap
 			? new RemoveRoom(RoomOf(_tool), _viewZ, from.X, from.Y, to.X, to.Y)
+			: _tool == Tool.Trap ? new RemoveSpikes(_viewZ, from.X, from.Y, to.X, to.Y)
 			: new CancelDesignation(_viewZ, from.X, from.Y, to.X, to.Y);
 		_sim.Apply(command);
 		_view.QueueRedraw();
@@ -452,7 +455,7 @@ public partial class Main : Node
 			case Key.Key1 or Key.Kp1: Apply(new SetSpeed(1)); break;
 			case Key.Key2 or Key.Kp2: Apply(new SetSpeed(2)); break;
 			case Key.Key4 or Key.Kp4: Apply(new SetSpeed(4)); break;
-			case Key.D or Key.S or Key.P or Key.G or Key.F or Key.B or Key.H: PickTool(ToolOf(key.Keycode)); break;
+			case Key.D or Key.S or Key.P or Key.G or Key.F or Key.B or Key.H or Key.T: PickTool(ToolOf(key.Keycode)); break;
 			case Key.Escape: CancelSelection(); _tool = Tool.None; SyncHud(); break;
 			case Key.Comma: ChangeLevel(-1); break;
 			case Key.Period: ChangeLevel(1); break;

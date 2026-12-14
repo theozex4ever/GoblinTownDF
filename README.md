@@ -155,8 +155,9 @@ Pick a tool, then **click a tile or left-drag a rectangle** to designate it or p
 | <kbd>F</kbd> | Fungus Farm | Farms. Fungus still growing is lost. Painting skips the Surface. |
 | <kbd>B</kbd> | Brewery | Breweries. A brewer on one carries its Fungus to a Pile. |
 | <kbd>H</kbd> | Sleeping Heap | Heaps. A sleeper on one carries on at the floor rate. |
+| <kbd>T</kbd> | Trap | Spikes. An armed one leaves its Stone behind. |
 
-A tile holds one Room, so painting skips a tile that already holds a different one.
+A tile holds one Room, so painting skips a tile that already holds a different one. A Spike and a Room never share a tile.
 
 ### Reading the map
 
@@ -165,6 +166,8 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 **Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They are placeholder figures marked **K**, **R** and **C**. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. A Hero still up hits a goblin on its own tile or one beside it, at once and then every 10 ticks: the Knight for 4 Health, the Rogue for 2, the Cleric for 1. A hit goblin drops what it was doing and then carries on as usual, does not heal while a Hero is next to it, and dies at 0 Health. Goblins do not hit back yet.
 
 **The arrival.** The Party also comes on its own, once per run. A warning line shows in the top bar the first time your Piles hold 60 units of Grub plus Grog, or at tick 11,400 if they never do, and the Party arrives 600 ticks later, however the stores fare meanwhile. A banner stays up while any Hero is on its feet in the warren, and the Speed drops to 1×; the game does not pause and the view does not move. A summoned Party counts as the run's one Party.
+
+**Spikes.** <kbd>T</kbd> picks the Trap tool, which marks bare Floor for Spikes. A goblin fetches one Stone from a Pile and sets it on the tile; with none to hand the Spike waits, greyed. Whoever steps on an armed Spike, goblin or Hero, takes 10 damage and springs it, and another Stone re-arms it. Goblins walk round an armed Spike unless there is no other way, and will not wander onto one. Heroes walk straight over. Right-drag with the tool removes Spikes, leaving an armed one's Stone on the floor.
 
 **Terrain.** The Surface is muted earth with sparse grass; underground, packed-earth and slate Floors are lighter than the surrounding Solid dirt and stone. Exposed Solid edges outline dug tunnels. Stairs show wooden ladder rungs over a dark opening on both levels, and Open air is dark. The five terrain textures are 32×32-pixel assets. Room tints, loose materials and dig designations draw above them; Rooms keep their prototype colours beneath their fixtures. Dug Solid edge connections still need a later terrain pass.
 
@@ -191,10 +194,15 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 | Empty log-edged soil bed on a green-tinted tile | Fungus Farm; actual Fungus drops supply the crop cue |
 | Wooden vat on a rust-red tile | Brewery |
 | Grey Brewery vat and tile | Its Brews wait for room to put the Grog |
+| Faint spikes in a yellow outline | A Spike marked, waiting to be built |
+| Grey spikes in a grey outline | A Spike waiting for Stone on a Pile |
+| White spikes | Armed |
+| Low red stubs | Sprung, waiting to be re-armed |
+| Blue badge on a tile, three seconds | A Spike has just gone off there |
 
 ### Saves
 
-Saves are whole-state JSON and are never migrated. A save from before Heroes, or from before the arrival warning, is rejected too. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
+Saves are whole-state JSON and are never migrated. A save from before Spikes, from before Heroes or from before the arrival warning is rejected. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
 
 ## Development
 
@@ -215,7 +223,7 @@ Run the simulation tests with:
 dotnet test sim/tests
 ```
 
-For the full local check—simulation tests, Godot C# build, a headless boot that checks for console errors, and selection input checks, Event icon checks, render checks, Inspector layout checks and Hero checks—run:
+For the full local check—simulation tests, Godot C# build, a headless boot that checks for console errors, and selection input checks, Event icon checks, render checks, Inspector layout checks, Health checks, Hero checks and Spike checks—run:
 
 ```bash
 bash tools/check.sh
