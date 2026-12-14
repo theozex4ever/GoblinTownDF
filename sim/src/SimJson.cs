@@ -124,6 +124,7 @@ public static class SimJson
 		}
 
 		ValidateHeroes(s);
+		ValidateCombat(s);
 
 		// The structure is sound, so the Task rules can read it.
 		if (GoblinTasks.FindViolation(s) is { } violation)
@@ -186,6 +187,14 @@ public static class SimJson
 			Require(warning == 0 ? s.Tick <= latest : s.Tick < latest, $"Tick {s.Tick} has passed with no {(warning == 0 ? "warning" : "Party")}.");
 		else
 			Require(s.PartyArrivalTick >= warning && s.PartyArrivalTick <= latest, $"PartyArrivalTick {s.PartyArrivalTick} does not fit a warning at {warning}.");
+	}
+
+	// Runs once the Heroes have passed, so HeroCount is a Party's or 0.
+	static void ValidateCombat(SimState s)
+	{
+		Require(s.HeroHitTicks?.Length == s.HeroCount, $"HeroHitTicks must hold {s.HeroCount} entries.");
+		for (var h = 0; h < s.HeroCount; h++)
+			Require(s.HeroHitTicks![h] <= HealthRules.HitTicks, $"Hero {h} waits {s.HeroHitTicks[h]} ticks to hit, past {HealthRules.HitTicks}.");
 	}
 
 	static void Require(bool condition, string message)

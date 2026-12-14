@@ -247,6 +247,11 @@ public sealed class SimState
 	/// <summary>The tick the Party arrived on, 0 while none has. It leaves <see cref="HeroRules.StayTicks"/> ticks later.</summary>
 	public long PartyArrivalTick { get; set; }
 
+	// ---- Combat
+
+	/// <summary>Ticks until each Hero may hit again, 0 when it may: set to <see cref="HealthRules.HitTicks"/> by a Hit. <see cref="CombatSystem"/> counts it down.</summary>
+	public byte[] HeroHitTicks { get; set; } = [];
+
 	/// <summary>The per-goblin meter of a Need.</summary>
 	public byte[] MeterOf(Need need) => need switch
 	{

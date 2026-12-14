@@ -240,6 +240,47 @@ public class PartyArrivalTests
 		Assert.Equal(4, sim.State.Speed);
 	}
 
+	// ---- Hits ----
+
+	[Fact]
+	public void A_Party_that_arrives_on_its_own_first_hits_on_the_next_tick()
+	{
+		var sim = Still(seed: 7);
+		var s = sim.State;
+		Provision(sim);
+		RunTicks(sim, 600);
+		// A Grunt on the Knight's spot of every edge, since the edge is not drawn until the Party comes.
+		(int X, int Y)[] spots = [(15, 0), (31, 15), (15, 31), (0, 15)];
+		s.GoblinCount = spots.Length;
+		for (var g = 0; g < spots.Length; g++)
+		{
+			(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]) = (spots[g].X, spots[g].Y, 0);
+			(s.GoblinGrub[g], s.GoblinGrog[g], s.GoblinSleep[g]) = (100, 100, 100);
+		}
+		sim.RecheckReachability();
+		sim.DrainEvents();
+
+		RunTicks(sim, 1);
+		Assert.Equal(3, s.HeroCount);
+		Assert.Empty(sim.DrainEvents().OfType<GoblinHit>());
+
+		RunTicks(sim, 1);
+		Assert.NotEmpty(sim.DrainEvents().OfType<GoblinHit>());
+	}
+
+	[Fact]
+	public void A_save_of_a_pending_warning_holds_no_Hit_timers()
+	{
+		var sim = Still();
+		Provision(sim);
+		RunTicks(sim, 300);
+		Assert.Empty(sim.State.HeroHitTicks);
+		var node = JsonNode.Parse(Save(sim))!;
+		node["HeroHitTicks"] = "AAAA"; // three timers and no Party
+
+		Assert.Throws<JsonException>(() => SimJson.Deserialize(node.ToJsonString()));
+	}
+
 	// ---- saves and replay ----
 
 	[Theory]

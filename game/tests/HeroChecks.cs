@@ -26,6 +26,7 @@ public partial class HeroChecks : Node
 			PanelCheck();
 			SackCheck();
 			BodyLayoutCheck();
+			SharedTileCheck();
 
 			if (DisplayServer.GetName() == "headless")
 			{
@@ -298,6 +299,36 @@ public partial class HeroChecks : Node
 		Require(down.Size.X > down.Size.Y && down.Position.Y > up.Position.Y, "A Downed Hero is not laid flat.");
 	}
 
+	// A Hero on a goblin's tile stands aside: the goblin's face, pip and Health bar stay in view, on the map's east and top edges too.
+	static void SharedTileCheck()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		var map = new Rect2(0, 0, s.Width * WarrenView.CellSize, s.Height * WarrenView.CellSize);
+		foreach (var (x, y) in new[] { (5, 5), (5, 0), (s.Width - 1, 5), (s.Width - 1, 0), (0, s.Height - 1) })
+		{
+			(s.GoblinX[0], s.GoblinY[0]) = (x, y);
+			var aside = WarrenView.HeroAsideAt(s, s.TileIndex(x, y, 0));
+			Require(aside == (x == s.Width - 1 ? -1 : 1), $"A Hero on a goblin at ({x},{y}) steps {aside}.");
+			var cell = new Rect2(x * WarrenView.CellSize, y * WarrenView.CellSize, WarrenView.CellSize, WarrenView.CellSize);
+			var face = cell.Grow(-5);
+			var goblinBar = WarrenView.HealthBarRect(cell);
+			for (var count = 1; count <= 3; count++)
+			for (var slot = 0; slot < count; slot++)
+			{
+				var body = WarrenView.HeroBodyRect(x, y, slot, count, downed: false, aside);
+				var bar = WarrenView.HeroBarRect(x, y, slot, aside);
+				Require(!body.Intersects(face), $"Hero {slot} of {count} at ({x},{y}) covers the goblin's face.");
+				Require(map.Encloses(bar) && !bar.Intersects(goblinBar), $"Hero {slot}'s bar {bar} at ({x},{y}) is off the map or over the goblin's.");
+				if (count == 1)
+					Require(map.Encloses(body), $"A lone Hero's body {body} at ({x},{y}) leaves the map.");
+			}
+		}
+		Require(WarrenView.HeroAsideAt(s, s.TileIndex(20, 20, 0)) == 0, "A Hero steps aside from nobody.");
+		s.GoblinDead[0] = 1;
+		Require(WarrenView.HeroAsideAt(s, s.TileIndex(s.GoblinX[0], s.GoblinY[0], 0)) == 0, "A Hero steps aside from the dead.");
+	}
+
 	async Task DrawCheck()
 	{
 		var sim = Simulation.NewWorld(seed: 1);
@@ -329,6 +360,25 @@ public partial class HeroChecks : Node
 		Require(!Bar(image, 4, 1, WarrenView.HealthBarColor) && !Bar(image, 4, 1, WarrenView.HealthBarBackColor), "A Hero at full Health wears a bar.");
 		Require(Bar(image, 8, 1, WarrenView.HealthBarColor) && Bar(image, 8, 12, WarrenView.HealthBarBackColor), "The Rogue's bar does not show two thirds Health.");
 		Require(Bar(image, 12, 1, WarrenView.HealthBarBackColor), "A Downed Hero's bar is not empty.");
+
+		// On a goblin's tile the Knight is drawn beside it, and the goblin's middle shows as it does alone.
+		s.GoblinCount = 1;
+		(s.GoblinX[0], s.GoblinY[0], s.GoblinZ[0]) = (4, 4, 0);
+		(s.GoblinGrub[0], s.GoblinGrog[0], s.GoblinSleep[0]) = (100, 100, 100);
+		var shared = await Render(sim);
+		var knight = s.HeroTile[Knight];
+		s.HeroTile[Knight] = s.TileIndex(20, 20, 0);
+		var alone = await Render(sim);
+		s.HeroTile[Knight] = knight;
+		var middle = new Vector2I(4 * WarrenView.CellSize + 9, 4 * WarrenView.CellSize + 9);
+		Require(IsNear(shared.GetPixelv(middle), alone.GetPixelv(middle)), "A Hero on a goblin's tile hides the goblin.");
+		Require(Painted(shared, WarrenView.HeroBodyRect(4, 4, 0, 1, false, aside: 1), WarrenView.HeroColor(HeroClass.Knight)), "The Knight beside a goblin is not drawn.");
+		if (OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR") is { Length: > 0 } dir)
+		{
+			System.IO.Directory.CreateDirectory(dir);
+			shared.SavePng(System.IO.Path.Combine(dir, "hero-on-goblin.png"));
+		}
+		s.GoblinCount = 0;
 
 		// A Hero that has left the map is not drawn.
 		s.HeroState[Knight] = (byte)HeroState.Gone;

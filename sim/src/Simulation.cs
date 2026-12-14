@@ -220,8 +220,10 @@ public sealed class Simulation
 		_jobs.Step(State, _events);
 		if (_heroes.Step(State))
 			RecheckReachability();
-		// After the Heroes' step, so a Party that comes on its own starts where a summoned one does: standing on its edge
-		// until the next tick. It counts the stores as this tick's Jobs and Looting left them.
+		// Hits come last, so they land where goblins and Heroes end the tick.
+		CombatSystem.Step(State, _jobs, _events);
+		// The arrival comes after the Hits, so a Party that comes on its own starts where a summoned one does: standing on its
+		// edge, its first Hits on the next tick. It counts the stores as this tick's Jobs, Looting and Hits left them.
 		_heroes.Lure(State, _events);
 	}
 }
