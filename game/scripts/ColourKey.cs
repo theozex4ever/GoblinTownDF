@@ -46,6 +46,7 @@ public partial class ColourKey : VBoxContainer
 		Row("Hero marked R: a Rogue", WarrenView.HeroColor(HeroClass.Rogue));
 		Row("Hero marked C: a Cleric", WarrenView.HeroColor(HeroClass.Cleric));
 		Row("Bar: a Hero short of full Health. Lying flat: Downed", WarrenView.HealthBarColor);
+		Row("Ringed and sweating: a Hero fleeing, its Nerve gone", WarrenView.RoutedColor, outline: true);
 		MaterialRow();
 		Row("Loose, no Pile has room for it", WarrenView.WaitingHaulColor);
 		Row("A full Pile count: thirty", WarrenView.FullCountChipColor);

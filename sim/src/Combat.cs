@@ -1,7 +1,7 @@
 namespace Goblins.Sim;
 
 /// <summary>
-/// Who is within reach of whom, and the Hits that follow. With Nerve, one of the two things that read both the goblin and the Hero arrays (ADR 0006).
+/// Who is within reach of whom, and the Hits that follow. With <see cref="NerveSystem"/>, one of the two things that read both the goblin and the Hero arrays (ADR 0006).
 /// A fighter with an enemy on its own tile or an orthogonal neighbour of it, on its level, lands a fixed Hit, then waits
 /// <see cref="HealthRules.HitTicks"/> ticks; there are no misses and nothing is drawn from the Rng. Heroes' goals only decide where they walk.
 /// Order is fixed: Heroes hit first, in index order, then goblins in index order. A Hero with several goblins in reach hits the lowest

@@ -3,9 +3,12 @@ using Goblins.Sim;
 
 namespace AThousandGoblinsDeep;
 
-/// <summary>One Hero on an inspected tile: its class, what it is after in plain words, and its Health.</summary>
+/// <summary>One Hero on an inspected tile: its class, what it is after in plain words, its Health and its Nerve.</summary>
 public readonly record struct HeroReading(HeroClass Class, string Title, string Goal, int Health, int MaxHealth)
 {
+	/// <summary>Nerve left, of <see cref="NerveRules.Max"/>.</summary>
+	public int Nerve { get; init; }
+
 	/// <summary>What the sack holds, for the Rogue; empty for a Hero that has none.</summary>
 	public string Sack { get; init; } = "";
 }
@@ -24,16 +27,18 @@ public static class HeroReadings
 			var heroClass = (HeroClass)s.HeroClass[h];
 			heroes.Add(new HeroReading(heroClass, $"{heroClass}, Hero", GoalWords(s, h), s.HeroHealth[h], HealthRules.MaxOf(heroClass))
 			{
+				Nerve = s.HeroNerve[h],
 				Sack = heroClass == HeroClass.Rogue ? SackWords(s, h) : "",
 			});
 		}
 		return heroes;
 	}
 
-	/// <summary>A Hero's goal in plain words; once it is Leaving or Downed, that instead.</summary>
+	/// <summary>A Hero's goal in plain words; once it is Leaving, fleeing or Downed, that instead.</summary>
 	public static string GoalWords(SimState s, int hero) => (HeroState)s.HeroState[hero] switch
 	{
 		HeroState.Downed => "Downed. Staying exactly where it fell, very heroically.",
+		HeroState.Leaving when HeroSystem.IsRouted(s, hero) => "Fleeing home alone, having remembered something urgent.",
 		HeroState.Leaving => "Going home the way it came, calling this a victory.",
 		_ => (HeroClass)s.HeroClass[hero] switch
 		{

@@ -24,6 +24,7 @@ public partial class HeroChecks : Node
 			PanelCheck();
 			SackCheck();
 			BruteTargetCheck();
+			NerveCheck();
 			BodyLayoutCheck();
 			SharedTileCheck();
 
@@ -205,6 +206,37 @@ public partial class HeroChecks : Node
 		Require(Read().Doing == "Looking round for someone else to hit", $"A Brute whose Hero has fallen reads '{Read().Doing}'.");
 	}
 
+	// Hovering shows a Hero's Nerve, in the panel too, and a fleeing Hero reads as one.
+	void NerveCheck()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		s.GoblinCount = 0;
+		sim.Apply(new SummonHeroes());
+		var panel = new InspectorPanel();
+		AddChild(panel);
+		var tile = s.HeroTile[Knight];
+
+		Require(HeroReadings.At(s, tile).Single().Nerve == NerveRules.Max, "A fresh Knight does not read with all its Nerve.");
+		HeroSystem.Damage(s, Rogue, 100);
+		panel.Show(Inspector.Inspect(s, tile));
+		var entry = panel.HeroEntries.Single();
+		// The Cleric, beside it, halves the 40.
+		Require(entry.Nerve == "Nerve 80 of 100", $"The Knight's Nerve reads '{entry.Nerve}'.");
+		Require(!entry.Text.Goal.StartsWith("Fleeing"), "A Knight with Nerve left reads as fleeing.");
+
+		s.HeroNerve[Knight] = 0;
+		s.HeroState[Knight] = (byte)HeroState.Leaving;
+		panel.Show(Inspector.Inspect(s, tile));
+		entry = panel.HeroEntries.Single();
+		Require(entry.Nerve == "Nerve 0 of 100" && entry.Text.Goal.StartsWith("Fleeing"), $"A routed Knight reads '{entry.Nerve}', '{entry.Text.Goal}'.");
+		s.HeroState[Cleric] = (byte)HeroState.Leaving;
+		var cleric = HeroReadings.At(s, s.HeroTile[Cleric]).Single();
+		Require(cleric.Goal.StartsWith("Going home"), $"A Cleric merely going home reads '{cleric.Goal}'.");
+		RemoveChild(panel);
+		panel.Free();
+	}
+
 	// Heroes sharing a tile stand apart with their own bars, and a Downed one lies flat.
 	static void BodyLayoutCheck()
 	{
@@ -301,6 +333,21 @@ public partial class HeroChecks : Node
 			shared.SavePng(System.IO.Path.Combine(dir, "hero-on-goblin.png"));
 		}
 		s.GoblinCount = 0;
+
+		// A fleeing Hero is ringed; the same Hero walking home is not.
+		var ring = WarrenView.RoutedRingRect(WarrenView.HeroBodyRect(4, 4, 0, 1, false));
+		bool Ringed(Image shot) => IsNear(shot.GetPixel((int)ring.Position.X, (int)ring.GetCenter().Y), WarrenView.RoutedColor);
+		s.HeroState[Knight] = (byte)HeroState.Leaving;
+		Require(!Ringed(await Render(sim)), "A Hero walking home is drawn as fleeing.");
+		s.HeroNerve[Knight] = 0;
+		var fleeing = await Render(sim);
+		Require(Ringed(fleeing), "A fleeing Hero looks like any other.");
+		Require(Painted(fleeing, WarrenView.HeroBodyRect(4, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Knight)), "A fleeing Knight lost its colour.");
+		if (OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR") is { Length: > 0 } captureDir)
+		{
+			System.IO.Directory.CreateDirectory(captureDir);
+			fleeing.SavePng(System.IO.Path.Combine(captureDir, "hero-routed.png"));
+		}
 
 		// A Hero that has left the map is not drawn.
 		s.HeroState[Knight] = (byte)HeroState.Gone;

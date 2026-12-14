@@ -5,8 +5,8 @@ using Goblins.Sim;
 namespace AThousandGoblinsDeep;
 
 /// <summary>
-/// The Heroes on the map: a placeholder figure with a class letter for each, a Health bar over any below full Health, and a
-/// Downed one laid flat and greyed. A Hero on a goblin's tile stands aside from it. A Hero one level off is a faint square, as a goblin
+/// The Heroes on the map: a placeholder figure with a class letter for each, a Health bar over any below full Health, a
+/// Downed one laid flat and greyed, and a fleeing one ringed and sweating. A Hero on a goblin's tile stands aside from it. A Hero one level off is a faint square, as a goblin
 /// is. Reads sim state; never writes it.
 /// </summary>
 public partial class WarrenView
@@ -14,6 +14,8 @@ public partial class WarrenView
 	public static readonly Color HeroInkColor = new(0.07f, 0.06f, 0.055f);
 	public static readonly Color HealthBarBackColor = new(0.07f, 0.06f, 0.055f);
 	public static readonly Color HealthBarColor = new(0.92f, 0.36f, 0.28f);
+	/// <summary>The ring and sweat of a fleeing Hero, and the Inspector's Nerve bar.</summary>
+	public static readonly Color RoutedColor = new(0.30f, 0.90f, 1.00f);
 	static readonly Color DownedTint = new(0.45f, 0.43f, 0.42f);
 	const int HeroFontSize = 9;
 	// Heroes sharing a tile stand a torso apart, so none hides another's letter; they spill into the tiles beside.
@@ -99,13 +101,32 @@ public partial class WarrenView
 				}
 
 			var aside = HeroAsideAt(s, tile);
-			DrawHero(heroClass, HeroBodyRect(x, y, slot, count, state == HeroState.Downed, aside), state == HeroState.Downed);
+			var body = HeroBodyRect(x, y, slot, count, state == HeroState.Downed, aside);
+			DrawHero(heroClass, body, state == HeroState.Downed);
+			if (HeroSystem.IsRouted(s, h))
+				DrawRouted(body);
 			var max = HealthRules.MaxOf(heroClass);
 			if (s.HeroHealth[h] >= max)
 				continue;
 			var bar = HeroBarRect(x, y, slot, aside);
 			DrawRect(bar, HealthBarBackColor);
 			DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * s.HeroHealth[h] / max, bar.Size.Y)), HealthBarColor);
+		}
+	}
+
+	/// <summary>The ring round a fleeing Hero's whole figure, head included, given its upright torso.</summary>
+	public static Rect2 RoutedRingRect(Rect2 body) => new(body.Position - new Vector2(3, 9), body.Size + new Vector2(6, 12));
+
+	// A ring round the figure and two drops of sweat flying off behind its head, so a routed Hero never reads as one strolling home.
+	void DrawRouted(Rect2 body)
+	{
+		var ring = RoutedRingRect(body);
+		DrawRect(ring.Grow(1), HeroInkColor, filled: false, width: 1);
+		DrawRect(ring, RoutedColor, filled: false, width: 2);
+		foreach (var drop in new[] { ring.Position + new Vector2(-2, 3), new Vector2(ring.End.X + 2, ring.Position.Y + 1) })
+		{
+			DrawCircle(drop, 3, HeroInkColor);
+			DrawCircle(drop, 2, RoutedColor);
 		}
 	}
 
