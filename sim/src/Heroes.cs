@@ -49,6 +49,7 @@ public sealed class HeroSystem
 		s.HeroHealth = new byte[s.HeroCount];
 		s.HeroState = new byte[s.HeroCount];
 		s.HeroStepTicks = new byte[s.HeroCount];
+		s.HeroHitTicks = new byte[s.HeroCount];
 		s.HeroSackGrog = new byte[s.HeroCount];
 		s.HeroSackGrub = new byte[s.HeroCount];
 		s.HeroLootTicks = new byte[s.HeroCount];

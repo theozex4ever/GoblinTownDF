@@ -70,6 +70,9 @@ public enum DeathCause : byte
 /// <summary>A goblin was Downed and died; it leaves no corpse. A transient fact for the view; nothing is logged.</summary>
 public sealed record GoblinDied(int Goblin, DeathCause Cause) : SimEvent;
 
+/// <summary>A Hero hit a goblin: the goblin and the Hero, by their own indices. A Hit that kills is followed by <see cref="GoblinDied"/>. A transient fact for the view; nothing is logged.</summary>
+public sealed record GoblinHit(int Goblin, int Hero) : SimEvent;
+
 /// <summary>A tile was dug out. It carries the material the tile is made of; P2 turns that into hauling.</summary>
 public sealed record TileDug(int X, int Y, int Z, Material Material) : SimEvent;
 

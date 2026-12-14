@@ -11,8 +11,23 @@ public static class HealthRules
 	public const int KnightHealth = 30;
 	public const int RogueHealth = 15;
 	public const int ClericHealth = 20;
-	/// <summary>A goblin regains 1 Health on every this many sim ticks.</summary>
+	/// <summary>A goblin regains 1 Health on every this many sim ticks, unless an enemy is beside it.</summary>
 	public const int HealTicks = 50;
+
+	/// <summary>A fighter with an enemy beside it hits once, then again this many ticks later while it still has one.</summary>
+	public const int HitTicks = 10;
+	public const int KnightHit = 4;
+	public const int RogueHit = 2;
+	public const int ClericHit = 1;
+
+	/// <summary>The Health one Hit of a Hero of the class takes.</summary>
+	public static int HitOf(HeroClass heroClass) => heroClass switch
+	{
+		HeroClass.Knight => KnightHit,
+		HeroClass.Rogue => RogueHit,
+		HeroClass.Cleric => ClericHit,
+		_ => throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Unknown Hero class."),
+	};
 
 	/// <summary>The most Health a goblin of the Role can have.</summary>
 	public static int MaxOf(Role role) => role == Role.Brute ? BruteHealth : GruntHealth;
@@ -32,14 +47,15 @@ public static class HealthSystem
 {
 	/// <summary>
 	/// Runs once per tick, after the tick counter has advanced: on every <see cref="HealthRules.HealTicks"/>th tick each hurt, living goblin
-	/// regains 1 Health. Nothing is stored beyond Health, so a save taken at any tick heals the same.
+	/// with no enemy in reach regains 1 Health. It reads where everyone ended the tick before. Nothing is stored beyond Health, so a save
+	/// taken at any tick heals the same.
 	/// </summary>
 	public static void Heal(SimState s)
 	{
 		if (s.Tick % HealthRules.HealTicks != 0)
 			return;
 		for (var g = 0; g < s.GoblinCount; g++)
-			if (!s.IsDead(g) && s.GoblinHealth[g] < HealthRules.MaxOf((Role)s.GoblinRole[g]))
+			if (!s.IsDead(g) && s.GoblinHealth[g] < HealthRules.MaxOf((Role)s.GoblinRole[g]) && !CombatSystem.HasEnemyInReach(s, g))
 				s.GoblinHealth[g]++;
 	}
 }
