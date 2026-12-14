@@ -299,14 +299,47 @@ The first prototype answers one question: is it fun to dig a warren and watch go
     | Recovery | 100 ticks of no work, after a full scuffle |
 - [ ] **P5 — One invasion.** A 3-hero party walks in from the surface. One trap type. Brutes fight back.
 
-  **Inputs for shaping P5** (decided 2026-12-12; the P5 decisions block is still to be shaped with `grill-with-docs`):
+  **P5 decisions — approved 2026-12-13**
 
-  - **Heroes:** a Knight, a Rogue and a Cleric, each with its one goal from [Threats and invasions](#threats-and-invasions). Shinies and the Boss don't exist yet, so the Knight's and Rogue's targets need a P5 stand-in, such as the fullest Grog Pile.
-  - **Nerve,** so heroes can be routed as well as killed.
-  - **One trap,** the Spike, which hurts goblins too.
-  - **Brutes** and **death with a cause.** A dead goblin keeps its index ([ADR 0005](../adr/0005-goblin-indices-are-never-reused.md)).
-  - **Icons replace the chat bubbles,** with the bubble text moved into the goblin's hover summary, as Theo chose after the P4 playtest.
-  - **Judged on:** did the invasion disturb a settled warren in a way I wanted to tell someone about?
+  - **Purpose:** test whether one invasion disturbs a settled, provisioned warren in a way worth retelling. Judged on: did the invasion disturb a settled warren in a way I wanted to tell someone about? Fun tests 2 and 3 are answered too.
+  - **Scope:** one party of three Heroes per run, one trap (the Spike), Brutes, and death. The map stays P4's 32×32×3. No Boss, Shinies, Anger, Trophies, Wounds, Quirks or Chaos spreading: they arrive in A1–A3. Nothing ends the run, even if every goblin dies; the Fall arrives in A5.
+  - **Icons first:** the first P5 ticket replaces the provisional chat bubbles with Event icons, the bubble text moving into the goblin's hover. Hero attacks, deaths and trap hits use Event icons from the start.
+  - **The party:** a Knight, a Rogue and a Cleric. Without a Boss or Shinies, each gets a P5 stand-in goal:
+    - **Knight:** walks to the nearest goblin.
+    - **Rogue:** walks to the Pile holding the most Grub plus Grog, takes 1 unit every 5 ticks (Grog before Grub) into a sack of 10, and leaves once the sack is full or the Pile is empty. A downed Rogue's sack spills as loose items, which goblins Haul back as usual.
+    - **Cleric:** every 20 ticks, heals 3 Health to the most-hurt Hero within 3 tiles. It walks after the most-hurt Hero, or after the Knight when none is hurt. Within 5 tiles of the Cleric, Nerve drains at half rate.
+  - **Heroes are not goblins:** no Needs, Chaos, Role or Jobs, and they take no goblin slot. They walk only open tiles, using the player's stairs, and never dig. They live in their own arrays ([ADR 0006](../adr/0006-heroes-have-their-own-arrays.md)). Hover shows a Hero's class, Health, Nerve and goal.
+  - **Arrival:** the first time stored Grub plus Grog reaches 60, or at tick 12,000 if that never happens. A warning line comes about 600 ticks earlier. The party enters on z0 from one map edge, picked by the seed, and leaves by the same edge. On arrival a top-bar banner shows and speed drops to 1× if it was faster; the game does not pause and the view does not move. A "summon heroes" Command on a key brings the party at once, for playtests; it is logged like any other Command.
+  - **Leaving:** the whole party heads for its edge when the Rogue leaves with a full sack, or 1,500 ticks after arrival. Before that, a Hero whose Nerve reaches 0 flees to the edge alone. A Hero that leaves has no later effect in P5. Downed Heroes stay where they fell.
+  - **Combat:** every fighter has Health. A fighter on the same tile as an enemy or an orthogonal neighbour of it lands a fixed hit every 10 ticks, with no misses and no draw from the RNG. Goals only decide where a fighter walks. A goblin hit while asleep or at work stops and reacts by its Role. At 0 Health a fighter is Downed: a Downed goblin dies, a Downed Hero stays down.
+  - **Grunts flee:** a Grunt drops its Job (keeping what it carries) when a Hero is within 5 tiles on its level. Each step it moves to the reachable neighbouring tile that most increases its distance from the nearest Hero. With no such tile it is cornered and fights back. It returns to work once no Hero is within 8 tiles.
+  - **Brutes fight:** the starting roster is 5 Grunts and 2 Brutes. In peacetime a Brute takes the same Jobs as a Grunt. While any Hero is in the warren, every Brute drops its Job and walks to the nearest reachable Hero. Brutes never flee in P5.
+  - **Healing:** a goblin with no enemy next to it regains 1 Health every 50 ticks. There are no lasting Wounds in P5.
+  - **Death:** only violence kills: Hero hits and the Spike. Starving stays a slowdown. A dead goblin drops what it carries by the usual drop rules, leaves no corpse, shows a brief death Event icon where it fell, is counted dead in the Warren summary, and keeps its index ([ADR 0005](../adr/0005-goblin-indices-are-never-reused.md)). Legend lines for deaths wait for P6.
+  - **Nerve:** every Hero starts at 100. An ally Downed drains 40; stepping on a trap drains 30 from that Hero; being outnumbered (more goblins than Heroes within 3 tiles on its level) drains 1 every 2 ticks. The Cleric halves all three.
+  - **The Spike:** the Trap Tool designates a tile, and a Grunt builds the Spike there from 1 Stone fetched from a Pile. Whoever steps on it, goblin or Hero, takes 10 damage, and the Spike is spent. Re-arming is an ordinary Job with another Stone. Goblins treat an armed Spike as solid unless no other path exists; Heroes walk straight onto it. Tinkerers, Scrap and the Workbench replace this stand-in in A4.
+  - **Chaos:** no new Chaos rules. The invasion reaches Chaos only through P4's: Jobs dropped while fleeing, Hauls lost, and Needs left unmet after the Rogue's theft.
+  - **Readability:** Heroes are placeholder figures with a class Event icon. A Health bar shows above any fighter below full Health. Brutes have a bigger sprite or a tint. The banner, warning and hover text go through `goblin-voice`.
+  - **Starting setup and acceptance:** P4's starting map and supplies, with 5 Grunts and 2 Brutes. In a provisioned warren the party arrives through the Grub-plus-Grog threshold, not the summon key. Each of these is seen in play: a goblin killed, a Hero routed, a trap hit, a goblin on its own trap, and the Rogue's loot either escaping or being hauled back. Headless tests cover each rule and deterministic replay.
+  - **Numbers:** first guesses, kept together for playtest tuning.
+
+    | Fighter | Health | Hit every 10 ticks |
+    | --- | --- | --- |
+    | Grunt | 10 | 1, only when cornered |
+    | Brute | 20 | 3 |
+    | Knight | 30 | 4 |
+    | Rogue | 15 | 2 |
+    | Cleric | 20 | 1 (heals 3 every 20 ticks) |
+
+    | Value | Number |
+    | --- | --- |
+    | Arrival | Grub + Grog stored ≥ 60, or tick 12,000; warning about 600 ticks before |
+    | Party leaves | Rogue's sack full (10 units), or 1,500 ticks after arrival |
+    | Rogue looting | 1 unit per 5 ticks |
+    | Grunt flees / returns | Hero within 5 tiles / none within 8 |
+    | Goblin healing | +1 Health per 50 ticks with no enemy adjacent |
+    | Nerve | 100; ally Downed −40, trap −30, outnumbered −1 per 2 ticks; halved within 5 tiles of the Cleric |
+    | Spike | 10 damage, 1 Stone to build or re-arm |
 - [ ] **P6 — Legends.** Event log with templated entries for deaths, invasion, and chaos. It uses the sifting, footnotes, counted repeats and Titles described in [Legends](#legends). The Chronicle waits for A5, when runs can end.
 
 **Fun tests (answer honestly after each playthrough)**
