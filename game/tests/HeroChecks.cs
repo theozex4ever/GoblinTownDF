@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Goblins.Sim;
+using Material = Goblins.Sim.Material;
 
 namespace AThousandGoblinsDeep;
 
@@ -21,6 +22,7 @@ public partial class HeroChecks : Node
 			SummonKeyCheck();
 			HoverCheck();
 			PanelCheck();
+			SackCheck();
 			BodyLayoutCheck();
 
 			if (DisplayServer.GetName() == "headless")
@@ -112,6 +114,57 @@ public partial class HeroChecks : Node
 
 		panel.Show(Inspector.Inspect(s, s.TileIndex(5, 5, 0)));
 		Require(!panel.HeroEntries.Any(), "A Hero's entry stayed after the cursor left.");
+		RemoveChild(panel);
+		panel.Free();
+	}
+
+	// The Rogue's sack reads on hover, in the panel too; what it takes leaves the Warren summary's stored counts; no other Hero has one.
+	void SackCheck()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		s.GoblinCount = 0;
+		Array.Clear(s.TileItems);
+		var pile = s.TileIndex(5, 5, 0);
+		sim.Apply(new PaintPile(0, 5, 5, 5, 5));
+		s.AddItems(pile, Material.Grub, 20);
+		s.AddItems(pile, Material.Grog, 3);
+		sim.RecheckReachability();
+		sim.Apply(new SummonHeroes());
+		s.HeroTile[Rogue] = pile;
+
+		var panel = new InspectorPanel();
+		AddChild(panel);
+		var summary = new WarrenSummary();
+		var rogue = HeroReadings.At(s, pile).Single();
+		Require(rogue.Sack.StartsWith("Sack: nothing"), $"An empty sack reads '{rogue.Sack}'.");
+
+		// On the Pile with its first step, on tick 3; then a unit every 5 ticks: three Grog and a Grub in twenty.
+		for (var tick = 0; tick < 23; tick++)
+			Require(sim.Advance(0.1) == 1, "The sim did not tick.");
+		summary.Count(s);
+		Require(summary.Stored(Material.Grog) == 0 && summary.Stored(Material.Grub) == 19,
+			$"The summary stores {summary.Stored(Material.Grog)} Grog and {summary.Stored(Material.Grub)} Grub after four were taken.");
+		Require(summary.Loose(Material.Grog) == 0 && summary.Loose(Material.Grub) == 0, "Stolen units are counted as loose.");
+		rogue = HeroReadings.At(s, pile).Single();
+		Require(rogue.Sack == "Sack: 3 Grog and 1 Grub, out of 10.", $"The sack reads '{rogue.Sack}'.");
+		Require(rogue.Goal.Contains("Filling"), $"A looting Rogue's goal reads '{rogue.Goal}'.");
+
+		panel.Show(Inspector.Inspect(s, pile));
+		var entry = panel.HeroEntries.Single();
+		Require(entry.Sack == rogue.Sack, $"The panel's sack line reads '{entry.Sack}'.");
+		var knightTile = s.HeroTile[Knight];
+		panel.Show(Inspector.Inspect(s, knightTile));
+		// The Cleric may have caught the Knight up.
+		Require(panel.HeroEntries.Single(e => e.Text.Title == "Knight, Hero").Sack == ""
+			&& HeroReadings.At(s, knightTile).Single(h => h.Class == HeroClass.Knight).Sack == "", "The Knight has a sack.");
+
+		HeroSystem.Damage(s, Rogue, 100);
+		Require(sim.Advance(0.1) == 1, "The sim did not tick.");
+		rogue = HeroReadings.At(s, pile).Single();
+		Require(rogue.Sack.StartsWith("Sack: nothing"), $"A spilled sack reads '{rogue.Sack}'.");
+		summary.Count(s);
+		Require(summary.Loose(Material.Grog) == 3 && summary.Loose(Material.Grub) == 1, "The spilled sack is not counted as loose.");
 		RemoveChild(panel);
 		panel.Free();
 	}

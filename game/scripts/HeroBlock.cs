@@ -8,6 +8,7 @@ public partial class HeroBlock : VBoxContainer
 	readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel);
 	readonly Label _goal = UiTheme.Text("", wrap: true);
 	readonly Label _health = new();
+	readonly Label _sack = UiTheme.Text("", wrap: true);
 	readonly ProgressBar _bar = new() { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 12), MouseFilter = MouseFilterEnum.Ignore };
 
 	public HeroBlock()
@@ -17,11 +18,15 @@ public partial class HeroBlock : VBoxContainer
 		AddChild(_goal);
 		AddChild(_health);
 		AddChild(_bar);
+		AddChild(_sack);
 		Fill("background", WarrenView.HealthBarBackColor);
 	}
 
 	/// <summary>What the block reads, as one line each; for checks.</summary>
 	public (string Title, string Goal, string Health) Text => (_title.Text, _goal.Text, _health.Text);
+
+	/// <summary>The sack line, empty while the block shows none; for checks.</summary>
+	public string Sack => _sack.Visible ? _sack.Text : "";
 
 	public void Show(HeroReading reading)
 	{
@@ -30,6 +35,8 @@ public partial class HeroBlock : VBoxContainer
 		_health.Text = $"Health {reading.Health} of {reading.MaxHealth}";
 		_bar.MaxValue = reading.MaxHealth;
 		_bar.Value = reading.Health;
+		_sack.Text = reading.Sack;
+		_sack.Visible = reading.Sack != "";
 		// Green while unhurt: a solid red bar would read as trouble. Below full it takes the map bar's red.
 		Fill("fill", reading.Health < reading.MaxHealth ? WarrenView.HealthBarColor : UiTheme.AccentColor);
 	}
