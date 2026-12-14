@@ -208,6 +208,28 @@ public sealed class SimState
 		return grown;
 	}
 
+	// ---- Heroes (ADR 0006): their own arrays, indexed 0..HeroCount-1. A Hero's index is never reused, and it takes no goblin slot. ----
+
+	/// <summary>
+	/// Heroes that have arrived this run, and the length of every Hero array, which grow as they arrive. -1 until a world
+	/// fills it, so a save written before Heroes existed is rejected rather than read as a run with none.
+	/// </summary>
+	public int HeroCount { get; set; } = -1;
+	/// <summary>The tile each Hero stands on; a Gone Hero keeps the one it left from.</summary>
+	public int[] HeroTile { get; set; } = [];
+	/// <summary>A <see cref="Goblins.Sim.HeroClass"/> per Hero.</summary>
+	public byte[] HeroClass { get; set; } = [];
+	/// <summary>Health per Hero, 0 to <see cref="HeroRules.MaxHealth"/>; 0 exactly while it is Downed. Change through <see cref="HeroSystem.Damage"/>.</summary>
+	public byte[] HeroHealth { get; set; } = [];
+	/// <summary>A <see cref="Goblins.Sim.HeroState"/> per Hero.</summary>
+	public byte[] HeroState { get; set; } = [];
+	/// <summary>Ticks each Hero has spent on its current step, below <see cref="GoblinTasks.WalkTicksPerTile"/>.</summary>
+	public byte[] HeroStepTicks { get; set; } = [];
+	/// <summary>The edge of z0 the Party arrived from and leaves by. Meaningful only once <see cref="HeroCount"/> is above 0.</summary>
+	public MapEdge PartyEdge { get; set; }
+	/// <summary>The tick the Party arrived on, 0 while none has. It leaves <see cref="HeroRules.StayTicks"/> ticks later.</summary>
+	public long PartyArrivalTick { get; set; }
+
 	/// <summary>The per-goblin meter of a Need.</summary>
 	public byte[] MeterOf(Need need) => need switch
 	{

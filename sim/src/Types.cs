@@ -47,6 +47,34 @@ public enum Role : byte
 	Brute,
 }
 
+public enum HeroClass : byte
+{
+	Knight,
+	Rogue,
+	Cleric,
+}
+
+public enum HeroState : byte
+{
+	/// <summary>In the warren, walking after its goal.</summary>
+	Visiting,
+	/// <summary>Walking back to the Party's edge to leave the map.</summary>
+	Leaving,
+	/// <summary>At 0 Health: it stays where it fell and does nothing more.</summary>
+	Downed,
+	/// <summary>Has left the map. It stays in the arrays, since a Hero's index is never reused.</summary>
+	Gone,
+}
+
+/// <summary>A side of z0, where a Party arrives and leaves.</summary>
+public enum MapEdge : byte
+{
+	North,
+	East,
+	South,
+	West,
+}
+
 public enum DesignationKind : byte
 {
 	None,

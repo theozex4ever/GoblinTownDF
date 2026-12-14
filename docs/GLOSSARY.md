@@ -74,6 +74,9 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Invasion | Enemies entering the warren from the map edge or surface. |
 | Hero | An invader with a name, an epithet and one goal set by its class: Knight, Rogue, Cleric or Bard. Heroes have Health and Nerve but no Needs, Chaos, Role or Jobs, and live in their own arrays, indexed like goblins. Avoid: adventurer. |
 | Party | The Heroes that arrive together in one Invasion. P5 has one party per run: a Knight, a Rogue and a Cleric. |
+| Entry edge | The side of z0, picked by the seed, that a Party arrives from and leaves by. |
+| Hero state | What a Hero is doing about the warren: **Visiting** (after its goal), **Leaving** (walking back to the Entry edge), **Downed**, or **Gone** (off the map for good). |
+| Summon heroes | The `SummonHeroes` Command: brings the run's one Party at once, for playtests. |
 | Nerve | A Hero's courage, drained by being outnumbered, Traps and fallen allies; a Hero whose Nerve breaks flees. |
 | Trap | A one-tile device a Tinkerer makes from Scrap: Spike, Trapdoor, Rockfall or Grog Bomb. It hits goblins as readily as Heroes. Spent when it fires; re-arming is a Job. In P5 a Grunt builds the Spike from Stone instead. |
 | Spike | The Trap that damages whoever steps on its tile. Goblins path around an armed Spike unless there is no other way. |

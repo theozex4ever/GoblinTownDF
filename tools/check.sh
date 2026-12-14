@@ -50,3 +50,11 @@ if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
 else
 	"$GODOT" --headless --path "$ROOT/game" res://tests/HealthChecks.tscn
 fi
+
+# The Heroes: the summon key, hover, Inspector entries and how the map draws them. Pixels need a display, as above.
+echo "== hero checks"
+if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+	"$GODOT" --path "$ROOT/game" res://tests/HeroChecks.tscn
+else
+	"$GODOT" --headless --path "$ROOT/game" res://tests/HeroChecks.tscn
+fi
