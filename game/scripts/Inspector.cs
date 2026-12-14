@@ -84,7 +84,11 @@ public static class Inspector
 			: craving != Need.None ? $"Thinking about nothing but {craving}."
 			: "At peace with the world, and with lunch.";
 		MeterReading[] meters = [new(Need.Grub, grub), new(Need.Grog, grog), new(Need.Sleep, sleep)];
-		return new GoblinReading($"{GoblinNames.For(goblin)}, {(Role)s.GoblinRole[goblin]}", TaskWords(s, goblin), meters, s.GoblinChaos[goblin], shirking, mood, fighting, stealing);
+		var role = (Role)s.GoblinRole[goblin];
+		var doing = TaskWords(s, goblin);
+		if (s.GoblinHealth[goblin] < HealthRules.MaxOf(role))
+			doing += $". Health {s.GoblinHealth[goblin]} of {HealthRules.MaxOf(role)}";
+		return new GoblinReading($"{GoblinNames.For(goblin)}, {role}", doing, meters, s.GoblinChaos[goblin], shirking, mood, fighting, stealing);
 	}
 
 	/// <summary>A goblin's Task in plain words, naming what it carries or where it is headed.</summary>

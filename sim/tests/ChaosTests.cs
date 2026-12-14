@@ -49,8 +49,8 @@ public class ChaosTests
 		for (var seed = 0; seed < 20; seed++)
 		{
 			var s = Simulation.NewWorld(seed).State;
-			Assert.Equal(SimState.MaxGoblins, s.GoblinChaos.Length);
-			Assert.Equal(SimState.MaxGoblins, s.GoblinActCooldown.Length);
+			Assert.Equal(SimState.InitialGoblinCapacity, s.GoblinChaos.Length);
+			Assert.Equal(SimState.InitialGoblinCapacity, s.GoblinActCooldown.Length);
 			for (var g = 0; g < s.GoblinCount; g++)
 			{
 				Assert.Equal(0, s.GoblinChaos[g]);

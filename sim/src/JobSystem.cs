@@ -41,8 +41,8 @@ public sealed partial class JobSystem
 	byte[] _reached = [];
 	// Per region (index 0 is no region), the Brewery tiles no goblin is Bringing Fungus to or Brewing at, and the goblins who have
 	// claimed Fungus to brew and will take one. Filled by CountBreweries.
-	readonly int[] _freeBreweries = new int[SimState.MaxGoblins + 1];
-	readonly int[] _gatherers = new int[SimState.MaxGoblins + 1];
+	int[] _freeBreweries = [];
+	int[] _gatherers = [];
 
 	public JobSystem(IPathfinder pathfinder)
 	{
@@ -90,15 +90,20 @@ public sealed partial class JobSystem
 		if (_reached.Length != tiles)
 			_reached = new byte[tiles];
 
-		// Goblins never leave the region they stand in, so what they can reach only changes when a tile does. Each region
-		// is flooded from its first goblin and numbered, so a unit is only offered storage its own region's goblins can reach.
+		// Goblins never leave the region they stand in, so what they can reach only changes when a tile does or a goblin
+		// dies. Each region is flooded from its first living goblin and numbered, so a unit is only offered storage its own region's goblins can reach.
 		if (s.HaulRegion.Length != tiles)
 			s.HaulRegion = new byte[tiles];
 		Array.Clear(s.HaulRegion);
+		// One region at most per living goblin.
+		if (s.StorageRoom.Length != s.GoblinCapacity * SimState.CountedMaterials)
+			s.StorageRoom = new byte[s.GoblinCapacity * SimState.CountedMaterials];
 		Array.Clear(s.StorageRoom);
 		var regions = 0;
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
+			if (s.IsDead(g))
+				continue;
 			var start = s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]);
 			if (s.HaulRegion[start] != 0)
 				continue;
@@ -185,6 +190,8 @@ public sealed partial class JobSystem
 		EndDueFights(s);
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
+			if (s.IsDead(g))
+				continue;
 			// A Craving comes before any Job, and before a Starving goblin sits a tick out. Eating, drinking, sleeping and shirking are not slowed.
 			_bedMemo = null;
 			TryCraving(s, g);
@@ -802,6 +809,11 @@ public sealed partial class JobSystem
 	// claimed Fungus to brew and will each need one. A Brew is offered while the first exceeds the second.
 	void CountBreweries(SimState s)
 	{
+		if (_freeBreweries.Length != s.GoblinCapacity + 1)
+		{
+			_freeBreweries = new int[s.GoblinCapacity + 1];
+			_gatherers = new int[s.GoblinCapacity + 1];
+		}
 		Array.Clear(_freeBreweries);
 		Array.Clear(_gatherers);
 		for (var tile = 0; tile < s.Rooms.Length; tile++)

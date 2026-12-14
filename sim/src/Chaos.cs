@@ -59,7 +59,7 @@ public static class ChaosSystem
 	public static void Tick(SimState s)
 	{
 		for (var g = 0; g < s.GoblinCount; g++)
-			if (s.GoblinActCooldown[g] > 0)
+			if (!s.IsDead(g) && s.GoblinActCooldown[g] > 0)
 				s.GoblinActCooldown[g]--;
 		GoblinTasks.CountDownFights(s);
 
@@ -70,6 +70,8 @@ public static class ChaosSystem
 
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
+			if (s.IsDead(g))
+				continue;
 			var waiting = NeedsSystem.IsWaitingCarrier(s, g);
 			if (needsInterval)
 			{
@@ -114,7 +116,8 @@ public static class ChaosSystem
 	public static bool CanActOut(SimState s, int goblin)
 	{
 		var task = (GoblinTask)s.GoblinTask[goblin];
-		return s.GoblinChaos[goblin] >= ChaosRules.ActingOutThreshold
+		return !s.IsDead(goblin)
+			&& s.GoblinChaos[goblin] >= ChaosRules.ActingOutThreshold
 			&& s.GoblinActCooldown[goblin] == 0
 			&& !GoblinTasks.IsSatisfyingTask(task)
 			&& !GoblinTasks.IsActingOutTask(task);

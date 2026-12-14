@@ -76,31 +76,37 @@ public static class SimJson
 				Require(s.DigProgress![tile] == 0, $"Tile {tile} has dig progress but no designation.");
 		}
 
-		Require(s.GoblinCount >= 0 && s.GoblinCount <= SimState.MaxGoblins, $"GoblinCount {s.GoblinCount} is outside 0..{SimState.MaxGoblins}.");
-		Require(s.GoblinX is { Length: SimState.MaxGoblins }
-			&& s.GoblinY is { Length: SimState.MaxGoblins }
-			&& s.GoblinZ is { Length: SimState.MaxGoblins }
-			&& s.GoblinRole is { Length: SimState.MaxGoblins }
-			&& s.GoblinTask is { Length: SimState.MaxGoblins }
-			&& s.GoblinJobTile is { Length: SimState.MaxGoblins }
-			&& s.GoblinStepTicks is { Length: SimState.MaxGoblins }
-			&& s.GoblinWanderTile is { Length: SimState.MaxGoblins }
-			&& s.GoblinWanderTicks is { Length: SimState.MaxGoblins }
-			&& s.GoblinCarry is { Length: SimState.MaxGoblins }
-			&& s.GoblinWorkTicks is { Length: SimState.MaxGoblins }
-			&& s.GoblinGrub is { Length: SimState.MaxGoblins }
-			&& s.GoblinGrog is { Length: SimState.MaxGoblins }
-			&& s.GoblinSleep is { Length: SimState.MaxGoblins }
-			&& s.GoblinChaos is { Length: SimState.MaxGoblins }
-			&& s.GoblinActCooldown is { Length: SimState.MaxGoblins }
-			&& s.GoblinFightPartner is { Length: SimState.MaxGoblins }
-			&& s.GoblinFightTicks is { Length: SimState.MaxGoblins }
-			&& s.GoblinTheftDestination is { Length: SimState.MaxGoblins }
-			&& s.GoblinTheftSupply is { Length: SimState.MaxGoblins },
-			$"Goblin arrays must hold {SimState.MaxGoblins} entries.");
+		// The capacity grows with the goblins born and never shrinks; every goblin array holds the same number.
+		var capacity = s.GoblinX?.Length ?? 0;
+		Require(capacity >= SimState.InitialGoblinCapacity, $"Goblin arrays hold {capacity}, under the {SimState.InitialGoblinCapacity} a world starts with.");
+		Require(s.GoblinCount >= 0 && s.GoblinCount <= capacity, $"GoblinCount {s.GoblinCount} is outside 0..{capacity}.");
+		bool Sized(Array? array) => array?.Length == capacity;
+		Require(Sized(s.GoblinX)
+			&& Sized(s.GoblinY)
+			&& Sized(s.GoblinZ)
+			&& Sized(s.GoblinRole)
+			&& Sized(s.GoblinTask)
+			&& Sized(s.GoblinJobTile)
+			&& Sized(s.GoblinStepTicks)
+			&& Sized(s.GoblinWanderTile)
+			&& Sized(s.GoblinWanderTicks)
+			&& Sized(s.GoblinCarry)
+			&& Sized(s.GoblinWorkTicks)
+			&& Sized(s.GoblinGrub)
+			&& Sized(s.GoblinGrog)
+			&& Sized(s.GoblinSleep)
+			&& Sized(s.GoblinChaos)
+			&& Sized(s.GoblinActCooldown)
+			&& Sized(s.GoblinFightPartner)
+			&& Sized(s.GoblinFightTicks)
+			&& Sized(s.GoblinTheftDestination)
+			&& Sized(s.GoblinTheftSupply)
+			&& Sized(s.GoblinHealth)
+			&& Sized(s.GoblinDead),
+			$"Goblin arrays must hold {capacity} entries each.");
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
-			Require(s.GoblinX[g] >= 0 && s.GoblinX[g] < s.Width
+			Require(s.GoblinX![g] >= 0 && s.GoblinX[g] < s.Width
 				&& s.GoblinY[g] >= 0 && s.GoblinY[g] < s.Height
 				&& s.GoblinZ[g] >= 0 && s.GoblinZ[g] < s.Depth,
 				$"Goblin {g} is off the map.");
@@ -110,6 +116,11 @@ public static class SimJson
 			Require(s.GoblinSleep[g] <= NeedRules.MeterMax, $"Goblin {g} has Sleep meter {s.GoblinSleep[g]}, past {NeedRules.MeterMax}.");
 			Require(s.GoblinChaos[g] <= ChaosRules.Max, $"Goblin {g} has Chaos {s.GoblinChaos[g]}, past {ChaosRules.Max}.");
 			Require(s.GoblinActCooldown[g] <= ChaosRules.CooldownTicks, $"Goblin {g} has a cooldown of {s.GoblinActCooldown[g]}, past {ChaosRules.CooldownTicks}.");
+			// ---- Health and death
+			Require(s.GoblinDead[g] <= 1, $"Goblin {g} has dead flag {s.GoblinDead[g]}.");
+			var most = HealthRules.MaxOf((Role)s.GoblinRole[g]);
+			Require(s.GoblinDead[g] == 0 ? s.GoblinHealth[g] >= 1 && s.GoblinHealth[g] <= most : s.GoblinHealth[g] == 0,
+				s.GoblinDead[g] == 0 ? $"Goblin {g} has Health {s.GoblinHealth[g]}, outside 1 to {most}." : $"Goblin {g} is dead with Health {s.GoblinHealth[g]}.");
 		}
 
 		ValidateHeroes(s);
@@ -141,7 +152,7 @@ public static class SimJson
 			Require(s.HeroClass![h] == HeroRules.PartyClasses[h], $"Hero {h} has class {s.HeroClass[h]}, not the {(HeroClass)HeroRules.PartyClasses[h]} a Party has there.");
 			var heroClass = (HeroClass)s.HeroClass[h];
 			var health = s.HeroHealth![h];
-			Require(health <= HeroRules.MaxHealth(heroClass), $"Hero {h} has Health {health}, past {HeroRules.MaxHealth(heroClass)}.");
+			Require(health <= HealthRules.MaxOf(heroClass), $"Hero {h} has Health {health}, past {HealthRules.MaxOf(heroClass)}.");
 			var state = (HeroState)s.HeroState![h];
 			Require(Enum.IsDefined(state), $"Hero {h} has unknown state {s.HeroState[h]}.");
 			Require(state == HeroState.Downed == (health == 0), $"Hero {h} is {state} with Health {health}.");
