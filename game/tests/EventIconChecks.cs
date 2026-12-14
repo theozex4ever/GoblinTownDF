@@ -29,6 +29,7 @@ public partial class EventIconChecks : Node
 			OffLevelIncidents();
 			Placement();
 			OverlappingGoblins();
+			HemmedInGoblin();
 			MainTimingAtOneAndFourTimesAndPaused();
 			PauseInputBetweenFrames();
 			LevelRoundTripKeepsIcons();
@@ -269,6 +270,27 @@ public partial class EventIconChecks : Node
 					Require(!laid[i].Rect.Intersects(laid[j].Rect), $"{where}: icons {laid[i].Rect} and {laid[j].Rect} overlap.");
 			}
 		}
+	}
+
+	// A goblin hemmed in on all four sides, as on a Sleeping Heap: with every spot beside it taken, its icon goes farther out, never onto a neighbour.
+	void HemmedInGoblin()
+	{
+		_scenarios++;
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		var tiles = new[] { (10, 10), (10, 9), (10, 11), (9, 10), (11, 10) };
+		for (var g = 0; g < s.GoblinCount; g++)
+			(s.GoblinX[g], s.GoblinY[g]) = g < tiles.Length ? tiles[g] : (20 + g, 20);
+		var board = new EventIconBoard();
+		board.Observe([new ShirkStarted(0)], s);
+		var view = new WarrenView { Sim = sim, Icons = board };
+		var laid = view.LayoutIcons();
+		view.Free();
+		Require(laid.Count == 1 && laid[0].Icon.Goblin == 0, $"Hemmed in: {laid.Count} icons drawn, not goblin 0's alone.");
+		var map = new Rect2(0, 0, s.Width * WarrenView.CellSize, s.Height * WarrenView.CellSize);
+		Require(map.Encloses(laid[0].Rect), $"Hemmed in: {laid[0].Rect} leaves the map.");
+		foreach (var (x, y) in tiles)
+			Require(!laid[0].Rect.Intersects(Cell(x, y)), $"Hemmed in: goblin 0's icon {laid[0].Rect} covers the goblin at ({x},{y}).");
 	}
 
 	// A fresh Main with its engine callbacks off, so the checks set how much time passes in a frame.

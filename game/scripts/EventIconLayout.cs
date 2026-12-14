@@ -14,7 +14,8 @@ public static class EventIconLayout
 	/// The squares for the <paramref name="count"/> icons of the goblins on the tile <paramref name="cell"/>, inside a map of
 	/// <paramref name="map"/> pixels: one row, over the tile. An icon sitting on another goblin reads as that goblin's, so the row goes above,
 	/// else below, right or left, at the first of those clear of every tile in <paramref name="goblinCells"/> and every icon already
-	/// <paramref name="placed"/>. With none clear it covers a goblin rather than another icon, stepping out above and then below.
+	/// <paramref name="placed"/>. With none clear it tries the same four farther out, one icon's pitch at a time, so the nearest clear spot wins.
+	/// Only with none of those inside the map does it cover a goblin rather than another icon, stepping out above and then below.
 	/// </summary>
 	public static Rect2[] Place(Rect2 cell, int count, Vector2 map, IReadOnlyList<Rect2> placed, IReadOnlyList<Rect2> goblinCells)
 	{
@@ -27,15 +28,16 @@ public static class EventIconLayout
 
 		var bounds = new Rect2(Vector2.Zero, map);
 		Rect2? spot = null;
-		foreach (var at in new[] { new Vector2(left, above), new Vector2(left, below), new Vector2(cell.End.X + Gap, middle), new Vector2(cell.Position.X - Gap - width, middle) })
-		{
-			var candidate = new Rect2(at, width, size);
-			if (bounds.Encloses(candidate) && !Hits(candidate, placed) && !Hits(candidate, goblinCells))
+		for (var reach = 0; spot is null && reach <= Math.Max(map.X, map.Y); reach += size + Gap)
+			foreach (var at in new[] { new Vector2(left, above - reach), new Vector2(left, below + reach), new Vector2(cell.End.X + Gap + reach, middle), new Vector2(cell.Position.X - Gap - width - reach, middle) })
 			{
-				spot = candidate;
-				break;
+				var candidate = new Rect2(at, width, size);
+				if (bounds.Encloses(candidate) && !Hits(candidate, placed) && !Hits(candidate, goblinCells))
+				{
+					spot = candidate;
+					break;
+				}
 			}
-		}
 
 		foreach (var (start, step) in new[] { (above, -(size + Gap)), (below, size + Gap) })
 			for (var y = start; spot is null && y >= 0 && y + size <= map.Y; y += step)
