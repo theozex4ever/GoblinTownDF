@@ -43,12 +43,15 @@ public sealed class Simulation
 	// The starting cluster on z0: a plus around the map centre with its top corners filled in, as (dx, dy) from the centre tile.
 	static readonly (int Dx, int Dy)[] StartingCluster = [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1)];
 
+	// The first goblins of the cluster are Grunts and the rest, its two top corners, are Brutes. Fixed, so it draws nothing from the Rng.
+	const int StartingGrunts = 5;
+
 	// The tile beside the cluster, as (dx, dy) from the centre tile, where the starting Grub and Grog lie loose.
 	static readonly (int Dx, int Dy) StartingSupplies = (2, 0);
 	const int StartingGrub = 14;
 	const int StartingGrog = 7;
 
-	/// <summary>The P3 warren: flat and identical for every seed. The seed only seeds <see cref="SimRandom"/>.</summary>
+	/// <summary>The starting warren: flat and identical for every seed. The seed only seeds <see cref="SimRandom"/>.</summary>
 	public static Simulation NewWorld(int seed)
 	{
 		var s = new SimState
@@ -82,7 +85,7 @@ public sealed class Simulation
 		s.GoblinCount = StartingCluster.Length;
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
-			s.GoblinRole[g] = (byte)Role.Grunt;
+			s.GoblinRole[g] = (byte)(g < StartingGrunts ? Role.Grunt : Role.Brute);
 			s.GoblinX[g] = MapWidth / 2 + StartingCluster[g].Dx;
 			s.GoblinY[g] = MapHeight / 2 + StartingCluster[g].Dy;
 			s.GoblinZ[g] = 0;

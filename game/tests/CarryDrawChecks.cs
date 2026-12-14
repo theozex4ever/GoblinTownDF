@@ -28,11 +28,13 @@ public partial class CarryDrawChecks : Node
 	}
 
 	// The authored PNG is the reference for the rendered sprite, including transparent pixels that leave the floor visible.
-	static Color SpritePixel(int x, int y, bool starving = false)
+	// x and y are within the goblin's tile; a Brute's sprite is drawn 3 px past each side of it.
+	static Color SpritePixel(int x, int y, bool starving = false, bool brute = false)
 	{
 		var sprite = _gruntSprite ??= GD.Load<Texture2D>("res://art/goblins/grunt-idle.png").GetImage();
-		var pixel = sprite.GetPixel((int)((x + 0.5f) * sprite.GetWidth() / WarrenView.CellSize),
-			(int)((y + 0.5f) * sprite.GetHeight() / WarrenView.CellSize));
+		var grow = brute ? 3 : 0;
+		var pixel = sprite.GetPixel((int)((x + grow + 0.5f) * sprite.GetWidth() / (WarrenView.CellSize + 2 * grow)),
+			(int)((y + grow + 0.5f) * sprite.GetHeight() / (WarrenView.CellSize + 2 * grow)));
 		if (pixel.A == 0)
 			return TerrainPixel("surface", x, y);
 		return starving ? pixel * WarrenView.StarvingGoblinColor : pixel;
@@ -53,13 +55,14 @@ public partial class CarryDrawChecks : Node
 
 			if (DisplayServer.GetName() == "headless")
 			{
-				GD.Print("Carry draw checks: layout checks passed; the 21 pixel scenarios were SKIPPED, not passed: no renderer under --headless.");
+				GD.Print("Carry draw checks: layout checks passed; the 22 pixel scenarios were SKIPPED, not passed: no renderer under --headless.");
 				GetTree().Quit();
 				return;
 			}
 
 			await TerrainCheck();
 			await GruntSpriteCheck();
+			await BruteSpriteCheck();
 			await ResourceSpriteCheck();
 			await RoomSpriteCheck();
 			await CoveredByBodyCheck();
@@ -79,7 +82,7 @@ public partial class CarryDrawChecks : Node
 			await BubblePileUpCheck();
 			await BubbleKeepsCuesCheck();
 			await BubbleOffLevelCheck();
-			GD.Print("Carry draw checks passed (layout, colours, count order, 21 pixel scenarios).");
+			GD.Print("Carry draw checks passed (layout, colours, count order, 22 pixel scenarios).");
 			GetTree().Quit();
 		}
 		catch (Exception error)
@@ -175,6 +178,53 @@ public partial class CarryDrawChecks : Node
 				SpritePixel(x, y, starving: g == 1), $"Grunt {g}: the sprite's palette, transparency or nearest-neighbour sampling changed.");
 		}
 		Require(_gruntSprite!.GetWidth() == 32 && _gruntSprite.GetHeight() == 32, "The Grunt source sprite is not 32×32.");
+	}
+
+	// A Brute is drawn bigger than a Grunt, centred on its tile and spilling a little past it, and its bigger body hides no ring.
+	async System.Threading.Tasks.Task BruteSpriteCheck()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		var (grunt, brute) = (0, 5);
+		(s.GoblinX[grunt], s.GoblinY[grunt]) = (4, 4);
+		(s.GoblinX[brute], s.GoblinY[brute]) = (10, 4);
+		for (var g = 0; g < s.GoblinCount; g++)
+			(s.GoblinGrub[g], s.GoblinGrog[g], s.GoblinSleep[g]) = (100, 100, 100);
+		var count = s.GoblinCount;
+		s.GoblinCount = 0;
+		var bare = await Render(sim);
+		s.GoblinCount = count;
+		var image = await Render(sim);
+
+		// The pixels a goblin changed, looked for well past its own tile.
+		Rect2I Body(int g)
+		{
+			var cell = new Rect2I(s.GoblinX[g] * WarrenView.CellSize, s.GoblinY[g] * WarrenView.CellSize, WarrenView.CellSize, WarrenView.CellSize);
+			var (min, max) = (cell.End + Vector2I.One * 6, cell.Position - Vector2I.One * 6);
+			for (var y = cell.Position.Y - 6; y < cell.End.Y + 6; y++)
+			for (var x = cell.Position.X - 6; x < cell.End.X + 6; x++)
+				if (!IsNear(image.GetPixel(x, y), bare.GetPixel(x, y)))
+					(min, max) = (min.Min(new Vector2I(x, y)), max.Max(new Vector2I(x, y)));
+			return new Rect2I(min - cell.Position, max - min + Vector2I.One);
+		}
+		var (small, big) = (Body(grunt), Body(brute));
+		Require(new Rect2I(0, 0, WarrenView.CellSize, WarrenView.CellSize).Encloses(small), $"A Grunt {small} is drawn past its tile.");
+		Require(big.Size.X >= small.Size.X + 3 && big.Size.Y >= small.Size.Y + 4, $"A Brute {big} is not drawn visibly bigger than a Grunt {small}.");
+		Require(new Rect2I(-3, -3, WarrenView.CellSize + 6, WarrenView.CellSize + 6).Encloses(big), $"A Brute {big} is drawn far into its neighbours' tiles.");
+		Require(Math.Abs(big.GetCenter().X - WarrenView.CellSize / 2) <= 1 && Math.Abs(big.GetCenter().Y - WarrenView.CellSize / 2) <= 1, $"A Brute {big} is not centred on its tile.");
+
+		GoblinTasks.BeginShirk(s, brute, dropTile: -1);
+		var shirking = await Render(sim);
+		var marker = new Rect2(s.GoblinX[brute] * WarrenView.CellSize + 3, s.GoblinY[brute] * WarrenView.CellSize + 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6);
+		foreach (var side in new[] { marker.Position.X - 2, marker.End.X + 1 })
+			ExpectColor(shirking, (int)side, (int)marker.GetCenter().Y, WarrenView.ShirkColor, "A Brute's body hides its ring.");
+
+		var captures = OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR");
+		if (captures != "")
+		{
+			System.IO.Directory.CreateDirectory(captures);
+			shirking.SavePng(System.IO.Path.Combine(captures, "brute.png"));
+		}
 	}
 
 	async System.Threading.Tasks.Task ResourceSpriteCheck()
@@ -885,7 +935,7 @@ public partial class CarryDrawChecks : Node
 		ExpectMaterial(image, CarryRect(s, 3, 0, 1), Material.Dirt, "The pip covered the Starving carrier's item.");
 		Require(IsNear(Body(4), SpritePixel(5, 13)), "A fed goblin's sprite should keep its colours.");
 		ExpectColor(image, Pip(4).X, Pip(4).Y, SpritePixel(14, 4), "A fed goblin has a pip.");
-		Require(IsNear(Body(6), SpritePixel(5, 13)), "Grog at 0 should not tint the goblin.");
+		Require(IsNear(Body(6), SpritePixel(5, 13, brute: true)), "Grog at 0 should not tint the goblin.");
 		ExpectColor(image, Pip(6).X, Pip(6).Y, WarrenView.MaterialColor(Material.Grog), "A goblin with Grog at 0 has no Grog pip.");
 	}
 
