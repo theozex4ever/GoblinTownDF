@@ -217,7 +217,8 @@ public sealed class Simulation
 		ChaosSystem.Tick(State);
 		FarmSystem.Grow(State);
 		_jobs.Step(State, _events);
-		_heroes.Step(State);
+		if (_heroes.Step(State))
+			RecheckReachability();
 		// Hits come last, so they land where goblins and Heroes end the tick.
 		CombatSystem.Step(State, _jobs, _events);
 	}

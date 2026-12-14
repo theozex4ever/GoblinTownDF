@@ -139,7 +139,10 @@ public static class SimJson
 			&& s.HeroClass?.Length == s.HeroCount
 			&& s.HeroHealth?.Length == s.HeroCount
 			&& s.HeroState?.Length == s.HeroCount
-			&& s.HeroStepTicks?.Length == s.HeroCount,
+			&& s.HeroStepTicks?.Length == s.HeroCount
+			&& s.HeroSackGrog?.Length == s.HeroCount
+			&& s.HeroSackGrub?.Length == s.HeroCount
+			&& s.HeroLootTicks?.Length == s.HeroCount,
 			$"Hero arrays must hold {s.HeroCount} entries.");
 		Require(Enum.IsDefined(s.PartyEdge), $"Unknown map edge {s.PartyEdge}.");
 		Require(s.PartyArrivalTick >= 0 && s.PartyArrivalTick <= s.Tick, $"PartyArrivalTick {s.PartyArrivalTick} is outside 0..{s.Tick}.");
@@ -159,6 +162,15 @@ public static class SimJson
 			Require(state == HeroState.Downed == (health == 0), $"Hero {h} is {state} with Health {health}.");
 			Require(state != HeroState.Gone || HeroSystem.IsOnEdge(s, tile, s.PartyEdge), $"Hero {h} has left, but not by the Party's edge.");
 			Require(s.HeroStepTicks![h] < GoblinTasks.WalkTicksPerTile, $"Hero {h} has step ticks {s.HeroStepTicks[h]}, past a step.");
+
+			// ---- The sack. A Gone Rogue keeps what it left with; a Downed one holds its sack until the next tick spills it.
+			var sack = s.SackTotal(h);
+			var loot = s.HeroLootTicks![h];
+			Require(heroClass == HeroClass.Rogue || (sack == 0 && loot == 0), $"Hero {h} is a {heroClass} but has a sack.");
+			Require(sack <= HeroRules.SackCapacity, $"Hero {h} has {sack} units in its sack, past {HeroRules.SackCapacity}.");
+			Require(sack < HeroRules.SackCapacity || state != HeroState.Visiting, $"Hero {h} has a full sack and is still visiting.");
+			Require(loot <= HeroRules.LootTicks, $"Hero {h} has loot ticks {loot}, past {HeroRules.LootTicks}.");
+			Require(loot == 0 || state == HeroState.Visiting, $"Hero {h} is {state} but looting.");
 		}
 	}
 
