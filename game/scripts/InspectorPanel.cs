@@ -22,6 +22,7 @@ public partial class InspectorPanel : VBoxContainer
 	readonly List<GoblinBlock> _blocks = [];
 	readonly VBoxContainer _stock;
 	readonly Label _note;
+	readonly IncidentRow _trap = new() { Name = "TrapIncident" };
 	Inspection _shown = Inspection.Nothing;
 
 	public InspectorPanel()
@@ -36,6 +37,7 @@ public partial class InspectorPanel : VBoxContainer
 		_fallen = new VBoxContainer();
 		_fallen.AddThemeConstantOverride("separation", 6);
 		AddChild(_fallen);
+		AddChild(_trap);
 		_heroes = new VBoxContainer();
 		_heroes.AddThemeConstantOverride("separation", 10);
 		AddChild(_heroes);
@@ -95,6 +97,7 @@ public partial class InspectorPanel : VBoxContainer
 	public void Show(Inspection inspection)
 	{
 		var goblins = inspection.Goblins;
+		_trap.Show(inspection.Trap);
 		ShowHeroes(inspection.Heroes);
 		ShowFallen(inspection.Fallen);
 		var figures = goblins.Count + inspection.Heroes.Count;

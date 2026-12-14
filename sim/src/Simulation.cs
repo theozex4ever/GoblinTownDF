@@ -27,7 +27,7 @@ public sealed class Simulation
 		State = state;
 		var paths = pathfinder ?? new GridPathfinder();
 		_jobs = new JobSystem(paths);
-		_heroes = new HeroSystem(paths);
+		_heroes = new HeroSystem(paths, _events);
 		// Reachability is derived, never saved, so every sim builds it from its tiles.
 		RecheckReachability();
 	}
@@ -75,6 +75,7 @@ public sealed class Simulation
 		s.TileItems = new int[layer * MapDepth * SimState.CountedMaterials];
 		s.Piles = new byte[layer * MapDepth];
 		s.Rooms = new byte[layer * MapDepth];
+		s.Spikes = new byte[layer * MapDepth];
 		s.FarmUnspawned = new byte[layer * MapDepth];
 		s.FarmTicks = new ushort[layer * MapDepth];
 		// The surface and z1 are dirt, so digging into them yields dirt; z2 is stone.
@@ -165,6 +166,14 @@ public sealed class Simulation
 			case RemoveRoom c:
 				RoomRules.Remove(State, c.Room, c.Z, c.X0, c.Y0, c.X1, c.Y1);
 				RecheckReachability();
+				break;
+			case DesignateSpikes c:
+				SpikeRules.Designate(State, c.Z, c.X0, c.Y0, c.X1, c.Y1);
+				break;
+			case RemoveSpikes c:
+				// An armed Spike's Stone is loose now, which is a new Haul.
+				if (SpikeRules.Remove(State, c.Z, c.X0, c.Y0, c.X1, c.Y1))
+					RecheckReachability();
 				break;
 			case SummonHeroes:
 				_heroes.Summon(State);
