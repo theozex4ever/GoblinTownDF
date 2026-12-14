@@ -29,6 +29,9 @@ public readonly record struct StockLine(Material Material, int Count, bool Full,
 /// </summary>
 public sealed record Inspection(string Title, string Doing, IReadOnlyList<MeterReading> Meters, IReadOnlyList<StockLine> Stock, string Note, IReadOnlyList<GoblinReading> Goblins)
 {
+	/// <summary>Every Hero on the tile, in index order. With Heroes and no goblins, Title and Doing name the first and its goal.</summary>
+	public IReadOnlyList<HeroReading> Heroes { get; init; } = [];
+
 	public Inspection(string title, string doing, IReadOnlyList<MeterReading> meters, IReadOnlyList<StockLine> stock, string note)
 		: this(title, doing, meters, stock, note, [])
 	{
@@ -40,12 +43,13 @@ public sealed record Inspection(string Title, string Doing, IReadOnlyList<MeterR
 /// <summary>Reads what is on one tile for the Inspector. Reads sim state; never writes it.</summary>
 public static class Inspector
 {
-	/// <summary>Every goblin on the tile, in index order, ahead of anything else there; else the tile itself. <paramref name="icons"/> gives each goblin with a live Event icon its words.</summary>
+	/// <summary>Every goblin and Hero on the tile, in index order, ahead of anything else there; else the tile itself. <paramref name="icons"/> gives each goblin with a live Event icon its words.</summary>
 	public static Inspection Inspect(SimState s, int tile, EventIconBoard? icons = null)
 	{
 		var goblins = GoblinHover.GoblinsAt(s, tile);
+		var heroes = HeroReadings.At(s, tile);
 		if (goblins.Count == 0)
-			return InspectTile(s, tile);
+			return heroes.Count == 0 ? InspectTile(s, tile) : new Inspection(heroes[0].Title, heroes[0].Goal, [], [], "") { Heroes = heroes };
 
 		var readings = new GoblinReading[goblins.Count];
 		for (var i = 0; i < readings.Length; i++)
@@ -54,7 +58,7 @@ public static class Inspector
 				Incident = icons?.Of(goblins[i]) is { } icon ? new IncidentReading(icon.Kind, icon.Caption, icon.Line) : null,
 			};
 		var first = readings[0];
-		return new Inspection(first.Title, first.Doing, first.Meters, [], first.Note, readings);
+		return new Inspection(first.Title, first.Doing, first.Meters, [], first.Note, readings) { Heroes = heroes };
 	}
 
 	static GoblinReading ReadGoblin(SimState s, int goblin)

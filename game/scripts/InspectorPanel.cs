@@ -7,12 +7,15 @@ namespace AThousandGoblinsDeep;
 
 /// <summary>
 /// Draws an <see cref="Inspection"/>: for a tile with goblins, one block per goblin in index order (name, what it is doing, the words of its
-/// live Event icon, Need and Chaos bars); otherwise a title, what the tile is doing, and stock rows.
+/// live Event icon, Need and Chaos bars); otherwise a title, what the tile is doing, and stock rows. Heroes on the tile get a
+/// <see cref="HeroBlock"/> each, above any goblins.
 /// </summary>
 public partial class InspectorPanel : VBoxContainer
 {
 	readonly Label _title;
 	readonly Label _doing;
+	readonly VBoxContainer _heroes;
+	readonly List<HeroBlock> _heroBlocks = [];
 	readonly VBoxContainer _goblins;
 	readonly List<GoblinBlock> _blocks = [];
 	readonly VBoxContainer _stock;
@@ -27,6 +30,9 @@ public partial class InspectorPanel : VBoxContainer
 		AddChild(_title);
 		_doing = UiTheme.Text("", wrap: true);
 		AddChild(_doing);
+		_heroes = new VBoxContainer();
+		_heroes.AddThemeConstantOverride("separation", 10);
+		AddChild(_heroes);
 		_goblins = new VBoxContainer();
 		_goblins.AddThemeConstantOverride("separation", 10);
 		AddChild(_goblins);
@@ -44,14 +50,36 @@ public partial class InspectorPanel : VBoxContainer
 	/// <summary>The nth shown goblin entry, as laid out now; for checks on where it sits.</summary>
 	public Control Entry(int index) => _blocks[index];
 
+	/// <summary>The Hero entries shown, in index order.</summary>
+	public IEnumerable<HeroBlock> HeroEntries => _heroBlocks.Where(block => block.Visible);
+
+	void ShowHeroes(IReadOnlyList<HeroReading> heroes)
+	{
+		while (_heroBlocks.Count < heroes.Count)
+		{
+			var block = new HeroBlock();
+			_heroBlocks.Add(block);
+			_heroes.AddChild(block);
+		}
+		for (var i = 0; i < _heroBlocks.Count; i++)
+		{
+			_heroBlocks[i].Visible = i < heroes.Count;
+			if (i < heroes.Count)
+				_heroBlocks[i].Show(heroes[i]);
+		}
+		_heroes.Visible = heroes.Count > 0;
+	}
+
 	public void Show(Inspection inspection)
 	{
 		var goblins = inspection.Goblins;
+		ShowHeroes(inspection.Heroes);
+		var figures = goblins.Count + inspection.Heroes.Count;
 		_title.Text = inspection.Title;
-		_title.Visible = inspection.Title != "" && goblins.Count == 0;
+		_title.Visible = inspection.Title != "" && figures == 0;
 		_doing.Text = inspection.Title == "" ? "Point at a goblin or a tile." : inspection.Doing;
 		_doing.ThemeTypeVariation = inspection.Title == "" ? UiTheme.MutedLabel : "";
-		_doing.Visible = goblins.Count == 0 && _doing.Text != "";
+		_doing.Visible = figures == 0 && _doing.Text != "";
 
 		// One block per goblin, made once and reused; the note is left off when several share the tile, to keep the panel short.
 		while (_blocks.Count < goblins.Count)
@@ -79,7 +107,7 @@ public partial class InspectorPanel : VBoxContainer
 		_stock.Visible = inspection.Stock.Count > 0;
 
 		_note.Text = inspection.Note;
-		_note.Visible = inspection.Note != "" && goblins.Count == 0;
+		_note.Visible = inspection.Note != "" && figures == 0;
 		_shown = inspection;
 	}
 

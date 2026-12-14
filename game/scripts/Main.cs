@@ -451,6 +451,8 @@ public partial class Main : Node
 			case Key.Comma: ChangeLevel(-1); break;
 			case Key.Period: ChangeLevel(1); break;
 			case Key.Home: ResetMapView(); break;
+			// For playtests: the Party at once. The hover follows now, in case the warren is paused.
+			case Key.I: Apply(new SummonHeroes()); UpdateHover(); break;
 			default: return;
 		}
 		GetViewport().SetInputAsHandled();

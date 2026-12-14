@@ -140,6 +140,7 @@ You can also open `game/project.godot` in the Godot .NET editor and build and ru
 | Mouse wheel over the map | Zoom towards / away from the pointer, from 1× to 4× |
 | Middle-drag | Pan the map while zoomed in |
 | <kbd>Home</kbd> or **Overview** | Reset zoom and pan to show the whole map |
+| <kbd>I</kbd> | Summon the Party of Heroes at once, for playtests. One Party per run. |
 | <kbd>Shift</kbd> + mouse wheel over a tile | Scroll that tile's Inspector list |
 | <kbd>Esc</kbd> | Clear the selected tool and any active drag |
 
@@ -160,6 +161,8 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 ### Reading the map
 
 **Goblins.** Every goblin uses one static 32×32-pixel sprite: a rough tunic, rope belt and bare feet. The overview draws a Grunt inside an 18-pixel tile with nearest-neighbour filtering, and a Brute larger, spilling 3 pixels past each side of its tile; wheel zoom enlarges tiles up to 72 pixels for a closer look. Carried materials and Need, Sleep and Chaos markers draw over it; goblins one level away still appear as faint markers. Zoom and pan stay within the map panel, leaving the HUD in place, and carry across level changes.
+
+**Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They are placeholder figures marked **K**, **R** and **C**. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. There is no looting or fighting yet.
 
 **Terrain.** The Surface is muted earth with sparse grass; underground, packed-earth and slate Floors are lighter than the surrounding Solid dirt and stone. Exposed Solid edges outline dug tunnels. Stairs show wooden ladder rungs over a dark opening on both levels, and Open air is dark. The five terrain textures are 32×32-pixel assets. Room tints, loose materials and dig designations draw above them; Rooms keep their prototype colours beneath their fixtures. Dug Solid edge connections still need a later terrain pass.
 
@@ -189,7 +192,7 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Saves
 
-Saves are whole-state JSON and are never migrated. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
+Saves are whole-state JSON and are never migrated. A save from before Heroes is rejected too. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
 
 ## Development
 
@@ -210,7 +213,7 @@ Run the simulation tests with:
 dotnet test sim/tests
 ```
 
-For the full local check—simulation tests, Godot C# build, a headless boot that checks for console errors, and selection input checks, Event icon checks, render checks and Inspector layout checks—run:
+For the full local check—simulation tests, Godot C# build, a headless boot that checks for console errors, and selection input checks, Event icon checks, render checks, Inspector layout checks and Hero checks—run:
 
 ```bash
 bash tools/check.sh

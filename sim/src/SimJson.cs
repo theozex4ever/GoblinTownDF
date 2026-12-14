@@ -112,9 +112,42 @@ public static class SimJson
 			Require(s.GoblinActCooldown[g] <= ChaosRules.CooldownTicks, $"Goblin {g} has a cooldown of {s.GoblinActCooldown[g]}, past {ChaosRules.CooldownTicks}.");
 		}
 
+		ValidateHeroes(s);
+
 		// The structure is sound, so the Task rules can read it.
 		if (GoblinTasks.FindViolation(s) is { } violation)
 			Require(false, violation);
+	}
+
+	// Reads the tiles, so it runs once they have passed.
+	static void ValidateHeroes(SimState s)
+	{
+		Require(s.HeroCount is 0 or HeroRules.PartySize, $"HeroCount {s.HeroCount} is neither 0 nor one Party of {HeroRules.PartySize}.");
+		Require(s.HeroTile?.Length == s.HeroCount
+			&& s.HeroClass?.Length == s.HeroCount
+			&& s.HeroHealth?.Length == s.HeroCount
+			&& s.HeroState?.Length == s.HeroCount
+			&& s.HeroStepTicks?.Length == s.HeroCount,
+			$"Hero arrays must hold {s.HeroCount} entries.");
+		Require(Enum.IsDefined(s.PartyEdge), $"Unknown map edge {s.PartyEdge}.");
+		Require(s.PartyArrivalTick >= 0 && s.PartyArrivalTick <= s.Tick, $"PartyArrivalTick {s.PartyArrivalTick} is outside 0..{s.Tick}.");
+		// Until a Party comes, its arrival and edge are as a new world leaves them.
+		Require(s.HeroCount > 0 || (s.PartyArrivalTick == 0 && s.PartyEdge == default), "There is no Party, but it has an arrival tick or an edge.");
+		for (var h = 0; h < s.HeroCount; h++)
+		{
+			var tile = s.HeroTile![h];
+			Require(tile >= 0 && tile < s.TileKinds.Length, $"Hero {h} is off the map.");
+			Require(TileRules.IsWalkable(s.KindAt(tile)), $"Hero {h} is not on an open tile.");
+			Require(s.HeroClass![h] == HeroRules.PartyClasses[h], $"Hero {h} has class {s.HeroClass[h]}, not the {(HeroClass)HeroRules.PartyClasses[h]} a Party has there.");
+			var heroClass = (HeroClass)s.HeroClass[h];
+			var health = s.HeroHealth![h];
+			Require(health <= HeroRules.MaxHealth(heroClass), $"Hero {h} has Health {health}, past {HeroRules.MaxHealth(heroClass)}.");
+			var state = (HeroState)s.HeroState![h];
+			Require(Enum.IsDefined(state), $"Hero {h} has unknown state {s.HeroState[h]}.");
+			Require(state == HeroState.Downed == (health == 0), $"Hero {h} is {state} with Health {health}.");
+			Require(state != HeroState.Gone || HeroSystem.IsOnEdge(s, tile, s.PartyEdge), $"Hero {h} has left, but not by the Party's edge.");
+			Require(s.HeroStepTicks![h] < GoblinTasks.WalkTicksPerTile, $"Hero {h} has step ticks {s.HeroStepTicks[h]}, past a step.");
+		}
 	}
 
 	static void Require(bool condition, string message)

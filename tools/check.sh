@@ -42,3 +42,11 @@ fi
 # Lays the real Main scene out at fixed viewport sizes and drives it with viewport input events; geometry needs no renderer.
 echo "== inspector layout checks"
 "$GODOT" --headless --path "$ROOT/game" res://tests/InspectorLayoutChecks.tscn
+
+# The Heroes: the summon key, hover, Inspector entries and how the map draws them. Pixels need a display, as above.
+echo "== hero checks"
+if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+	"$GODOT" --path "$ROOT/game" res://tests/HeroChecks.tscn
+else
+	"$GODOT" --headless --path "$ROOT/game" res://tests/HeroChecks.tscn
+fi
