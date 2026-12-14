@@ -40,6 +40,44 @@ public static class HealthRules
 		HeroClass.Cleric => ClericHealth,
 		_ => throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Unknown Hero class."),
 	};
+
+	// ---- The Cleric's healing
+
+	/// <summary>A standing Cleric heals on every this many ticks, counted from its arrival.</summary>
+	public const int ClericHealTicks = 20;
+	public const int ClericHeal = 3;
+	/// <summary>How far the Cleric's healing reaches, in tiles (Manhattan) on its level.</summary>
+	public const int ClericHealRadius = 3;
+}
+
+/// <summary>The Cleric's healing of Heroes. Damage is <see cref="HeroSystem.Damage"/>.</summary>
+public static class ClericSystem
+{
+	/// <summary>
+	/// Runs once per tick, after the Hits. Every <see cref="HealthRules.ClericHealTicks"/>th tick a standing Cleric heals the Hero still up,
+	/// itself included, that is missing the most Health within reach, ties to the lowest index. A beat with nobody hurt is not saved up.
+	/// </summary>
+	public static void Heal(SimState s)
+	{
+		for (var cleric = 0; cleric < s.HeroCount; cleric++)
+		{
+			if (!HeroSystem.IsStandingCleric(s, cleric) || ++s.HeroHealTicks[cleric] < HealthRules.ClericHealTicks)
+				continue;
+			s.HeroHealTicks[cleric] = 0;
+
+			var target = -1;
+			var worst = 0;
+			for (var h = 0; h < s.HeroCount; h++)
+			{
+				var missing = HealthRules.MaxOf((HeroClass)s.HeroClass[h]) - s.HeroHealth[h];
+				if (missing > worst && HeroSystem.IsUp(s, h)
+					&& HeroSystem.Distance(s, s.HeroTile[cleric], s.HeroTile[h]) <= HealthRules.ClericHealRadius)
+					(target, worst) = (h, missing);
+			}
+			if (target >= 0)
+				s.HeroHealth[target] += (byte)Math.Min(HealthRules.ClericHeal, worst);
+		}
+	}
 }
 
 /// <summary>A goblin's slow way back to full Health. Its damage is <see cref="JobSystem.DamageGoblin"/>.</summary>
