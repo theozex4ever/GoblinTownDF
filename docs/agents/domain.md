@@ -22,7 +22,8 @@ This repo is single-context:
 │       ├── 0002-data-oriented-goblins.md
 │       ├── 0003-determinism.md
 │       ├── 0004-derived-state-is-rebuilt-on-load.md
-│       └── 0005-goblin-indices-are-never-reused.md
+│       ├── 0005-goblin-indices-are-never-reused.md
+│       └── 0006-heroes-have-their-own-arrays.md
 ├── sim/
 └── game/
 ```
