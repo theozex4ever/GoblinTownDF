@@ -73,6 +73,16 @@ public sealed class SimState
 	[JsonIgnore]
 	public byte[] Reachable { get; set; } = [];
 
+	// ---- Spikes
+
+	/// <summary>
+	/// A <see cref="SpikeState"/> per tile. Only a Floor tile holding no Room takes one. Empty until a world fills it, so a save written
+	/// before Spikes existed is rejected rather than read as a warren with none. Read through <see cref="SpikeAt"/>.
+	/// </summary>
+	public byte[] Spikes { get; set; } = [];
+
+	public SpikeState SpikeAt(int tile) => (SpikeState)Spikes[tile];
+
 	/// <summary>How many goblin indices are in use, the dead included.</summary>
 	public int GoblinCount { get; set; }
 	/// <summary>How many goblins the arrays hold room for.</summary>

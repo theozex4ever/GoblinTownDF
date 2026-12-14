@@ -29,6 +29,9 @@ namespace Goblins.Sim;
 /// goes MakingOff with it to a destination chosen when it set out, and Scoffs it for <see cref="NeedRules.EatTicks"/> ticks, which restores the Need, relieves <see cref="ChaosRules.ActRelief"/> Chaos and starts the cooldown.
 /// Nothing is reserved. A plan that changes, or a Craving or Collapse, ends the theft for no relief with the cooldown, a unit in hand put down by the same legal-drop rule; with no legal place the thief is Stalled,
 /// holding the unit and consuming nothing, until one opens. The chosen supply and destination are <see cref="SimState.GoblinTheftSupply"/> and <see cref="SimState.GoblinTheftDestination"/>, and the source Pile tile is its Job tile.
+/// A Spike is built or re-armed in four Tasks: ToStone (walking to the nearest Pile holding Stone, found afresh), TakingStone (<see cref="HaulActionTicks"/> ticks),
+/// BringingStone to the claimed Spike tile and SettingSpike there for <see cref="SpikeRules.SetTicks"/> ticks, after which the Spike is armed and the goblin is Idle.
+/// The claimed Spike tile is its Job tile from start to end.
 /// A Hit ends any Task through <see cref="Interrupt"/>, and the goblin looks again on its next turn.
 /// A Grunt with a Hero near, or hit by one, leaves any Task for Fleeing and keeps whatever it carries (<see cref="BeginFlee"/>). It is Cornered while no step
 /// would get it farther off, and <see cref="StopFleeing"/> sends it back to Carrying, if its hands are full, or Idle.
@@ -156,6 +159,64 @@ public static class GoblinTasks
 		s.GoblinCarry[g] = (byte)Material.None;
 		Release(s, g);
 	}
+
+	// ---- Spikes
+
+	/// <summary>Idle or Wandering → ToStone, with the Spike tile <paramref name="spikeTile"/> claimed to build or re-arm. Drops any wander.</summary>
+	public static void BeginSpikeJob(SimState s, int g, int spikeTile)
+	{
+		s.GoblinJobTile[g] = spikeTile;
+		s.GoblinStepTicks[g] = 0;
+		s.GoblinWorkTicks[g] = 0;
+		s.GoblinWanderTile[g] = -1;
+		s.GoblinWanderTicks[g] = 0;
+		s.GoblinTask[g] = (byte)GoblinTask.ToStone;
+	}
+
+	/// <summary>ToStone → TakingStone, on arrival at a Pile tile holding Stone.</summary>
+	public static void StartTakingStone(SimState s, int g)
+	{
+		s.GoblinStepTicks[g] = 0;
+		s.GoblinWorkTicks[g] = 0;
+		s.GoblinTask[g] = (byte)GoblinTask.TakingStone;
+	}
+
+	/// <summary>TakingStone → BringingStone to the claimed Spike tile. The Stone has just left its Pile.</summary>
+	public static void FinishTakeStone(SimState s, int g)
+	{
+		s.GoblinCarry[g] = (byte)Material.Stone;
+		s.GoblinStepTicks[g] = 0;
+		s.GoblinWorkTicks[g] = 0;
+		s.GoblinTask[g] = (byte)GoblinTask.BringingStone;
+	}
+
+	/// <summary>BringingStone → SettingSpike, on arrival at the Spike tile.</summary>
+	public static void StartSettingSpike(SimState s, int g)
+	{
+		s.GoblinStepTicks[g] = 0;
+		s.GoblinWorkTicks[g] = 0;
+		s.GoblinTask[g] = (byte)GoblinTask.SettingSpike;
+	}
+
+	/// <summary>Counts one tick of setting a Stone. True on the tick the <see cref="SpikeRules.SetTicks"/>th is counted, when the caller must end it with <see cref="FinishSpike"/>.</summary>
+	public static bool SetTick(SimState s, int g) => ++s.GoblinWorkTicks[g] >= SpikeRules.SetTicks;
+
+	/// <summary>SettingSpike → Idle: the Stone in the goblin's hands becomes the armed Spike on the tile it stands on.</summary>
+	public static void FinishSpike(SimState s, int g)
+	{
+		var tile = s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]);
+		if (!SpikeRules.WantsStone(s, tile) || (Material)s.GoblinCarry[g] != Material.Stone)
+			throw new InvalidOperationException($"Goblin {g} cannot set a Spike on tile {tile}: none wanted there, or no Stone in hand.");
+		s.Spikes[tile] = (byte)SpikeState.Armed;
+		s.GoblinCarry[g] = (byte)Material.None;
+		Release(s, g);
+	}
+
+	/// <summary>True for ToStone, TakingStone, BringingStone and SettingSpike: the Tasks that hold a claim on a Spike tile.</summary>
+	public static bool IsSpikeTask(GoblinTask task) => task is GoblinTask.ToStone or GoblinTask.TakingStone or GoblinTask.BringingStone or GoblinTask.SettingSpike;
+
+	/// <summary>True for ToStone and TakingStone: a Spike's builder that still has to get its Stone.</summary>
+	public static bool IsStoneFetchTask(GoblinTask task) => task is GoblinTask.ToStone or GoblinTask.TakingStone;
 
 	/// <summary>Idle → Wandering to <paramref name="target"/>, a walkable tile on the goblin's own level.</summary>
 	public static void BeginWander(SimState s, int g, int target)
@@ -934,15 +995,15 @@ public static class GoblinTasks
 			var carry = (Material)s.GoblinCarry[g];
 			if (!Enum.IsDefined(carry))
 				return $"Goblin {g} carries unknown material {s.GoblinCarry[g]}.";
-			var carrying = task is GoblinTask.Carrying or GoblinTask.Dropping or GoblinTask.MakingOff or GoblinTask.Scoffing or GoblinTask.Stalled || IsBreweryTask(task);
+			var carrying = task is GoblinTask.Carrying or GoblinTask.Dropping or GoblinTask.MakingOff or GoblinTask.Scoffing or GoblinTask.Stalled or GoblinTask.BringingStone or GoblinTask.SettingSpike || IsBreweryTask(task);
 			if (carrying && carry == Material.None)
 				return $"Goblin {g} is {task} with nothing to carry.";
 			// A fleeing goblin keeps whatever it had in hand, if anything.
 			if (!carrying && !IsFleeTask(task) && carry != Material.None)
 				return $"Goblin {g} is {task} but carries {carry}.";
-			if (s.GoblinWorkTicks[g] >= (IsConsumingTask(task) || task == GoblinTask.Scoffing ? NeedRules.EatTicks : task == GoblinTask.Tending ? ProductionRules.TendTicks : task == GoblinTask.Sleeping ? NeedRules.FloorRecoveryTicks : task == GoblinTask.Brewing ? ProductionRules.BrewTicks : task == GoblinTask.Shirking ? ChaosRules.ShirkTicks : HaulActionTicks))
+			if (s.GoblinWorkTicks[g] >= (IsConsumingTask(task) || task == GoblinTask.Scoffing ? NeedRules.EatTicks : task == GoblinTask.Tending ? ProductionRules.TendTicks : task == GoblinTask.Sleeping ? NeedRules.FloorRecoveryTicks : task == GoblinTask.Brewing ? ProductionRules.BrewTicks : task == GoblinTask.Shirking ? ChaosRules.ShirkTicks : task == GoblinTask.SettingSpike ? SpikeRules.SetTicks : HaulActionTicks))
 				return $"Goblin {g} has work ticks {s.GoblinWorkTicks[g]}.";
-			if (s.GoblinWorkTicks[g] != 0 && task is not (GoblinTask.PickingUp or GoblinTask.Dropping or GoblinTask.Eating or GoblinTask.Drinking or GoblinTask.Tending or GoblinTask.Sleeping or GoblinTask.Taking or GoblinTask.Brewing or GoblinTask.Shirking or GoblinTask.Pilfering or GoblinTask.Scoffing))
+			if (s.GoblinWorkTicks[g] != 0 && task is not (GoblinTask.PickingUp or GoblinTask.Dropping or GoblinTask.Eating or GoblinTask.Drinking or GoblinTask.Tending or GoblinTask.Sleeping or GoblinTask.Taking or GoblinTask.Brewing or GoblinTask.Shirking or GoblinTask.Pilfering or GoblinTask.Scoffing or GoblinTask.TakingStone or GoblinTask.SettingSpike))
 				return $"Goblin {g} is {task} but has work ticks {s.GoblinWorkTicks[g]}.";
 
 			if (FindFightViolation(s, g, task) is { } fightViolation)
@@ -1038,6 +1099,24 @@ public static class GoblinTasks
 						return $"Goblin {g} is tending tile {job} from tile {here}.";
 					if (FindOtherTender(s, g, job) is { } tendRival)
 						return $"Goblins {tendRival} and {g} both claim tile {job} to tend.";
+					break;
+
+				case GoblinTask.ToStone:
+				case GoblinTask.TakingStone:
+				case GoblinTask.BringingStone:
+				case GoblinTask.SettingSpike:
+					if (wanderTile != -1 || wanderTicks != 0)
+						return $"Goblin {g} is working but wanders.";
+					if (!(job >= 0 && job < tiles && SpikeRules.WantsStone(s, job)))
+						return $"Goblin {g} is {task} for tile {job}, which has no Spike that wants a Stone.";
+					if (task == GoblinTask.TakingStone && s.StoredCount(here, Material.Stone) == 0)
+						return $"Goblin {g} is taking Stone on tile {here}, where no Pile holds any.";
+					if (!IsStoneFetchTask(task) && carry != Material.Stone)
+						return $"Goblin {g} is {task} with {carry} in hand, not Stone.";
+					if (task == GoblinTask.SettingSpike && job != here)
+						return $"Goblin {g} is setting the Spike on tile {job} from tile {here}.";
+					if (FindOtherBuilder(s, g, job) is { } spikeRival)
+						return $"Goblins {spikeRival} and {g} both claim the Spike on tile {job}.";
 					break;
 
 				case GoblinTask.Shirking:
@@ -1231,6 +1310,15 @@ public static class GoblinTasks
 	{
 		for (var other = 0; other < g; other++)
 			if (s.GoblinJobTile[other] == job && IsBreweryTask((GoblinTask)s.GoblinTask[other]))
+				return other;
+		return null;
+	}
+
+	// The lower-numbered goblin that is building the Spike on the same tile as goblin g, or null.
+	static int? FindOtherBuilder(SimState s, int g, int job)
+	{
+		for (var other = 0; other < g; other++)
+			if (s.GoblinJobTile[other] == job && IsSpikeTask((GoblinTask)s.GoblinTask[other]))
 				return other;
 		return null;
 	}

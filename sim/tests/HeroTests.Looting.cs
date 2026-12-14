@@ -59,7 +59,7 @@ public partial class HeroTests
 		s.HeroLootTicks[Rogue] = 1;
 
 		// The Heroes' turns alone: a Grunt would not sit and eat beside a Rogue, and this is what the taking does to a meal.
-		var heroes = new HeroSystem(new GridPathfinder());
+		var heroes = new HeroSystem(new GridPathfinder(), []);
 		for (var tick = 0; tick < HeroRules.LootTicks; tick++)
 			heroes.Step(s);
 
@@ -233,6 +233,28 @@ public partial class HeroTests
 		Assert.Equal(stored, s.ItemCount(pile, Material.Grog));
 		Assert.True(s.IsHaulReachable(loose));
 		Assert.Equal(0, s.SackTotal(Rogue));
+	}
+
+	// One free side of the four, each in turn, so that no order of looking at the neighbours can pass by luck.
+	[Theory]
+	[InlineData(11, 10)]
+	[InlineData(13, 10)]
+	[InlineData(12, 9)]
+	[InlineData(12, 11)]
+	public void A_Rogue_Downed_on_a_Pile_spills_past_armed_Spikes(int freeX, int freeY)
+	{
+		var (sim, _) = RogueBesideAPile();
+		var s = sim.State;
+		foreach (var (x, y) in new[] { (11, 10), (13, 10), (12, 9), (12, 11) })
+			if ((x, y) != (freeX, freeY))
+				s.Spikes[s.TileIndex(x, y, 0)] = (byte)SpikeState.Armed;
+		Place(s, Rogue, 12, 10);
+		s.HeroSackGrub[Rogue] = 1;
+		HeroSystem.Damage(s, Rogue, 100);
+
+		RunTicks(sim, 1);
+
+		Assert.Equal(1, s.LooseCount(s.TileIndex(freeX, freeY, 0), Material.Grub));
 	}
 
 	// ---- saves and replay ----

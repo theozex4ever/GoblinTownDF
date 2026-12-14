@@ -11,15 +11,17 @@ public enum EventIconKind
 	Scuffle,
 	Theft,
 	LostHaul,
+	Trap,
 	Hit,
 	Death,
 }
 
 /// <summary>
 /// An incident as the presentation reads it: whose icon it is, which kind, and the names that fill its words' blanks. <see cref="Victim"/> is
-/// the other goblin of a scuffle, or the goblin a death is about.
+/// the other goblin of a scuffle, the goblin a death is about, or whoever sprang a Spike. A trap's icon belongs to the <see cref="Tile"/> it
+/// fired on, with a <see cref="Goblin"/> of -1.
 /// </summary>
-public readonly record struct Incident(int Goblin, EventIconKind Kind, string Victim = "", string Supply = "", string Hero = "");
+public readonly record struct Incident(int Goblin, EventIconKind Kind, string Victim = "", string Supply = "", string Hero = "", int Tile = -1);
 
 /// <summary>
 /// The one mapping from a sim event to its Event icon and its words: which events earn one and over which goblin (<see cref="Read"/>), each kind's
@@ -37,6 +39,7 @@ public static class EventIcons
 	public static readonly Color RimColor = new(0.10f, 0.09f, 0.08f);
 	// The grey of a Haul with nowhere to go, darker for the plate.
 	static readonly Color LostHaulColor = new(0.38f, 0.42f, 0.50f);
+	static readonly Color TrapColor = new(0.10f, 0.30f, 0.78f);
 
 	/// <summary>The Event icon <paramref name="incident"/> earns, or null when it earns none. A scuffle's is the instigator's.</summary>
 	public static Incident? Read(SimEvent incident, SimState s) => incident switch
@@ -45,6 +48,8 @@ public static class EventIcons
 		ScuffleStarted e => new(e.Instigator, EventIconKind.Scuffle, Victim: NameOf(e.Victim, s)),
 		TheftPickedUp e => new(e.Goblin, EventIconKind.Theft, Supply: e.Supply.ToString()),
 		HaulCancelled e => new(e.Goblin, EventIconKind.LostHaul),
+		GoblinSpiked e => new(-1, EventIconKind.Trap, Victim: GoblinNames.For(e.Goblin), Tile: e.Tile),
+		HeroSpiked e => new(-1, EventIconKind.Trap, Victim: e.Hero >= 0 && e.Hero < s.HeroCount ? $"the {(HeroClass)s.HeroClass[e.Hero]}" : "someone", Tile: e.Tile),
 		GoblinHit e => new(e.Goblin, EventIconKind.Hit, Hero: e.Hero >= 0 && e.Hero < s.HeroCount ? ((HeroClass)s.HeroClass[e.Hero]).ToString() : "Hero"),
 		GoblinDied e => new(e.Goblin, EventIconKind.Death, Victim: NameOf(e.Goblin, s)),
 		_ => null,
@@ -58,6 +63,7 @@ public static class EventIcons
 		EventIconKind.Shirk => "Knocking off early",
 		EventIconKind.Scuffle => "A scuffle, started",
 		EventIconKind.Theft => "Helping itself",
+		EventIconKind.Trap => "A Spike, sprung",
 		EventIconKind.LostHaul => "A Haul, eaten",
 		EventIconKind.Hit => "Taking a thumping",
 		_ => "Dead, with dignity",
@@ -73,6 +79,7 @@ public static class EventIcons
 		EventIconKind.Death => $"{victim} has fallen",
 		EventIconKind.Scuffle => $"{Label(kind)} with {victim}",
 		EventIconKind.Theft => $"{Label(kind)} to {supply}",
+		EventIconKind.Trap => $"{Label(kind)} by {victim}",
 		_ => Label(kind),
 	};
 
@@ -108,6 +115,14 @@ public static class EventIcons
 		"My Haul had a future.",
 	];
 
+	static readonly string[] TrapLines =
+	[
+		"{victim} found the Spike. Firmly.",
+		"The Spike works. Ask {victim}.",
+		"{victim} did not read the floor.",
+		"Ow, said {victim}, among other things.",
+	];
+
 	static readonly string[] HitLines =
 	[
 		"Ow. The {hero} started it.",
@@ -129,6 +144,7 @@ public static class EventIcons
 		EventIconKind.Shirk => ShirkLines,
 		EventIconKind.Scuffle => ScuffleLines,
 		EventIconKind.Theft => TheftLines,
+		EventIconKind.Trap => TrapLines,
 		EventIconKind.LostHaul => LostHaulLines,
 		EventIconKind.Hit => HitLines,
 		_ => DeathLines,
@@ -141,25 +157,28 @@ public static class EventIcons
 	public static string Line(EventIconKind kind, int sequence, string victim, string supply, string hero = "")
 	{
 		var lines = Lines(kind);
-		return lines[((sequence % lines.Length) + lines.Length) % lines.Length].Replace("{victim}", victim).Replace("{supply}", supply).Replace("{hero}", hero);
+		var line = lines[((sequence % lines.Length) + lines.Length) % lines.Length].Replace("{victim}", victim).Replace("{supply}", supply).Replace("{hero}", hero);
+		// "the Knight" may open a sentence.
+		return char.ToUpperInvariant(line[0]) + line[1..];
 	}
 
 	// A Hit's red, brighter than a thief's crimson; a death is in ink.
 	static readonly Color HitColor = new(0.90f, 0.28f, 0.02f);
 	static readonly Color DeathColor = new(0.22f, 0.20f, 0.26f);
 
-	/// <summary>The colour of a kind's symbol: the map's own colour for that misbehaviour, or one of its own for a Hit and a death.</summary>
+	/// <summary>The colour of a kind's symbol: the map's own colour for that misbehaviour, or else one of the icon's own.</summary>
 	public static Color ColorOf(EventIconKind kind) => kind switch
 	{
 		EventIconKind.Shirk => WarrenView.ShirkColor,
 		EventIconKind.Scuffle => WarrenView.FightColor,
 		EventIconKind.Theft => WarrenView.ThiefColor,
+		EventIconKind.Trap => TrapColor,
 		EventIconKind.LostHaul => LostHaulColor,
 		EventIconKind.Hit => HitColor,
 		_ => DeathColor,
 	};
 
-	// The symbols, 9 by 9, '#' in the kind's colour: a slashed circle, a starburst, a mask, a crossed box, a sword and a skull. Every one inks its middle pixel.
+	// The symbols, 9 by 9, '#' in the kind's colour: a slashed circle, a starburst, a mask, a crossed box, three spikes, a sword and a skull. Every one inks its middle pixel.
 	static string[] Symbol(EventIconKind kind) => kind switch
 	{
 		EventIconKind.Shirk =>
@@ -196,6 +215,18 @@ public static class EventIcons
 			"#########",
 			".###.###.",
 			".........",
+			".........",
+		],
+		EventIconKind.Trap =>
+		[
+			".........",
+			"....#....",
+			"....#....",
+			"...###...",
+			".#.###.#.",
+			".#.###.#.",
+			"#########",
+			"#########",
 			".........",
 		],
 		EventIconKind.LostHaul =>

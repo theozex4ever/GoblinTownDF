@@ -155,6 +155,8 @@ public partial class WarrenView : Node2D
 				var room = s.RoomAt(tile);
 				if (room != RoomKind.None)
 					DrawTextureRect(RoomSprites.Get(room, waiting: room == RoomKind.Brewery && BrewSystem.IsWaiting(s, tile)), rect, tile: false);
+				// Under anything lying on it.
+				DrawSpike(s, tile, rect);
 				for (var material = Goblins.Sim.Material.Dirt; (int)material <= SimState.CountedMaterials; material++)
 					if (s.LooseCount(tile, material) > 0)
 						DrawMaterial(material, LooseSquare(rect, (int)material - 1), waiting: !s.IsHaulReachable(tile, material));
@@ -340,6 +342,11 @@ public partial class WarrenView : Node2D
 		}
 
 		var placed = new List<Rect2>();
+		// A trap's icon shows where it fired, whether or not whoever sprang it is still there or alive.
+		var trapped = new List<EventIcon>();
+		foreach (var icon in Icons.Active)
+			if (icon.Tile >= 0 && icon.Tile / (s.Width * s.Height) == ViewZ)
+				trapped.Add(icon);
 		foreach (var here in tiles.Values)
 		{
 			var goblin = here[0].Goblin;
@@ -350,6 +357,13 @@ public partial class WarrenView : Node2D
 				placed.Add(squares[i]);
 				laid.Add((here[i], squares[i]));
 			}
+		}
+		foreach (var icon in trapped)
+		{
+			var cell = new Rect2(icon.Tile % s.Width * CellSize, icon.Tile / s.Width % s.Height * CellSize, CellSize, CellSize);
+			var square = EventIconLayout.Place(cell, 1, map, placed, bodies)[0];
+			placed.Add(square);
+			laid.Add((icon, square));
 		}
 		return laid;
 	}
