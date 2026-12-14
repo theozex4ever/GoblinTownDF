@@ -22,6 +22,8 @@ public partial class ToolPalette : VBoxContainer
 		AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
 		AddSection("ROOMS", ToolInfo.RoomTools);
 		AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
+		AddSection("TRAPS", ToolInfo.TrapTools);
+		AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
 		_hint = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);
 		AddChild(_hint);
 	}
@@ -44,9 +46,9 @@ public partial class ToolPalette : VBoxContainer
 				Alignment = HorizontalAlignment.Left,
 			};
 			var room = RoomSprites.ForTool(tool);
-			if (room != Goblins.Sim.RoomKind.None)
+			if (room != Goblins.Sim.RoomKind.None || tool == Tool.Trap)
 			{
-				button.Icon = RoomSprites.Get(room);
+				button.Icon = tool == Tool.Trap ? SpikeSprites.Armed : RoomSprites.Get(room);
 				button.ExpandIcon = true;
 				button.AddThemeConstantOverride("icon_max_width", 16);
 				button.TextureFilter = TextureFilterEnum.Nearest;

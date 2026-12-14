@@ -23,7 +23,7 @@ public static class RoomRules
 		for (var x = x0; x <= x1; x++)
 		{
 			var tile = s.TileIndex(x, y, z);
-			if (CanPaint(s.KindAt(tile)) && s.RoomAt(tile) == RoomKind.None && Accepts(s, room, z, tile))
+			if (CanPaint(s.KindAt(tile)) && s.RoomAt(tile) == RoomKind.None && s.SpikeAt(tile) == SpikeState.None && Accepts(s, room, z, tile))
 				s.SetRoom(tile, room);
 		}
 		Settle(s);
@@ -52,7 +52,7 @@ public static class RoomRules
 	/// Brings the goblins' hauls and meals in line after a Pile appeared or went, or a unit of Grub or Grog was consumed or picked
 	/// up: a goblin fetching a unit that is now stored is freed, a goblin dropping a unit on a tile that is no longer a Pile carries
 	/// it on to the next nearest Pile, a goblin eating or drinking a unit that is gone is freed to look for another, and a goblin
-	/// tending a tile that is no longer a farm free to tend is freed, a gatherer of Fungus that is gone or taken by others is freed, and a brewer whose Brewery is gone carries its Fungus on to a Pile.
+	/// tending a tile that is no longer a farm free to tend is freed, a Spike's builder whose Spike or Stone is gone is freed or carries it on to a Pile, a gatherer of Fungus that is gone or taken by others is freed, and a brewer whose Brewery is gone carries its Fungus on to a Pile.
 	/// Run after anything that clears or sets a Room (painting, removing, digging stairs on one) or takes a unit of Grub,
 	/// Grog or Fungus off a tile, so <see cref="GoblinTasks.FindViolation"/> holds between ticks.
 	/// When a goblin has just consumed a unit on <paramref name="consumedTile"/>, a hauler whose claim on that tile it cancels gains
@@ -101,6 +101,21 @@ public static class RoomRules
 					// A farm tile cleared or repainted under a tender takes its Job with it, and the tender's progress.
 					if (!FarmSystem.IsTendTarget(s, s.GoblinJobTile[g]))
 						GoblinTasks.Release(s, g);
+					break;
+				case GoblinTask.ToStone:
+					if (!SpikeRules.WantsStone(s, s.GoblinJobTile[g]))
+						GoblinTasks.Release(s, g);
+					break;
+				case GoblinTask.TakingStone:
+					if (!SpikeRules.WantsStone(s, s.GoblinJobTile[g])
+						|| s.StoredCount(s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]), Material.Stone) == 0)
+						GoblinTasks.Release(s, g);
+					break;
+				case GoblinTask.BringingStone:
+				case GoblinTask.SettingSpike:
+					// The Spike is gone: the Stone in hand goes back to a Pile.
+					if (!SpikeRules.WantsStone(s, s.GoblinJobTile[g]))
+						GoblinTasks.ResumeCarrying(s, g);
 					break;
 				case GoblinTask.Eating:
 				case GoblinTask.Drinking:

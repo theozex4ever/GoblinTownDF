@@ -76,6 +76,8 @@ public static class SimJson
 				Require(s.DigProgress![tile] == 0, $"Tile {tile} has dig progress but no designation.");
 		}
 
+		ValidateSpikes(s);
+
 		// The capacity grows with the goblins born and never shrinks; every goblin array holds the same number.
 		var capacity = s.GoblinX?.Length ?? 0;
 		Require(capacity >= SimState.InitialGoblinCapacity, $"Goblin arrays hold {capacity}, under the {SimState.InitialGoblinCapacity} a world starts with.");
@@ -128,6 +130,21 @@ public static class SimJson
 		// The structure is sound, so the Task rules can read it.
 		if (GoblinTasks.FindViolation(s) is { } violation)
 			Require(false, violation);
+	}
+
+	// Reads the tiles and Rooms, so it runs once they have passed.
+	static void ValidateSpikes(SimState s)
+	{
+		Require(s.Spikes?.Length == s.TileKinds.Length, "Spikes does not match the map size.");
+		for (var tile = 0; tile < s.Spikes!.Length; tile++)
+		{
+			var spike = s.SpikeAt(tile);
+			Require(Enum.IsDefined(spike), $"Tile {tile} has unknown Spike state {s.Spikes[tile]}.");
+			if (spike == SpikeState.None)
+				continue;
+			Require(s.KindAt(tile) == TileKind.Floor, $"Tile {tile} has a Spike but is not Floor.");
+			Require(s.RoomAt(tile) == RoomKind.None, $"Tile {tile} has both a Spike and a {s.RoomAt(tile)}.");
+		}
 	}
 
 	// Reads the tiles, so it runs once they have passed.

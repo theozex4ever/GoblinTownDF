@@ -50,6 +50,18 @@ public sealed record PaintPile(int Z, int X0, int Y0, int X1, int Y1) : Command;
 /// </summary>
 public sealed record RemovePile(int Z, int X0, int Y0, int X1, int Y1) : Command;
 
+/// <summary>
+/// Designates a Spike on every bare Floor tile in the rectangle from (X0, Y0) to (X1, Y1) on level Z, corners in any order, clipped
+/// to the map. A single click is a 1×1 rectangle. A tile with a Room or a Spike, and any tile that is not Floor, is skipped.
+/// </summary>
+public sealed record DesignateSpikes(int Z, int X0, int Y0, int X1, int Y1) : Command;
+
+/// <summary>
+/// Removes the Spike, built or only designated, from every tile in the rectangle from (X0, Y0) to (X1, Y1) on level Z, corners in any
+/// order, clipped to the map. An armed Spike leaves its Stone on the tile, loose.
+/// </summary>
+public sealed record RemoveSpikes(int Z, int X0, int Y0, int X1, int Y1) : Command;
+
 /// <summary>Brings the Party of Heroes at once, for playtests. One Party per run, so it does nothing once one has come.</summary>
 public sealed record SummonHeroes : Command;
 
@@ -69,6 +81,12 @@ public enum DeathCause : byte
 
 /// <summary>A goblin was Downed and died; it leaves no corpse. A transient fact for the view; nothing is logged.</summary>
 public sealed record GoblinDied(int Goblin, DeathCause Cause) : SimEvent;
+
+/// <summary>A goblin stepped onto an armed Spike on <paramref name="Tile"/> and sprang it; a <see cref="GoblinDied"/> follows if that killed it. A transient fact for the view; nothing is logged.</summary>
+public sealed record GoblinSpiked(int Goblin, int Tile) : SimEvent;
+
+/// <summary>A Hero stepped onto an armed Spike on <paramref name="Tile"/> and sprang it. A transient fact for the view; nothing is logged.</summary>
+public sealed record HeroSpiked(int Hero, int Tile) : SimEvent;
 
 /// <summary>A tile was dug out. It carries the material the tile is made of; P2 turns that into hauling.</summary>
 public sealed record TileDug(int X, int Y, int Z, Material Material) : SimEvent;

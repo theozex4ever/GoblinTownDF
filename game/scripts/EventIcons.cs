@@ -11,10 +11,14 @@ public enum EventIconKind
 	Scuffle,
 	Theft,
 	LostHaul,
+	Trap,
 }
 
-/// <summary>An incident as the presentation reads it: whose icon it is, which kind, and the names that fill its words' blanks.</summary>
-public readonly record struct Incident(int Goblin, EventIconKind Kind, string Victim = "", string Supply = "");
+/// <summary>
+/// An incident as the presentation reads it: whose icon it is, which kind, and the names that fill its words' blanks. A trap's icon
+/// belongs to the <see cref="Tile"/> it fired on, with a <see cref="Goblin"/> of -1.
+/// </summary>
+public readonly record struct Incident(int Goblin, EventIconKind Kind, string Victim = "", string Supply = "", int Tile = -1);
 
 /// <summary>
 /// The one mapping from a sim event to its Event icon and its words: which events earn one and over which goblin (<see cref="Read"/>), each kind's
@@ -32,6 +36,7 @@ public static class EventIcons
 	public static readonly Color RimColor = new(0.10f, 0.09f, 0.08f);
 	// The grey of a Haul with nowhere to go, darker for the plate.
 	static readonly Color LostHaulColor = new(0.38f, 0.42f, 0.50f);
+	static readonly Color TrapColor = new(0.10f, 0.30f, 0.78f);
 
 	/// <summary>The Event icon <paramref name="incident"/> earns, or null when it earns none. A scuffle's is the instigator's.</summary>
 	public static Incident? Read(SimEvent incident, SimState s) => incident switch
@@ -40,6 +45,8 @@ public static class EventIcons
 		ScuffleStarted e => new(e.Instigator, EventIconKind.Scuffle, Victim: e.Victim >= 0 && e.Victim < s.GoblinCount ? GoblinNames.For(e.Victim) : "someone"),
 		TheftPickedUp e => new(e.Goblin, EventIconKind.Theft, Supply: e.Supply.ToString()),
 		HaulCancelled e => new(e.Goblin, EventIconKind.LostHaul),
+		GoblinSpiked e => new(-1, EventIconKind.Trap, Victim: GoblinNames.For(e.Goblin), Tile: e.Tile),
+		HeroSpiked e => new(-1, EventIconKind.Trap, Victim: e.Hero >= 0 && e.Hero < s.HeroCount ? $"the {(HeroClass)s.HeroClass[e.Hero]}" : "someone", Tile: e.Tile),
 		_ => null,
 	};
 
@@ -49,6 +56,7 @@ public static class EventIcons
 		EventIconKind.Shirk => "Knocking off early",
 		EventIconKind.Scuffle => "A scuffle, started",
 		EventIconKind.Theft => "Helping itself",
+		EventIconKind.Trap => "A Spike, sprung",
 		_ => "A Haul, eaten",
 	};
 
@@ -57,6 +65,7 @@ public static class EventIcons
 	{
 		EventIconKind.Scuffle => $"{Label(kind)} with {victim}",
 		EventIconKind.Theft => $"{Label(kind)} to {supply}",
+		EventIconKind.Trap => $"{Label(kind)} by {victim}",
 		_ => Label(kind),
 	};
 
@@ -92,11 +101,20 @@ public static class EventIcons
 		"My Haul had a future.",
 	];
 
+	static readonly string[] TrapLines =
+	[
+		"{victim} found the Spike. Firmly.",
+		"The Spike works. Ask {victim}.",
+		"{victim} did not read the floor.",
+		"Ow, said {victim}, among other things.",
+	];
+
 	static string[] Lines(EventIconKind kind) => kind switch
 	{
 		EventIconKind.Shirk => ShirkLines,
 		EventIconKind.Scuffle => ScuffleLines,
 		EventIconKind.Theft => TheftLines,
+		EventIconKind.Trap => TrapLines,
 		_ => LostHaulLines,
 	};
 
@@ -107,7 +125,9 @@ public static class EventIcons
 	public static string Line(EventIconKind kind, int sequence, string victim, string supply)
 	{
 		var lines = Lines(kind);
-		return lines[((sequence % lines.Length) + lines.Length) % lines.Length].Replace("{victim}", victim).Replace("{supply}", supply);
+		var line = lines[((sequence % lines.Length) + lines.Length) % lines.Length].Replace("{victim}", victim).Replace("{supply}", supply);
+		// "the Knight" may open a sentence.
+		return char.ToUpperInvariant(line[0]) + line[1..];
 	}
 
 	/// <summary>The colour of a kind's symbol: the map's own colour for that misbehaviour.</summary>
@@ -116,10 +136,11 @@ public static class EventIcons
 		EventIconKind.Shirk => WarrenView.ShirkColor,
 		EventIconKind.Scuffle => WarrenView.FightColor,
 		EventIconKind.Theft => WarrenView.ThiefColor,
+		EventIconKind.Trap => TrapColor,
 		_ => LostHaulColor,
 	};
 
-	// The symbols, 9 by 9, '#' in the kind's colour: a slashed circle, a starburst, a mask and a crossed box. Every one inks its middle pixel.
+	// The symbols, 9 by 9, '#' in the kind's colour: a slashed circle, a starburst, a mask, three spikes and a crossed box. Every one inks its middle pixel.
 	static string[] Symbol(EventIconKind kind) => kind switch
 	{
 		EventIconKind.Shirk =>
@@ -156,6 +177,18 @@ public static class EventIcons
 			"#########",
 			".###.###.",
 			".........",
+			".........",
+		],
+		EventIconKind.Trap =>
+		[
+			".........",
+			"....#....",
+			"....#....",
+			"...###...",
+			".#.###.#.",
+			".#.###.#.",
+			"#########",
+			"#########",
 			".........",
 		],
 		_ =>

@@ -23,9 +23,13 @@ public sealed class HeroSystem
 	readonly List<int> _path = [];
 	byte[] _reached = [];
 
-	public HeroSystem(IPathfinder pathfinder)
+	// The sim's events waiting to be drained, for a Hero that springs a Spike.
+	readonly List<SimEvent> _events;
+
+	public HeroSystem(IPathfinder pathfinder, List<SimEvent> events)
 	{
 		_pathfinder = pathfinder;
+		_events = events;
 	}
 
 	/// <summary>Brings the Party onto one edge of z0, drawn from the Rng. Does nothing once a Party has come.</summary>
@@ -55,8 +59,8 @@ public sealed class HeroSystem
 				MapEdge.South => (along, s.Height - 1),
 				_ => (0, along),
 			};
-			s.HeroTile[h] = s.TileIndex(x, y, 0);
 			s.HeroHealth[h] = (byte)HealthRules.MaxOf((HeroClass)s.HeroClass[h]);
+			Enter(s, h, s.TileIndex(x, y, 0));
 		}
 	}
 
@@ -133,13 +137,23 @@ public sealed class HeroSystem
 			// The goal is found afresh at every step, and a Hero with none it can reach waits where it stands.
 			FindGoals(s, h);
 			if (_goals.Count > 0
-				&& _pathfinder.TryFindPath(s, s.HeroTile[h], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _)
+				&& _pathfinder.TryFindPath(s, s.HeroTile[h], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _, SpikeRouting.Straight)
 				&& _path.Count > 0)
-				s.HeroTile[h] = _path[0];
+				Enter(s, h, _path[0]);
 
 			if ((HeroState)s.HeroState[h] == HeroState.Leaving && IsOnEdge(s, s.HeroTile[h], s.PartyEdge))
 				s.HeroState[h] = (byte)HeroState.Gone;
 		}
+	}
+
+	// The one way a walking Hero reaches a new tile, so that an armed Spike there springs on it.
+	void Enter(SimState s, int hero, int tile)
+	{
+		s.HeroTile[hero] = tile;
+		if (!SpikeRules.Spring(s, tile))
+			return;
+		_events.Add(new HeroSpiked(hero, tile));
+		Damage(s, hero, SpikeRules.Damage);
 	}
 
 	// Fills _goals with the tiles the Hero walks to the nearest of. Goals only decide where a Hero walks.

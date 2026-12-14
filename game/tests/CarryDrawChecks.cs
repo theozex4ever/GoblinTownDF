@@ -743,11 +743,12 @@ public partial class CarryDrawChecks : Node
 	}
 
 
-	static SimEvent IncidentFor(EventIconKind kind, int goblin) => kind switch
+	static SimEvent IncidentFor(EventIconKind kind, int goblin, SimState s) => kind switch
 	{
 		EventIconKind.Shirk => new ShirkStarted(goblin),
 		EventIconKind.Scuffle => new ScuffleStarted(goblin, (goblin + 1) % 7),
 		EventIconKind.Theft => new TheftPickedUp(goblin, Material.Grog),
+		EventIconKind.Trap => new GoblinSpiked(goblin, s.TileIndex(s.GoblinX[goblin], s.GoblinY[goblin], s.GoblinZ[goblin])),
 		_ => new HaulCancelled(goblin),
 	};
 
@@ -785,7 +786,7 @@ public partial class CarryDrawChecks : Node
 			var s = sim.State;
 			(s.GoblinX[0], s.GoblinY[0]) = (x, y);
 			var board = new EventIconBoard();
-			board.Observe([IncidentFor(kind, 0)], s);
+			board.Observe([IncidentFor(kind, 0, s)], s);
 			var image = await Render(sim, icons: board);
 			var (_, rect) = LayoutOf(sim, board).Single();
 			var where = $"{kind} at ({x},{y})";

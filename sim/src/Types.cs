@@ -75,6 +75,18 @@ public enum MapEdge : byte
 	West,
 }
 
+/// <summary>The Spike on a tile. A tile with any but None holds no Room.</summary>
+public enum SpikeState : byte
+{
+	None,
+	/// <summary>Designated: waiting for a goblin to set a Stone there.</summary>
+	Marked,
+	/// <summary>Built: the next goblin or Hero to step onto the tile springs it.</summary>
+	Armed,
+	/// <summary>Sprung: waiting to be re-armed with another Stone.</summary>
+	Spent,
+}
+
 public enum DesignationKind : byte
 {
 	None,
@@ -116,4 +128,11 @@ public enum GoblinTask : byte
 	Stalled,
 	/// <summary>Craving or Collapsing with no sleeping space in reach: waiting in place, restoring no Sleep, for a tile with no sleeper.</summary>
 	AwaitingBed,
+	// The four stages of building or re-arming a Spike.
+	/// <summary>Walking to a Pile for a Stone, with a Spike tile claimed.</summary>
+	ToStone,
+	TakingStone,
+	/// <summary>Carrying the Stone to the claimed Spike tile.</summary>
+	BringingStone,
+	SettingSpike,
 }

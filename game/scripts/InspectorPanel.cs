@@ -20,6 +20,7 @@ public partial class InspectorPanel : VBoxContainer
 	readonly List<GoblinBlock> _blocks = [];
 	readonly VBoxContainer _stock;
 	readonly Label _note;
+	readonly IncidentRow _trap = new() { Name = "TrapIncident" };
 	Inspection _shown = Inspection.Nothing;
 
 	public InspectorPanel()
@@ -30,6 +31,7 @@ public partial class InspectorPanel : VBoxContainer
 		AddChild(_title);
 		_doing = UiTheme.Text("", wrap: true);
 		AddChild(_doing);
+		AddChild(_trap);
 		_heroes = new VBoxContainer();
 		_heroes.AddThemeConstantOverride("separation", 10);
 		AddChild(_heroes);
@@ -73,6 +75,7 @@ public partial class InspectorPanel : VBoxContainer
 	public void Show(Inspection inspection)
 	{
 		var goblins = inspection.Goblins;
+		_trap.Show(inspection.Trap);
 		ShowHeroes(inspection.Heroes);
 		var figures = goblins.Count + inspection.Heroes.Count;
 		_title.Text = inspection.Title;
@@ -129,15 +132,41 @@ public partial class InspectorPanel : VBoxContainer
 		return row;
 	}
 
+	/// <summary>An Event icon beside its words, hidden while there is none.</summary>
+	sealed partial class IncidentRow : HBoxContainer
+	{
+		readonly TextureRect _icon = EventIcons.Icon(EventIconKind.Shirk);
+		readonly Label _caption = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);
+		readonly Label _line = UiTheme.Text("", wrap: true);
+
+		public IncidentRow()
+		{
+			AddThemeConstantOverride("separation", 8);
+			AddChild(_icon);
+			var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+			words.AddThemeConstantOverride("separation", 0);
+			AddChild(words);
+			words.AddChild(_caption);
+			words.AddChild(_line);
+		}
+
+		public void Show(IncidentReading? reading)
+		{
+			Visible = reading is not null;
+			if (reading is not { } incident)
+				return;
+			_icon.Texture = EventIcons.TextureOf(incident.Kind);
+			_caption.Text = incident.Caption;
+			_line.Text = $"\u201c{incident.Line}\u201d";
+		}
+	}
+
 	/// <summary>One goblin of the tile: its name, what it is doing (in the shirking colour while it shirks, the fight colour in a fight), its three Need bars and its Chaos bar.</summary>
 	sealed partial class GoblinBlock : VBoxContainer
 	{
 		readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel);
 		readonly Label _doing = UiTheme.Text("", wrap: true);
-		readonly HBoxContainer _incident = new() { Name = "Incident" };
-		readonly TextureRect _icon = EventIcons.Icon(EventIconKind.Shirk);
-		readonly Label _caption = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);
-		readonly Label _line = UiTheme.Text("", wrap: true);
+		readonly IncidentRow _incident = new() { Name = "Incident" };
 		readonly MeterBar[] _bars = new MeterBar[4];
 		readonly Label[] _values = new Label[4];
 		readonly Label _note = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);
@@ -147,14 +176,7 @@ public partial class InspectorPanel : VBoxContainer
 			AddThemeConstantOverride("separation", 4);
 			AddChild(_title);
 			AddChild(_doing);
-			_incident.AddThemeConstantOverride("separation", 8);
 			AddChild(_incident);
-			_incident.AddChild(_icon);
-			var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-			words.AddThemeConstantOverride("separation", 0);
-			_incident.AddChild(words);
-			words.AddChild(_caption);
-			words.AddChild(_line);
 			var meters = new GridContainer { Columns = 3 };
 			meters.AddThemeConstantOverride("h_separation", 8);
 			meters.AddThemeConstantOverride("v_separation", 6);
@@ -177,13 +199,7 @@ public partial class InspectorPanel : VBoxContainer
 			_title.Text = reading.Title;
 			_doing.Text = reading.Doing;
 			_doing.AddThemeColorOverride("font_color", reading.Shirking ? WarrenView.ShirkColor : reading.Fighting ? WarrenView.FightColor : reading.Stealing ? WarrenView.ThiefColor : UiTheme.TextColor);
-			_incident.Visible = reading.Incident is not null;
-			if (reading.Incident is { } incident)
-			{
-				_icon.Texture = EventIcons.TextureOf(incident.Kind);
-				_caption.Text = incident.Caption;
-				_line.Text = $"\u201c{incident.Line}\u201d";
-			}
+			_incident.Show(reading.Incident);
 			for (var i = 0; i < _bars.Length; i++)
 			{
 				var value = i < reading.Meters.Count ? reading.Meters[i].Value : reading.Chaos;

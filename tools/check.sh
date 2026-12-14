@@ -58,3 +58,11 @@ if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
 else
 	"$GODOT" --headless --path "$ROOT/game" res://tests/HeroChecks.tscn
 fi
+
+# Spikes: the Trap Tool, the Inspector's words, the trap icon and how the map draws them. Pixels need a display, as above.
+echo "== spike checks"
+if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+	"$GODOT" --path "$ROOT/game" res://tests/SpikeChecks.tscn
+else
+	"$GODOT" --headless --path "$ROOT/game" res://tests/SpikeChecks.tscn
+fi
