@@ -57,6 +57,9 @@ public sealed class HeroSystem
 		s.HeroSackGrog = new byte[s.HeroCount];
 		s.HeroSackGrub = new byte[s.HeroCount];
 		s.HeroLootTicks = new byte[s.HeroCount];
+		s.HeroNerve = new byte[s.HeroCount];
+		Array.Fill(s.HeroNerve, (byte)NerveRules.Max);
+		s.HeroHealTicks = new byte[s.HeroCount];
 
 		// Side by side about the middle of the edge. Every z0 tile is open: digging only ever turns it into Stairs.
 		var length = s.PartyEdge is MapEdge.North or MapEdge.South ? s.Width : s.Height;
@@ -71,13 +74,18 @@ public sealed class HeroSystem
 				_ => (0, along),
 			};
 			s.HeroHealth[h] = (byte)HealthRules.MaxOf((HeroClass)s.HeroClass[h]);
-			Enter(s, h, s.TileIndex(x, y, 0));
+			s.HeroTile[h] = s.TileIndex(x, y, 0);
 		}
+
+		// Sprung once the whole Party stands there, so that a Cleric steadies whoever lands on a Spike.
+		for (var h = 0; h < s.HeroCount; h++)
+			Enter(s, h, s.HeroTile[h]);
 	}
 
 	/// <summary>
 	/// Takes <paramref name="damage"/> off a Hero's Health, which goes no lower than 0. At 0 the Hero is Downed: it stays
 	/// where it fell and does nothing more, and a sack it holds spills on its next <see cref="Step"/>. A Hero that has left the map cannot be hurt.
+	/// The blow that Downs a Hero drains the others' Nerve, whatever dealt it.
 	/// Goblins die instead, by their own rule, <see cref="JobSystem.DamageGoblin"/>. Both kinds' maxima are in <see cref="HealthRules"/>.
 	/// </summary>
 	public static void Damage(SimState s, int hero, int damage)
@@ -85,11 +93,14 @@ public sealed class HeroSystem
 		ArgumentOutOfRangeException.ThrowIfNegative(damage);
 		if ((HeroState)s.HeroState[hero] == HeroState.Gone)
 			return;
+		var stood = s.HeroHealth[hero] > 0;
 		s.HeroHealth[hero] = (byte)Math.Max(0, s.HeroHealth[hero] - damage);
 		if (s.HeroHealth[hero] == 0)
 		{
 			s.HeroState[hero] = (byte)HeroState.Downed;
 			s.HeroLootTicks[hero] = 0;
+			if (stood)
+				NerveSystem.AllyDowned(s, hero);
 		}
 	}
 
@@ -117,6 +128,22 @@ public sealed class HeroSystem
 
 	/// <summary>Whether a Hero is still in the warren and on its feet: neither Downed nor Gone.</summary>
 	public static bool IsUp(SimState s, int hero) => (HeroState)s.HeroState[hero] is HeroState.Visiting or HeroState.Leaving;
+
+	/// <summary>Whether a Hero's Nerve has broken and it is still on the map, running for its edge alone.</summary>
+	public static bool IsRouted(SimState s, int hero) => IsUp(s, hero) && s.HeroNerve[hero] == 0;
+
+	/// <summary>Whether a Hero is a Cleric on its feet with its Nerve intact: one that heals and steadies.</summary>
+	public static bool IsStandingCleric(SimState s, int hero) =>
+		(HeroClass)s.HeroClass[hero] == HeroClass.Cleric && IsUp(s, hero) && s.HeroNerve[hero] > 0;
+
+	/// <summary>Manhattan distance between two tiles of one level, and past any radius between levels.</summary>
+	public static int Distance(SimState s, int from, int to)
+	{
+		var layer = s.Width * s.Height;
+		return from / layer != to / layer
+			? int.MaxValue
+			: Math.Abs(from % s.Width - to % s.Width) + Math.Abs(from % layer / s.Width - to % layer / s.Width);
+	}
 
 	/// <summary>Whether a tile lies on the <paramref name="edge"/> side of z0.</summary>
 	public static bool IsOnEdge(SimState s, int tile, MapEdge edge)
@@ -192,11 +219,12 @@ public sealed class HeroSystem
 			return;
 		_events.Add(new HeroSpiked(hero, tile));
 		Damage(s, hero, SpikeRules.Damage);
+		NerveSystem.Drain(s, hero, NerveRules.SpikeDrain);
 	}
 
 	// ---- Looting
 
-	static void SendHome(SimState s, int hero)
+	internal static void SendHome(SimState s, int hero)
 	{
 		s.HeroState[hero] = (byte)HeroState.Leaving;
 		s.HeroLootTicks[hero] = 0;

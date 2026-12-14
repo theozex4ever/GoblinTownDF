@@ -79,7 +79,10 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Entry edge | The side of z0, picked by the seed, that a Party arrives from and leaves by. |
 | Hero state | What a Hero is doing about the warren: **Visiting** (after its goal), **Leaving** (walking back to the Entry edge), **Downed**, or **Gone** (off the map for good). |
 | Summon heroes | The `SummonHeroes` Command: brings the run's one Party at once, for playtests. |
-| Nerve | A Hero's courage, drained by being outnumbered, Traps and fallen allies; a Hero whose Nerve breaks flees. |
+| Nerve | A Hero's courage, 100 on arrival and never restored. It drains by 40 when an ally is Downed, by 30 when the Hero steps on a Spike, and by 1 every 2 ticks while it is Outnumbered; a Standing Cleric within 5 tiles halves all three. At 0 the Hero is Routed. |
+| Outnumbered | Said of a Hero with more living goblins than Heroes still up (itself included) within 3 tiles on its level, by Manhattan distance. |
+| Standing Cleric | A Cleric that is up and has Nerve left: not Downed, Gone or Routed. It heals and steadies. |
+| Routed | A Hero whose Nerve is 0, while still on the map: it flees, **Leaving** alone, with whatever its Sack holds. |
 | Trap | A one-tile device a Tinkerer makes from Scrap: Spike, Trapdoor, Rockfall or Grog Bomb. It hits goblins as readily as Heroes. Spent when it fires; re-arming is a Job. In P5 a Grunt builds the Spike from Stone instead. |
 | Spike | The Trap that damages whoever steps on its tile, goblin or Hero, by 10. A Spike tile is **Marked** (designated, not yet built), **Armed**, or **Spent** (fired, waiting to be re-armed). Building and re-arming are one Job each with 1 Stone from a Pile, and wait without it. Goblins path around an armed Spike unless there is no other way, and never wander onto one; Heroes path straight across. A Spike tile holds no Room. Removing an armed Spike leaves its Stone loose. |
 | Workbench | The Room where a Tinkerer turns Scrap into a weapon, tool or Trap in one step. |
