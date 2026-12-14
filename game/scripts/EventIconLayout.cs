@@ -10,14 +10,17 @@ public static class EventIconLayout
 	/// <summary>The space between two icons, and between an icon and its goblin's tile.</summary>
 	public const int Gap = 1;
 
+	/// <summary>How much nearer its owners' tile than any other goblin's body an icon beside the tile has to be: the eye cannot separate a near tie.</summary>
+	public const int OwnerMargin = 3;
+
 	/// <summary>
 	/// The squares for the <paramref name="count"/> icons of the goblins on the tile <paramref name="cell"/>, inside a map of
 	/// <paramref name="map"/> pixels: one row. There are no names or tails, so the row's position alone says whose it is. It goes beside its own
 	/// tile: above, else below, right or left, else at a corner (above right, above left, below right, below left), at the first of those inside
 	/// the map, clear of every icon already <paramref name="placed"/>, neither over nor within <see cref="Gap"/> of the body of any goblin on
-	/// another tile, and with every icon in it nearer <paramref name="cell"/> than any such body, as the rectangles are apart, so that no icon
-	/// at the far end of a row reads as someone else's. <paramref name="bodies"/> are where goblins are drawn, each centred on its tile and, for a
-	/// Brute, reaching past it. With no such position the row lies in the middle of its own tile, over other icons rather than onto another
+	/// another tile, and with every icon in it at least <see cref="OwnerMargin"/> nearer <paramref name="cell"/> than any such body, as the
+	/// rectangles are apart, so that no icon, at the far end of a row or beside a neighbour, reads as someone else's.
+	/// <paramref name="bodies"/> are where goblins are drawn, each centred on its tile and, for a Brute, reaching past it. With no such position the row lies in the middle of its own tile, over other icons rather than onto another
 	/// goblin; a row wider than the tile closes up to the tile's width, its icons lapping over each other.
 	/// </summary>
 	public static Rect2[] Place(Rect2 cell, int count, Vector2 map, IReadOnlyList<Rect2> placed, IReadOnlyList<Rect2> bodies)
@@ -63,15 +66,16 @@ public static class EventIconLayout
 		return squares;
 	}
 
-	// Whether every icon of the row lying in <paramref name="row"/> is nearer <paramref name="cell"/> than any of <paramref name="others"/>.
+	// Whether every icon of the row lying in <paramref name="row"/> is nearer <paramref name="cell"/> than any of <paramref name="others"/>, by at
+	// least the OwnerMargin.
 	static bool EachStaysByItsTile(Rect2 row, int count, Rect2 cell, IReadOnlyList<Rect2> others)
 	{
 		for (var i = 0; i < count; i++)
 		{
 			var icon = new Rect2(row.Position.X + i * (EventIcons.Size + Gap), row.Position.Y, EventIcons.Size, EventIcons.Size);
-			var own = DistanceSquared(icon, cell);
+			var clear = MathF.Sqrt(DistanceSquared(icon, cell)) + OwnerMargin;
 			foreach (var other in others)
-				if (DistanceSquared(icon, other) <= own)
+				if (DistanceSquared(icon, other) < clear * clear)
 					return false;
 		}
 		return true;

@@ -320,10 +320,11 @@ public partial class EventIconChecks : Node
 		Require(cell.Encloses(rect), $"Hemmed in: goblin 0's icon {rect} is not on its own tile {cell}.");
 		NotAlongside(s, 0, rect);
 
-		// With the north empty, goblins to either side and at a shoulder do not push the icon off its usual place above.
-		var (open, above) = LayOut([(10, 10), (9, 10), (11, 10), (9, 9), (11, 9)], 0);
-		Require(above[0].Rect.End.Y == cell.Position.Y - EventIconLayout.Gap, $"North empty: goblin 0's icon {above[0].Rect} is not above its tile {cell}.");
-		OverGoblin(open, 0, above[0].Rect);
+		// With the north empty, the place above is clear by tiles, but the goblins to either side and at the shoulders are only 2 or 3 px from it
+		// against 1 from its own tile. That is too near a tie, so the icon lies on its own goblin here too.
+		var (open, on) = LayOut([(10, 10), (9, 10), (11, 10), (9, 9), (11, 9)], 0);
+		Require(cell.Encloses(on[0].Rect), $"North empty: goblin 0's icon {on[0].Rect} is not on its own tile {cell}.");
+		NotAlongside(open, 0, on[0].Rect);
 	}
 
 	// The same, with the northern neighbour showing an icon too: each touches or lies on its own goblin and runs beside no other.
@@ -416,7 +417,8 @@ public partial class EventIconChecks : Node
 	}
 
 	// The whole row can be clear while one icon of it is nearer someone else. A pair hemmed in above and below would have the room to the right,
-	// where the second icon would run along under the Grunt two tiles east, 2 px from that Grunt and 15 from its own tile.
+	// where the second icon would run along under the Grunt two tiles east, 2 px from that Grunt and 15 from its own tile. To the left the far icon
+	// is 15 px from its own tile and barely more, 15.13, from the Grunt north of it: too near a tie to tell whose it is.
 	void FarIconOfAPairByANeighbour()
 	{
 		_scenarios++;
@@ -681,8 +683,9 @@ public partial class EventIconChecks : Node
 		}
 	}
 
-	// An icon off its own goblin's tile is nearer that tile than the body of any goblin on another tile, rectangle to rectangle, so it cannot
-	// read as that other goblin's. A Brute's body reaches 3 px past its tile. An icon within its own tile is at home there.
+	// An icon off its own goblin's tile is nearer that tile than the body of any goblin on another tile, rectangle to rectangle, by at least
+	// 3 px, since the eye cannot separate a near tie, so it cannot read as that other goblin's. A Brute's body reaches 3 px past its tile. An icon
+	// within its own tile is at home there.
 	static void NearestItsOwn(SimState s, int goblin, Rect2 rect)
 	{
 		var cell = Cell(s.GoblinX[goblin], s.GoblinY[goblin]);
@@ -694,7 +697,7 @@ public partial class EventIconChecks : Node
 			if (s.GoblinZ[g] != s.GoblinZ[goblin] || other == cell)
 				continue;
 			var body = (Role)s.GoblinRole[g] == Role.Brute ? other.Grow(3) : other;
-			Require(Apart(rect, cell) < Apart(rect, body),
+			Require(Apart(rect, cell) + 3 <= Apart(rect, body),
 				$"Goblin {goblin}'s icon {rect} is {Apart(rect, cell):0.##} px from its tile {cell} and {Apart(rect, body):0.##} px from goblin {g}'s body {body}.");
 		}
 	}
