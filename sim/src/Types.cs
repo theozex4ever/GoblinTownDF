@@ -44,6 +44,7 @@ public enum Need : byte
 public enum Role : byte
 {
 	Grunt,
+	Brute,
 }
 
 public enum DesignationKind : byte

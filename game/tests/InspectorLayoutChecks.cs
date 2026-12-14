@@ -193,7 +193,7 @@ public partial class InspectorLayoutChecks : Node
 			var texts = Labels(panel.Entry(g));
 			var expected = new[]
 			{
-				$"{GoblinNames.For(g)}, Grunt", Inspector.TaskWords(s, g),
+				$"{GoblinNames.For(g)}, {(g < 5 ? "Grunt" : "Brute")}", Inspector.TaskWords(s, g),
 				"Grub", s.GoblinGrub[g].ToString(), "Grog", s.GoblinGrog[g].ToString(), "Sleep", s.GoblinSleep[g].ToString(), "Chaos", s.GoblinChaos[g].ToString(),
 			};
 			Expect(texts.Take(expected.Length).SequenceEqual(expected), $"Entry {g} reads [{string.Join(" | ", texts)}], expected it to begin [{string.Join(" | ", expected)}].");
