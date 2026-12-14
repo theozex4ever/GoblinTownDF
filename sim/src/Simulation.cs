@@ -109,6 +109,8 @@ public sealed class Simulation
 		s.GoblinDead = new byte[SimState.InitialGoblinCapacity];
 		GoblinTasks.StartFights(s);
 		GoblinTasks.StartThefts(s);
+		GoblinTasks.StartAttacks(s);
+		s.GoblinHitTicks = new byte[SimState.InitialGoblinCapacity];
 		// Drawn after every Grog meter, for the same reason.
 		for (var g = 0; g < s.GoblinCount; g++)
 			s.GoblinSleep[g] = NeedRules.Start(s.Rng);

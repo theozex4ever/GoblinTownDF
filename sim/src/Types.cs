@@ -116,4 +116,6 @@ public enum GoblinTask : byte
 	Stalled,
 	/// <summary>Craving or Collapsing with no sleeping space in reach: waiting in place, restoring no Sleep, for a tile with no sleeper.</summary>
 	AwaitingBed,
+	/// <summary>A Brute going after the Hero it targets and hitting it, while one it can reach is in the warren.</summary>
+	Attacking,
 }

@@ -15,11 +15,12 @@ public sealed partial class JobSystem
 	}
 
 	// Work is abandoned by the rules a Craving uses: a carried unit goes down on a legal tile, and a goblin with none in reach keeps
-	// its unit and its Task, except that a thief stops eating it. An idle or wandering goblin has nothing to stop.
+	// its unit and its Task, except that a thief stops eating it. An idle or wandering goblin has nothing to stop, and a Brute that is
+	// Attacking is already doing what a Hit would have it do.
 	void Interrupt(SimState s, int goblin)
 	{
 		var task = (GoblinTask)s.GoblinTask[goblin];
-		if (task is GoblinTask.Idle or GoblinTask.Wandering)
+		if (task is GoblinTask.Idle or GoblinTask.Wandering or GoblinTask.Attacking)
 			return;
 
 		var carried = (Material)s.GoblinCarry[goblin];

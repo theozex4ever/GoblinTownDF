@@ -38,7 +38,7 @@ See the [game design document](docs/design/GDD.md) for the full design and playt
 
 ### What's in the build
 
-A **32×32 map** across **three z-levels**. **Five Grunts and two Brutes** start together on the surface beside 14 loose Grub and 7 loose Grog. A Brute is bigger and, for now, does everything a Grunt does, so what follows about Grunts holds for Brutes too.
+A **32×32 map** across **three z-levels**. **Five Grunts and two Brutes** start together on the surface beside 14 loose Grub and 7 loose Grog. A Brute is bigger and in peacetime does everything a Grunt does, so what follows about Grunts holds for Brutes too; when Heroes come, Brutes go after them (see **Heroes** below).
 
 | | System | What the Grunts do |
 |:-:|---|---|
@@ -162,7 +162,7 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 **Goblins.** Every goblin uses one static 32×32-pixel sprite: a rough tunic, rope belt and bare feet. The overview draws a Grunt inside an 18-pixel tile with nearest-neighbour filtering, and a Brute larger, spilling 3 pixels past each side of its tile; wheel zoom enlarges tiles up to 72 pixels for a closer look. Carried materials and Need, Sleep and Chaos markers draw over it; goblins one level away still appear as faint markers. Zoom and pan stay within the map panel, leaving the HUD in place, and carry across level changes.
 
-**Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They are placeholder figures marked **K**, **R** and **C**. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. A Hero still up hits a goblin on its own tile or one beside it, at once and then every 10 ticks: the Knight for 4 Health, the Rogue for 2, the Cleric for 1. A hit goblin drops what it was doing and then carries on as usual, does not heal while a Hero is next to it, and dies at 0 Health. Goblins do not hit back yet.
+**Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They are placeholder figures marked **K**, **R** and **C**. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. A Hero still up hits a goblin on its own tile or one beside it, at once and then every 10 ticks: the Knight for 4 Health, the Rogue for 2, the Cleric for 1. A hit goblin drops what it was doing and then carries on as usual, does not heal while a Hero is next to it, and dies at 0 Health. While a Hero it can reach is in the warren, a Brute drops its work, stomps to the nearest one and hits it for 3 every 10 ticks, without fleeing; Cravings wait, though a Brute out of Sleep still collapses. Hover a Brute to see which Hero it is after. A Hero at 0 Health is Downed. Grunts do not hit back yet.
 
 **Terrain.** The Surface is muted earth with sparse grass; underground, packed-earth and slate Floors are lighter than the surrounding Solid dirt and stone. Exposed Solid edges outline dug tunnels. Stairs show wooden ladder rungs over a dark opening on both levels, and Open air is dark. The five terrain textures are 32×32-pixel assets. Room tints, loose materials and dig designations draw above them; Rooms keep their prototype colours beneath their fixtures. Dug Solid edge connections still need a later terrain pass.
 
@@ -192,7 +192,7 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Saves
 
-Saves are whole-state JSON and are never migrated. A save from before Heroes is rejected too. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
+Saves are whole-state JSON and are never migrated. A save from before Heroes, or from before Brutes fought back, is rejected too. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
 
 ## Development
 
