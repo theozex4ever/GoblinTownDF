@@ -218,5 +218,7 @@ public sealed class Simulation
 		FarmSystem.Grow(State);
 		_jobs.Step(State, _events);
 		_heroes.Step(State);
+		// Hits come last, so they land where goblins and Heroes end the tick.
+		CombatSystem.Step(State, _jobs, _events);
 	}
 }

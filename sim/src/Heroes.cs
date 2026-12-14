@@ -42,6 +42,7 @@ public sealed class HeroSystem
 		s.HeroHealth = new byte[s.HeroCount];
 		s.HeroState = new byte[s.HeroCount];
 		s.HeroStepTicks = new byte[s.HeroCount];
+		s.HeroHitTicks = new byte[s.HeroCount];
 
 		// Side by side about the middle of the edge. Every z0 tile is open: digging only ever turns it into Stairs.
 		var length = s.PartyEdge is MapEdge.North or MapEdge.South ? s.Width : s.Height;
