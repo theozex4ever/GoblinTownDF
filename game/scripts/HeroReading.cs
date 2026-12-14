@@ -4,7 +4,11 @@ using Goblins.Sim;
 namespace AThousandGoblinsDeep;
 
 /// <summary>One Hero on an inspected tile: its class, what it is after in plain words, and its Health.</summary>
-public readonly record struct HeroReading(HeroClass Class, string Title, string Goal, int Health, int MaxHealth);
+public readonly record struct HeroReading(HeroClass Class, string Title, string Goal, int Health, int MaxHealth)
+{
+	/// <summary>What the sack holds, for the Rogue; empty for a Hero that has none.</summary>
+	public string Sack { get; init; } = "";
+}
 
 /// <summary>Reads the Heroes under the cursor for the Inspector. Reads sim state; never writes it.</summary>
 public static class HeroReadings
@@ -18,7 +22,10 @@ public static class HeroReadings
 			if (s.HeroTile[h] != tile || (HeroState)s.HeroState[h] == HeroState.Gone)
 				continue;
 			var heroClass = (HeroClass)s.HeroClass[h];
-			heroes.Add(new HeroReading(heroClass, $"{heroClass}, Hero", GoalWords(s, h), s.HeroHealth[h], HealthRules.MaxOf(heroClass)));
+			heroes.Add(new HeroReading(heroClass, $"{heroClass}, Hero", GoalWords(s, h), s.HeroHealth[h], HealthRules.MaxOf(heroClass))
+			{
+				Sack = heroClass == HeroClass.Rogue ? SackWords(s, h) : "",
+			});
 		}
 		return heroes;
 	}
@@ -31,10 +38,14 @@ public static class HeroReadings
 		_ => (HeroClass)s.HeroClass[hero] switch
 		{
 			HeroClass.Knight => "Seeking the nearest goblin, to be noble at it.",
-			HeroClass.Rogue => "Eyeing the fattest Pile of Grub and Grog.",
+			HeroClass.Rogue => s.HeroLootTicks[hero] > 0 ? "Filling its sack, with the air of one collecting a debt." : "Eyeing the fattest Pile of Grub and Grog.",
 			_ => ClericGoalWords(s, hero),
 		},
 	};
+
+	static string SackWords(SimState s, int rogue) => s.SackTotal(rogue) == 0
+		? "Sack: nothing in it, though not for want of hope."
+		: $"Sack: {s.HeroSackGrog[rogue]} Grog and {s.HeroSackGrub[rogue]} Grub, out of {HeroRules.SackCapacity}.";
 
 	static string ClericGoalWords(SimState s, int hero)
 	{

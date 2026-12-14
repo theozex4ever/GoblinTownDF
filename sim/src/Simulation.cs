@@ -217,6 +217,7 @@ public sealed class Simulation
 		ChaosSystem.Tick(State);
 		FarmSystem.Grow(State);
 		_jobs.Step(State, _events);
-		_heroes.Step(State);
+		if (_heroes.Step(State))
+			RecheckReachability();
 	}
 }
