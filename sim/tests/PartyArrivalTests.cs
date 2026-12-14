@@ -88,7 +88,7 @@ public class PartyArrivalTests
 		Provision(drawn);
 		RunTicks(drawn, 601);
 		var summoned = Still(seed: 7);
-		// Keeps the two runs' Rng in step: this warren has no goblins to draw from it.
+		// Summoned on the same tick, and with no goblins nothing else has drawn from either Rng.
 		RunTicks(summoned, 601);
 		summoned.Apply(new SummonHeroes());
 

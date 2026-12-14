@@ -164,6 +164,8 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 **Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They are placeholder figures marked **K**, **R** and **C**. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. There is no looting or fighting yet.
 
+**The arrival.** The Party also comes on its own, once per run. A warning line shows in the top bar the first time your Piles hold 60 units of Grub plus Grog, or at tick 11,400 if they never do, and the Party arrives 600 ticks later, however the stores fare meanwhile. A banner stays up while any Hero is on its feet in the warren, and the Speed drops to 1×; the game does not pause and the view does not move. A summoned Party counts as the run's one Party.
+
 **Terrain.** The Surface is muted earth with sparse grass; underground, packed-earth and slate Floors are lighter than the surrounding Solid dirt and stone. Exposed Solid edges outline dug tunnels. Stairs show wooden ladder rungs over a dark opening on both levels, and Open air is dark. The five terrain textures are 32×32-pixel assets. Room tints, loose materials and dig designations draw above them; Rooms keep their prototype colours beneath their fixtures. Dug Solid edge connections still need a later terrain pass.
 
 **Rooms.** Painting a Room now lays out rough, roofless 32×32-pixel fixtures: storage racks for Piles, empty clay-rimmed compost beds for Grub Pits, empty log-edged soil beds for Fungus Farms, wooden brewing vats for Breweries and straw bedding for Sleeping Heaps. Matching icons appear on the Room tools. Each painted tile gets a fixture, with goblins, loose resources and Pile counts drawn above it. Farm fixtures stay empty; only actual Grub and Fungus yields appear as resource sprites on the beds. A Brewery waiting for Grog storage turns grey. These are static visual fixtures; room placement, production, walking and costs follow the existing prototype rules. Right-drag removes the artwork with the Room.
@@ -192,7 +194,7 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Saves
 
-Saves are whole-state JSON and are never migrated. A save from before Heroes is rejected too. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
+Saves are whole-state JSON and are never migrated. A save from before Heroes, or from before the arrival warning, is rejected too. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
 
 ## Development
 
