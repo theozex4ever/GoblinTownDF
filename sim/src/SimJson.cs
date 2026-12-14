@@ -131,13 +131,15 @@ public static class SimJson
 			$"Hero arrays must hold {s.HeroCount} entries.");
 		Require(Enum.IsDefined(s.PartyEdge), $"Unknown map edge {s.PartyEdge}.");
 		Require(s.PartyArrivalTick >= 0 && s.PartyArrivalTick <= s.Tick, $"PartyArrivalTick {s.PartyArrivalTick} is outside 0..{s.Tick}.");
+		// Until a Party comes, its arrival and edge are as a new world leaves them.
+		Require(s.HeroCount > 0 || (s.PartyArrivalTick == 0 && s.PartyEdge == default), "There is no Party, but it has an arrival tick or an edge.");
 		for (var h = 0; h < s.HeroCount; h++)
 		{
 			var tile = s.HeroTile![h];
 			Require(tile >= 0 && tile < s.TileKinds.Length, $"Hero {h} is off the map.");
 			Require(TileRules.IsWalkable(s.KindAt(tile)), $"Hero {h} is not on an open tile.");
-			var heroClass = (HeroClass)s.HeroClass![h];
-			Require(Enum.IsDefined(heroClass), $"Hero {h} has unknown class {s.HeroClass[h]}.");
+			Require(s.HeroClass![h] == HeroRules.PartyClasses[h], $"Hero {h} has class {s.HeroClass[h]}, not the {(HeroClass)HeroRules.PartyClasses[h]} a Party has there.");
+			var heroClass = (HeroClass)s.HeroClass[h];
 			var health = s.HeroHealth![h];
 			Require(health <= HeroRules.MaxHealth(heroClass), $"Hero {h} has Health {health}, past {HeroRules.MaxHealth(heroClass)}.");
 			var state = (HeroState)s.HeroState![h];

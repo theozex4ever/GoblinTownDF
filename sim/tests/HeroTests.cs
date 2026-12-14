@@ -480,6 +480,50 @@ public class HeroTests
 		Assert.Throws<JsonException>(() => SimJson.Deserialize(node.ToJsonString()));
 	}
 
+	// Classes and Health as base64 bytes. Each Health is within its class's limit, so only the line-up is wrong.
+	[Theory]
+	[InlineData("AAAA", "Hg8U")] // Knight, Knight, Knight
+	[InlineData("AAIB", "Hg8P")] // Knight, Cleric, Rogue
+	public void A_save_whose_Party_is_not_a_Knight_a_Rogue_and_a_Cleric_is_rejected(string classes, string health)
+	{
+		var node = JsonNode.Parse(SimJson.Serialize(Summoned(Simulation.NewWorld(seed: 7))))!;
+		node["HeroClass"] = classes;
+		node["HeroHealth"] = health;
+
+		Assert.Throws<JsonException>(() => SimJson.Deserialize(node.ToJsonString()));
+	}
+
+	[Theory]
+	[InlineData("PartyArrivalTick", "5")]
+	[InlineData("PartyEdge", "1")]
+	public void A_save_with_Party_data_but_no_Party_is_rejected(string property, string value)
+	{
+		var sim = Simulation.NewWorld(seed: 7);
+		RunTicks(sim, 10);
+		var node = JsonNode.Parse(SimJson.Serialize(sim))!;
+		node[property] = JsonNode.Parse(value);
+
+		Assert.Throws<JsonException>(() => SimJson.Deserialize(node.ToJsonString()));
+	}
+
+	[Fact]
+	public void A_save_loads_before_the_Party_comes_while_it_leaves_and_after_it_has_gone()
+	{
+		static void Loads(Simulation sim) => Assert.Equal(SimJson.Serialize(sim), SimJson.Serialize(SimJson.Deserialize(SimJson.Serialize(sim))));
+		var sim = Simulation.NewWorld(seed: 7);
+		RunTicks(sim, 10);
+		Loads(sim);
+
+		Summoned(sim);
+		RunTicks(sim, HeroRules.StayTicks);
+		Assert.Contains((byte)HeroState.Leaving, sim.State.HeroState);
+		Loads(sim);
+
+		RunTicks(sim, 300);
+		Assert.All(sim.State.HeroState, state => Assert.Equal((byte)HeroState.Gone, state));
+		Loads(sim);
+	}
+
 	[Fact]
 	public void A_save_from_before_Heroes_is_rejected()
 	{

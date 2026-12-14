@@ -5,6 +5,8 @@ public static class HeroRules
 {
 	/// <summary>A Party is a Knight, a Rogue and a Cleric.</summary>
 	public const int PartySize = 3;
+	/// <summary>The <see cref="HeroClass"/> at each Hero index of a Party.</summary>
+	public static ReadOnlySpan<byte> PartyClasses => [(byte)HeroClass.Knight, (byte)HeroClass.Rogue, (byte)HeroClass.Cleric];
 	/// <summary>Ticks after arrival at which the whole Party heads back to its edge.</summary>
 	public const int StayTicks = 1500;
 
@@ -44,7 +46,7 @@ public sealed class HeroSystem
 		s.PartyArrivalTick = s.Tick;
 		s.HeroCount = HeroRules.PartySize;
 		s.HeroTile = new int[s.HeroCount];
-		s.HeroClass = [(byte)HeroClass.Knight, (byte)HeroClass.Rogue, (byte)HeroClass.Cleric];
+		s.HeroClass = HeroRules.PartyClasses.ToArray();
 		s.HeroHealth = new byte[s.HeroCount];
 		s.HeroState = new byte[s.HeroCount];
 		s.HeroStepTicks = new byte[s.HeroCount];
