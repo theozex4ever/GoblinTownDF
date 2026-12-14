@@ -165,6 +165,8 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 **Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They are placeholder figures marked **K**, **R** and **C**. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. A Hero still up hits a goblin on its own tile or one beside it, at once and then every 10 ticks: the Knight for 4 Health, the Rogue for 2, the Cleric for 1. A hit goblin drops what it was doing and then carries on as usual, does not heal while a Hero is next to it, and dies at 0 Health. Goblins do not hit back yet.
 
+**The arrival.** The Party also comes on its own, once per run. A warning line shows in the top bar the first time your Piles hold 60 units of Grub plus Grog, or at tick 11,400 if they never do, and the Party arrives 600 ticks later, however the stores fare meanwhile. A banner stays up while any Hero is on its feet in the warren, and the Speed drops to 1×; the game does not pause and the view does not move. A summoned Party counts as the run's one Party.
+
 **Nerve.** Each Hero arrives with 100 Nerve and never gets any back. A fallen ally costs every other Hero 40, stepping on a Spike costs 30, and being outnumbered (more goblins than Heroes within 3 tiles) costs 1 every 2 ticks. A Cleric still on its feet halves all of these within 5 tiles of itself, and every 20 ticks heals 3 Health to the most-hurt Hero within 3 tiles, so it is the one to kill first. At 0 Nerve a Hero flees to the Party's edge alone, ringed and sweating, and is gone; a fleeing Rogue takes its sack with it. Hover shows Nerve.
 
 **Spikes.** <kbd>T</kbd> picks the Trap tool, which marks bare Floor for Spikes. A goblin fetches one Stone from a Pile and sets it on the tile; with none to hand the Spike waits, greyed. Whoever steps on an armed Spike, goblin or Hero, takes 10 damage and springs it, and another Stone re-arms it. Goblins walk round an armed Spike unless there is no other way, and will not wander onto one. Heroes walk straight over. Right-drag with the tool removes Spikes, leaving an armed one's Stone on the floor.
@@ -202,7 +204,7 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Saves
 
-Saves are whole-state JSON and are never migrated. A save from before Spikes or from before Heroes is rejected. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
+Saves are whole-state JSON and are never migrated. A save from before Spikes, from before Heroes or from before the arrival warning is rejected. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
 
 ## Development
 

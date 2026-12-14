@@ -258,6 +258,12 @@ public sealed class SimState
 	public int SackTotal(int hero) => HeroSackGrog[hero] + HeroSackGrub[hero];
 	/// <summary>The edge of z0 the Party arrived from and leaves by. Meaningful only once <see cref="HeroCount"/> is above 0.</summary>
 	public MapEdge PartyEdge { get; set; }
+	/// <summary>
+	/// The tick the warning of the Party showed, which commits its arrival <see cref="HeroRules.WarningTicks"/> later; 0 while
+	/// none has, and for good when a summoned Party came first. -1 until a world fills it, so a save written before the warning
+	/// existed is rejected.
+	/// </summary>
+	public long PartyWarningTick { get; set; } = -1;
 	/// <summary>The tick the Party arrived on, 0 while none has. It leaves <see cref="HeroRules.StayTicks"/> ticks later.</summary>
 	public long PartyArrivalTick { get; set; }
 

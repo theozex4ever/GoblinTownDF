@@ -166,6 +166,7 @@ public static class SimJson
 		Require(s.PartyArrivalTick >= 0 && s.PartyArrivalTick <= s.Tick, $"PartyArrivalTick {s.PartyArrivalTick} is outside 0..{s.Tick}.");
 		// Until a Party comes, its arrival and edge are as a new world leaves them.
 		Require(s.HeroCount > 0 || (s.PartyArrivalTick == 0 && s.PartyEdge == default), "There is no Party, but it has an arrival tick or an edge.");
+		ValidateArrival(s);
 		for (var h = 0; h < s.HeroCount; h++)
 		{
 			var tile = s.HeroTile![h];
@@ -190,6 +191,20 @@ public static class SimJson
 			Require(loot <= HeroRules.LootTicks, $"Hero {h} has loot ticks {loot}, past {HeroRules.LootTicks}.");
 			Require(loot == 0 || state == HeroState.Visiting, $"Hero {h} is {state} but looting.");
 		}
+	}
+
+	// The warning comes before the arrival, and no run goes past either without it.
+	static void ValidateArrival(SimState s)
+	{
+		var warning = s.PartyWarningTick;
+		Require(warning >= 0 && warning <= s.Tick && warning <= HeroRules.WarningDeadline,
+			$"PartyWarningTick {warning} is outside 0..{Math.Min(s.Tick, HeroRules.WarningDeadline)}.");
+		// The latest tick the Party can have come on: before the deadline's warning, or when its warning runs out.
+		var latest = warning == 0 ? HeroRules.WarningDeadline - 1 : warning + HeroRules.WarningTicks;
+		if (s.HeroCount == 0)
+			Require(warning == 0 ? s.Tick <= latest : s.Tick < latest, $"Tick {s.Tick} has passed with no {(warning == 0 ? "warning" : "Party")}.");
+		else
+			Require(s.PartyArrivalTick >= warning && s.PartyArrivalTick <= latest, $"PartyArrivalTick {s.PartyArrivalTick} does not fit a warning at {warning}.");
 	}
 
 	// Runs once the Heroes have passed, so HeroCount is a Party's or 0.
