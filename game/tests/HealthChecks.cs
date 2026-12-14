@@ -19,7 +19,7 @@ public partial class HealthChecks : Node
 			SummaryCheck();
 			InspectorCheck();
 			BarLayoutCheck();
-			BubbleCheck();
+			IconCheck();
 			if (DisplayServer.GetName() == "headless")
 			{
 				GD.Print("Health checks: state and layout checks passed; the 2 pixel scenarios were SKIPPED, not passed: no renderer under --headless.");
@@ -28,7 +28,7 @@ public partial class HealthChecks : Node
 			}
 			await BarPixelCheck();
 			await DeadNotDrawnCheck();
-			GD.Print("Health checks passed (summary, Inspector, bar layout, 2 pixel scenarios).");
+			GD.Print("Health checks passed (summary, Inspector, bar layout, icon over the dead, 2 pixel scenarios).");
 			GetTree().Quit();
 		}
 		catch (Exception error)
@@ -108,17 +108,17 @@ public partial class HealthChecks : Node
 		}
 	}
 
-	// A bubble made before a death has nobody to hang from.
-	static void BubbleCheck()
+	// An Event icon made before a death has nobody to show over.
+	static void IconCheck()
 	{
 		var sim = Simulation.NewWorld(seed: 1);
 		var s = sim.State;
-		var board = new BubbleBoard();
+		var board = new EventIconBoard();
 		board.Observe([new ShirkStarted(0)], s);
-		var view = new WarrenView { Sim = sim, Bubbles = board };
-		Require(view.LayoutBubbles().Count == 1, "The living goblin has no bubble.");
+		var view = new WarrenView { Sim = sim, Icons = board };
+		Require(view.LayoutIcons().Count == 1, "The living goblin has no Event icon.");
 		GoblinTasks.Die(s, 0, -1);
-		Require(view.LayoutBubbles().Count == 0, "A bubble hangs over the dead.");
+		Require(view.LayoutIcons().Count == 0, "An Event icon hangs over the dead.");
 		view.Free();
 	}
 

@@ -6,7 +6,7 @@ using static Goblins.Sim.Tests.SimTestHelpers;
 
 namespace Goblins.Sim.Tests;
 
-public class HeroTests
+public partial class HeroTests
 {
 	const int Knight = 0, Rogue = 1, Cleric = 2;
 
@@ -228,11 +228,10 @@ public class HeroTests
 		sim.RecheckReachability();
 		Place(s, Rogue, 10, 10);
 
-		RunTicks(sim, 120);
+		// Thirty tiles away: it is there after ninety ticks, and has had no time to empty it.
+		RunTicks(sim, 90);
 
 		Assert.Equal(s.TileIndex(25, 25, 0), s.HeroTile[Rogue]);
-		// Looting is not in this milestone slice: the Pile keeps its stock.
-		Assert.Equal(4, s.ItemCount(s.HeroTile[Rogue], Material.Grog));
 	}
 
 	[Fact]
@@ -244,7 +243,8 @@ public class HeroTests
 		Pile(sim, 14, 10, grog: 1);
 		Place(s, Rogue, 10, 10);
 
-		RunTicks(sim, 60);
+		// Four tiles: there on the twelfth tick, before the one Grog is in the sack.
+		RunTicks(sim, 15);
 
 		Assert.Equal(s.TileIndex(14, 10, 0), s.HeroTile[Rogue]);
 	}

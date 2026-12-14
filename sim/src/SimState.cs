@@ -225,6 +225,17 @@ public sealed class SimState
 	public byte[] HeroState { get; set; } = [];
 	/// <summary>Ticks each Hero has spent on its current step, below <see cref="GoblinTasks.WalkTicksPerTile"/>.</summary>
 	public byte[] HeroStepTicks { get; set; } = [];
+	/// <summary>Units of Grog in each Hero's sack; only the Rogue's ever holds any. With the Grub, at most <see cref="HeroRules.SackCapacity"/>.</summary>
+	public byte[] HeroSackGrog { get; set; } = [];
+	/// <summary>Units of Grub in each Hero's sack, kept as <see cref="HeroSackGrog"/> is.</summary>
+	public byte[] HeroSackGrub { get; set; } = [];
+	/// <summary>
+	/// 0 while a Hero is not looting. A Rogue at its Pile counts 1 to <see cref="HeroRules.LootTicks"/> here, taking a unit and starting
+	/// over at the next tick.
+	/// </summary>
+	public byte[] HeroLootTicks { get; set; } = [];
+	/// <summary>Units in a Hero's sack.</summary>
+	public int SackTotal(int hero) => HeroSackGrog[hero] + HeroSackGrub[hero];
 	/// <summary>The edge of z0 the Party arrived from and leaves by. Meaningful only once <see cref="HeroCount"/> is above 0.</summary>
 	public MapEdge PartyEdge { get; set; }
 	/// <summary>

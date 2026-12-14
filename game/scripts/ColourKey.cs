@@ -37,8 +37,8 @@ public partial class ColourKey : VBoxContainer
 		Row("Ring: in a fight (crossed mid-scuffle)", WarrenView.FightColor, outline: true);
 		Row("Ring: getting over a fight", WarrenView.FightRestColor, outline: true);
 		Row("Ring and mask: stealing", WarrenView.ThiefColor, outline: true);
-		foreach (var kind in System.Enum.GetValues<BubbleKind>())
-			Row($"Bubble: {BubbleCopy.Label(kind).ToLowerInvariant()}", WarrenView.BubbleColor(kind), outline: true);
+		foreach (var kind in System.Enum.GetValues<EventIconKind>())
+			Row($"Icon: {EventIcons.Label(kind).ToLowerInvariant()}", EventIcons.Icon(kind));
 		Row("Hero marked K: a Knight (I summons the Party)", WarrenView.HeroColor(HeroClass.Knight));
 		Row("Hero marked R: a Rogue", WarrenView.HeroColor(HeroClass.Rogue));
 		Row("Hero marked C: a Cleric", WarrenView.HeroColor(HeroClass.Cleric));
@@ -62,11 +62,13 @@ public partial class ColourKey : VBoxContainer
 		_rows.AddChild(row);
 	}
 
-	void Row(string text, Color color, bool outline = false)
+	void Row(string text, Color color, bool outline = false) => Row(text, UiTheme.Swatch(color, outline));
+
+	void Row(string text, Control mark)
 	{
 		var row = new HBoxContainer();
 		row.AddThemeConstantOverride("separation", 8);
-		row.AddChild(UiTheme.Swatch(color, outline));
+		row.AddChild(mark);
 		row.AddChild(UiTheme.Text(text, UiTheme.MutedLabel));
 		_rows.AddChild(row);
 	}

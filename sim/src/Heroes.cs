@@ -18,6 +18,13 @@ public static class HeroRules
 	public const int WarningDeadline = 11_400;
 	/// <summary>Ticks from the warning to the Party's arrival.</summary>
 	public const int WarningTicks = 600;
+
+	// ---- Looting
+
+	/// <summary>Ticks the Rogue spends at a Pile for each unit it takes.</summary>
+	public const int LootTicks = 5;
+	/// <summary>Units of Grub and Grog together that fill the Rogue's sack.</summary>
+	public const int SackCapacity = 10;
 }
 
 /// <summary>
@@ -61,7 +68,7 @@ public sealed class HeroSystem
 	{
 		var units = 0;
 		for (var tile = 0; tile < s.Piles.Length; tile++)
-			units += s.StoredCount(tile, Material.Grub) + s.StoredCount(tile, Material.Grog);
+			units += Larder(s, tile);
 		return units;
 	}
 
@@ -87,6 +94,9 @@ public sealed class HeroSystem
 		s.HeroHealth = new byte[s.HeroCount];
 		s.HeroState = new byte[s.HeroCount];
 		s.HeroStepTicks = new byte[s.HeroCount];
+		s.HeroSackGrog = new byte[s.HeroCount];
+		s.HeroSackGrub = new byte[s.HeroCount];
+		s.HeroLootTicks = new byte[s.HeroCount];
 
 		// Side by side about the middle of the edge. Every z0 tile is open: digging only ever turns it into Stairs.
 		var length = s.PartyEdge is MapEdge.North or MapEdge.South ? s.Width : s.Height;
@@ -107,7 +117,7 @@ public sealed class HeroSystem
 
 	/// <summary>
 	/// Takes <paramref name="damage"/> off a Hero's Health, which goes no lower than 0. At 0 the Hero is Downed: it stays
-	/// where it fell and does nothing more. A Hero that has left the map cannot be hurt.
+	/// where it fell and does nothing more, and a sack it holds spills on its next <see cref="Step"/>. A Hero that has left the map cannot be hurt.
 	/// Goblins die instead, by their own rule, <see cref="JobSystem.DamageGoblin"/>. Both kinds' maxima are in <see cref="HealthRules"/>.
 	/// </summary>
 	public static void Damage(SimState s, int hero, int damage)
@@ -117,7 +127,10 @@ public sealed class HeroSystem
 			return;
 		s.HeroHealth[hero] = (byte)Math.Max(0, s.HeroHealth[hero] - damage);
 		if (s.HeroHealth[hero] == 0)
+		{
 			s.HeroState[hero] = (byte)HeroState.Downed;
+			s.HeroLootTicks[hero] = 0;
+		}
 	}
 
 	/// <summary>
@@ -161,15 +174,27 @@ public sealed class HeroSystem
 		};
 	}
 
-	/// <summary>One tick: each Hero still up takes a step toward its goal when one is due, and leaves the map once it is back at its edge.</summary>
-	public void Step(SimState s)
+	/// <summary>
+	/// One tick: each Hero still up takes a step toward its goal when one is due, and leaves the map once it is back at its edge. A Rogue at
+	/// its Pile loots instead. True when that gave a Pile room or put loose units down, so the caller must rebuild reachability.
+	/// </summary>
+	public bool Step(SimState s)
 	{
+		var changed = false;
 		for (var h = 0; h < s.HeroCount; h++)
 		{
 			if (!IsUp(s, h))
+			{
+				if ((HeroState)s.HeroState[h] == HeroState.Downed && s.SackTotal(h) > 0)
+					changed |= Spill(s, h);
 				continue;
+			}
 			if (s.Tick >= s.PartyArrivalTick + HeroRules.StayTicks)
-				s.HeroState[h] = (byte)HeroState.Leaving;
+				SendHome(s, h);
+
+			// A Rogue at its Pile stands there filling the sack instead of walking.
+			if (s.HeroLootTicks[h] > 0 && Loot(s, h, ref changed))
+				continue;
 
 			if (++s.HeroStepTicks[h] < GoblinTasks.WalkTicksPerTile)
 				continue;
@@ -177,15 +202,90 @@ public sealed class HeroSystem
 
 			// The goal is found afresh at every step, and a Hero with none it can reach waits where it stands.
 			FindGoals(s, h);
+			// A Rogue with loot and no Pile left to rob takes what it has home.
+			if (_goals.Count == 0 && s.SackTotal(h) > 0 && (HeroState)s.HeroState[h] == HeroState.Visiting)
+			{
+				SendHome(s, h);
+				FindGoals(s, h);
+			}
 			if (_goals.Count > 0
-				&& _pathfinder.TryFindPath(s, s.HeroTile[h], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _)
-				&& _path.Count > 0)
-				s.HeroTile[h] = _path[0];
+				&& _pathfinder.TryFindPath(s, s.HeroTile[h], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _))
+			{
+				if (_path.Count > 0)
+					s.HeroTile[h] = _path[0];
+				// On its target Pile, or arriving on it, the Rogue starts looting.
+				if (_path.Count <= 1 && (HeroClass)s.HeroClass[h] == HeroClass.Rogue && (HeroState)s.HeroState[h] == HeroState.Visiting)
+					s.HeroLootTicks[h] = 1;
+			}
 
 			if ((HeroState)s.HeroState[h] == HeroState.Leaving && IsOnEdge(s, s.HeroTile[h], s.PartyEdge))
 				s.HeroState[h] = (byte)HeroState.Gone;
 		}
+		return changed;
 	}
+
+	// ---- Looting
+
+	static void SendHome(SimState s, int hero)
+	{
+		s.HeroState[hero] = (byte)HeroState.Leaving;
+		s.HeroLootTicks[hero] = 0;
+	}
+
+	// One tick at the Rogue's Pile. False once it has nothing there to take, and so is free to walk again this tick.
+	bool Loot(SimState s, int rogue, ref bool changed)
+	{
+		var tile = s.HeroTile[rogue];
+		if (Larder(s, tile) == 0)
+		{
+			// The Pile ran dry: on to the next richest, or home when there is none.
+			s.HeroLootTicks[rogue] = 0;
+			FindGoals(s, rogue);
+			if (_goals.Count == 0)
+				SendHome(s, rogue);
+			return false;
+		}
+		if (++s.HeroLootTicks[rogue] <= HeroRules.LootTicks)
+			return true;
+
+		s.HeroLootTicks[rogue] = 1;
+		var taken = s.ItemCount(tile, Material.Grog) > 0 ? Material.Grog : Material.Grub;
+		changed |= !s.PileHasRoom(tile, taken);
+		s.RemoveItems(tile, taken, 1);
+		(taken == Material.Grog ? s.HeroSackGrog : s.HeroSackGrub)[rogue]++;
+		if (s.SackTotal(rogue) >= HeroRules.SackCapacity)
+			for (var h = 0; h < s.HeroCount; h++)
+				if (IsUp(s, h))
+					SendHome(s, h);
+		// A goblin eating or drinking the last unit has nothing left to take.
+		RoomRules.Settle(s);
+		return true;
+	}
+
+	// Empties a Downed Rogue's sack where it fell, as loose units for the goblins to Haul. A unit on a Pile tile is stored rather than loose, so
+	// from a Pile the sack goes to the nearest open tile that is not one. With none in reach the Rogue keeps it.
+	bool Spill(SimState s, int rogue)
+	{
+		var tile = s.HeroTile[rogue];
+		if (s.IsPile(tile))
+		{
+			_goals.Clear();
+			for (var open = 0; open < s.Piles.Length; open++)
+				if (!s.IsPile(open) && TileRules.IsWalkable(s.KindAt(open)))
+					_goals.Add(open);
+			if (!_pathfinder.TryFindPath(s, tile, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out var nearest))
+				return false;
+			tile = _goals[nearest];
+		}
+
+		s.AddItems(tile, Material.Grog, s.HeroSackGrog[rogue]);
+		s.AddItems(tile, Material.Grub, s.HeroSackGrub[rogue]);
+		s.HeroSackGrog[rogue] = s.HeroSackGrub[rogue] = 0;
+		return true;
+	}
+
+	// The Grub plus Grog stored on a tile.
+	static int Larder(SimState s, int tile) => s.StoredCount(tile, Material.Grub) + s.StoredCount(tile, Material.Grog);
 
 	// Fills _goals with the tiles the Hero walks to the nearest of. Goals only decide where a Hero walks.
 	void FindGoals(SimState s, int hero)
@@ -229,7 +329,7 @@ public sealed class HeroSystem
 		{
 			if (_reached[tile] == 0)
 				continue;
-			var larder = s.StoredCount(tile, Material.Grub) + s.StoredCount(tile, Material.Grog);
+			var larder = Larder(s, tile);
 			if (larder == 0 || larder < most)
 				continue;
 			if (larder > most)

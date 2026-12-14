@@ -13,7 +13,7 @@ The first visual pass uses chunky pixel art, a square overhead map and front-fac
 
 The logical tile is still 18 pixels. Nearest-neighbour filtering fits artwork to it, and 1×–4× zoom enlarges tiles up to 72 screen pixels. Native 32-pixel map tiles and animation remain future work. Whole-map overview, pointer-anchored zoom, bounded middle-drag pan, and Home/Overview reset change only presentation; the HUD and simulation remain separate.
 
-`WarrenView` draws terrain, Room tints and fixtures, resource items or Pile counts, then Grunts and their carried resources/status marks. Designation, hover and chat-bubble overlays retain their existing purposes. Piles retain full-first ordering, two counts and capacity highlights, with dark count backing over the rack artwork.
+`WarrenView` draws terrain, Room tints and fixtures, resource items or Pile counts, then Grunts and their carried resources/status marks. Designation, hover and Event icon overlays draw over them. Piles retain full-first ordering, two counts and capacity highlights, with dark count backing over the rack artwork.
 
 Grub Pit and Fungus Farm fixtures are empty growing beds. Only real spawned Grub or Fungus appears as yield; hauling and consumption remove those resource sprites. There is no decorative crop or fake progress indicator. Waiting loose items retain their shape in grey; a waiting Brewery greys its vat as well as its tint. Extremely crowded one- and two-pixel carried slots use material colours because a sprite cannot be read at that size.
 

@@ -218,8 +218,10 @@ public sealed class Simulation
 		ChaosSystem.Tick(State);
 		FarmSystem.Grow(State);
 		_jobs.Step(State, _events);
-		_heroes.Step(State);
-		// Last, so a Party that comes on its own starts where a summoned one does: standing on its edge until the next tick.
+		if (_heroes.Step(State))
+			RecheckReachability();
+		// After the Heroes' step, so a Party that comes on its own starts where a summoned one does: standing on its edge
+		// until the next tick. It counts the stores as this tick's Jobs and Looting left them.
 		_heroes.Lure(State, _events);
 	}
 }
