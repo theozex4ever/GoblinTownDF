@@ -16,6 +16,7 @@ public sealed class EventIcon
 /// <summary>
 /// The live Event icons, presentation of the sim's incident events. An icon is born from a sim event (<see cref="Observe"/>), ages by unpaused
 /// real time (<see cref="Advance"/>) and is gone after <see cref="LifetimeSeconds"/>; a goblin has at most one, the newest replacing the older.
+/// A death therefore clears whatever a goblin had, and its own icon stays over the tile where the goblin fell; no other shows over the dead.
 /// It holds no history, is not saved, reads the sim but never writes it, and draws nothing from the sim's RNG. An icon is made whichever level the
 /// viewer is on and ages the same off-level; it follows its goblin's current tile and level, and is drawn only while that level is viewed.
 /// </summary>
@@ -59,8 +60,8 @@ public sealed class EventIconBoard
 			{
 				Goblin = incident.Goblin,
 				Kind = incident.Kind,
-				Caption = EventIcons.Caption(incident.Kind, incident.Victim, incident.Supply),
-				Line = EventIcons.Line(incident.Kind, incident.Goblin + Made, incident.Victim, incident.Supply),
+				Caption = EventIcons.Caption(incident.Kind, incident.Victim, incident.Supply, incident.Hero),
+				Line = EventIcons.Line(incident.Kind, incident.Goblin + Made, incident.Victim, incident.Supply, incident.Hero),
 				Remaining = LifetimeSeconds,
 			});
 			Made++;

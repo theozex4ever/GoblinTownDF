@@ -6,7 +6,8 @@ namespace AThousandGoblinsDeep;
 
 /// <summary>
 /// The Heroes on the map: a placeholder figure with a class letter for each, a Health bar over any below full Health, and a
-/// Downed one laid flat and greyed. A Hero one level off is a faint square, as a goblin is. Reads sim state; never writes it.
+/// Downed one laid flat and greyed. A Hero on a goblin's tile stands aside from it. A Hero one level off is a faint square, as a goblin
+/// is. Reads sim state; never writes it.
 /// </summary>
 public partial class WarrenView
 {
@@ -17,6 +18,8 @@ public partial class WarrenView
 	const int HeroFontSize = 9;
 	// Heroes sharing a tile stand a torso apart, so none hides another's letter; they spill into the tiles beside.
 	const int HeroSpread = 10;
+	// How far a Hero steps off a goblin's tile: past the goblin's face, craving pip and Health bar.
+	const int HeroAside = 11;
 
 	/// <summary>A Hero class's colour on the map, the colour key and the Inspector.</summary>
 	public static Color HeroColor(HeroClass heroClass) => heroClass switch
@@ -28,20 +31,43 @@ public partial class WarrenView
 	};
 
 	/// <summary>
-	/// The torso of the figure of a Hero at map cell (<paramref name="x"/>, <paramref name="y"/>), number <paramref name="slot"/> of the
-	/// <paramref name="count"/> Heroes on that tile: upright, or lying flat for a Downed one.
+	/// Which way the Heroes on a tile step to leave a living goblin there in view: 1 to the right, -1 to the left on the map's east edge, and 0
+	/// on a tile with none.
 	/// </summary>
-	public static Rect2 HeroBodyRect(int x, int y, int slot, int count, bool downed)
+	public static int HeroAsideAt(SimState s, int tile)
 	{
-		var origin = HeroOrigin(x, y, slot, count);
+		for (var g = 0; g < s.GoblinCount; g++)
+			if (!s.IsDead(g) && s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]) == tile)
+				return tile % s.Width == s.Width - 1 ? -1 : 1;
+		return 0;
+	}
+
+	/// <summary>
+	/// The torso of the figure of a Hero at map cell (<paramref name="x"/>, <paramref name="y"/>), number <paramref name="slot"/> of the
+	/// <paramref name="count"/> Heroes on that tile: upright, or lying flat for a Downed one. <paramref name="aside"/> is <see cref="HeroAsideAt"/>.
+	/// </summary>
+	public static Rect2 HeroBodyRect(int x, int y, int slot, int count, bool downed, int aside = 0)
+	{
+		var origin = HeroOrigin(x, y, slot, count, aside);
 		return downed ? new Rect2(origin + new Vector2(1, 9), new Vector2(11, 8)) : new Rect2(origin + new Vector2(4, 7), new Vector2(10, 10));
 	}
 
-	/// <summary>The Health bar of the same Hero, along the top of its tile; Heroes sharing a tile have theirs stacked.</summary>
-	public static Rect2 HeroBarRect(int x, int y, int slot) => new(x * CellSize + 2, y * CellSize - 2 - slot * 3, CellSize - 4, 3);
+	/// <summary>
+	/// The Health bar of the same Hero, along the top of its tile; Heroes sharing a tile have theirs stacked. Beside a goblin it rides
+	/// higher, clear of the goblin's own, or under the tile on the map's top row.
+	/// </summary>
+	public static Rect2 HeroBarRect(int x, int y, int slot, int aside = 0)
+	{
+		var top = aside == 0 ? y * CellSize - 2 - slot * 3
+			: y > 0 ? y * CellSize - 6 - slot * 3
+			: (y + 1) * CellSize + slot * 3;
+		return new Rect2(x * CellSize + 2 + aside * HeroAside, top, CellSize - 4, 3);
+	}
 
-	static Vector2 HeroOrigin(int x, int y, int slot, int count) =>
-		new(x * CellSize + (int)((slot - (count - 1) / 2f) * HeroSpread), y * CellSize);
+	// Beside a goblin the Heroes of a tile spread away from it, all on one side.
+	static Vector2 HeroOrigin(int x, int y, int slot, int count, int aside) => new(
+		x * CellSize + (aside == 0 ? (int)((slot - (count - 1) / 2f) * HeroSpread) : aside * (HeroAside + slot * HeroSpread)),
+		y * CellSize);
 
 	void DrawHeroes(SimState s)
 	{
@@ -72,19 +98,19 @@ public partial class WarrenView
 						slot++;
 				}
 
-			DrawHero(heroClass, x, y, slot, count, state == HeroState.Downed);
+			var aside = HeroAsideAt(s, tile);
+			DrawHero(heroClass, HeroBodyRect(x, y, slot, count, state == HeroState.Downed, aside), state == HeroState.Downed);
 			var max = HealthRules.MaxOf(heroClass);
 			if (s.HeroHealth[h] >= max)
 				continue;
-			var bar = HeroBarRect(x, y, slot);
+			var bar = HeroBarRect(x, y, slot, aside);
 			DrawRect(bar, HealthBarBackColor);
 			DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * s.HeroHealth[h] / max, bar.Size.Y)), HealthBarColor);
 		}
 	}
 
-	void DrawHero(HeroClass heroClass, int x, int y, int slot, int count, bool downed)
+	void DrawHero(HeroClass heroClass, Rect2 body, bool downed)
 	{
-		var body = HeroBodyRect(x, y, slot, count, downed);
 		var colour = downed ? HeroColor(heroClass).Lerp(DownedTint, 0.5f) : HeroColor(heroClass);
 		var head = downed ? new Vector2(body.End.X + 3, body.GetCenter().Y) : new Vector2(body.GetCenter().X, body.Position.Y - 3);
 		DrawCircle(head, 4, HeroInkColor);

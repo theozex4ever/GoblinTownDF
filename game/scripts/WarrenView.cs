@@ -260,7 +260,7 @@ public partial class WarrenView : Node2D
 			DrawRect(HealthFillRect(bar, s.GoblinHealth[g], most), HealthColor);
 		}
 
-		// Heroes stand over the goblins and their marks: they are narrow enough for a goblin under one to show at its sides.
+		// Heroes stand over the goblins and their marks, stepping aside from a goblin on their own tile so that both can be read.
 		DrawHeroes(s);
 
 		if (Selection is { } sel)
@@ -296,8 +296,8 @@ public partial class WarrenView : Node2D
 
 	/// <summary>
 	/// Each live Event icon whose goblin is on the viewed level, with the square it is drawn in. Goblins sharing a tile have their icons in a
-	/// row, in goblin order, beside their tile where that runs along no other goblin's body and leaves each icon nearest that tile, else within it
-	/// (<see cref="EventIconLayout.Place"/>).
+	/// row, in goblin order, beside their tile where that runs along no other goblin's or Hero's body and leaves each icon nearest that tile, else
+	/// within it (<see cref="EventIconLayout.Place"/>). A dead goblin keeps its death's icon, over the tile where it fell, and no other.
 	/// </summary>
 	public List<(EventIcon Icon, Rect2 Rect)> LayoutIcons()
 	{
@@ -311,15 +311,25 @@ public partial class WarrenView : Node2D
 		var tiles = new SortedDictionary<int, List<EventIcon>>();
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
-			if (s.GoblinZ[g] != ViewZ || s.IsDead(g))
+			if (s.GoblinZ[g] != ViewZ)
 				continue;
-			bodies.Add(BodyRect(s, g));
-			if (Icons.Of(g) is not { } icon)
+			var dead = s.IsDead(g);
+			if (!dead)
+				bodies.Add(BodyRect(s, g));
+			if (Icons.Of(g) is not { } icon || (dead && icon.Kind != EventIconKind.Death))
 				continue;
 			var tile = s.TileIndex(s.GoblinX[g], s.GoblinY[g], ViewZ);
 			if (!tiles.TryGetValue(tile, out var here))
 				tiles[tile] = here = [];
 			here.Add(icon);
+		}
+
+		// An icon keeps off the Heroes too. One on the icon's own tile is no obstacle, as a goblin there is none.
+		for (var h = 0; h < s.HeroCount; h++)
+		{
+			var tile = s.HeroTile[h];
+			if ((HeroState)s.HeroState[h] != HeroState.Gone && tile / (s.Width * s.Height) == ViewZ)
+				bodies.Add(new Rect2(tile % s.Width * CellSize, tile / s.Width % s.Height * CellSize, CellSize, CellSize));
 		}
 
 		var placed = new List<Rect2>();
