@@ -65,6 +65,32 @@ public partial class SpikeTests
 	}
 
 	[Fact]
+	public void Designating_the_starting_supply_tile_marks_nothing()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		Assert.True(s.LooseTotal(At(s, 18, 16)) > 0);
+
+		Designate(sim, 18, 16);
+
+		Assert.All(s.Spikes, state => Assert.Equal((byte)SpikeState.None, state));
+	}
+
+	[Fact]
+	public void A_drag_skips_a_tile_with_one_loose_item_and_marks_the_bare_Floor_round_it()
+	{
+		var sim = OneGoblin();
+		var s = sim.State;
+		s.AddItems(At(s, 4, 3), Material.Dirt, 1);
+
+		sim.Apply(new DesignateSpikes(0, 3, 3, 5, 3));
+
+		Assert.Equal(SpikeState.Marked, s.SpikeAt(At(s, 3, 3)));
+		Assert.Equal(SpikeState.None, s.SpikeAt(At(s, 4, 3)));
+		Assert.Equal(SpikeState.Marked, s.SpikeAt(At(s, 5, 3)));
+	}
+
+	[Fact]
 	public void A_Spike_is_not_designated_twice_and_a_Spike_tile_takes_no_Room()
 	{
 		var sim = OneGoblin();

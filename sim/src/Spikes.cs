@@ -47,7 +47,8 @@ public static class SpikeRules
 		return true;
 	}
 
-	/// <summary>Marks every bare Floor tile in the rectangle for a Spike. Tiles with a Room or a Spike already are skipped.</summary>
+	/// <summary>Marks every bare Floor tile in the rectangle for a Spike. Tiles with a Room, loose items or a Spike already are skipped.</summary>
+	/// <remarks>Items that land on a Spike tile later (a drop, a spill, a dig) stay loose there to be Hauled, and the Spike is unchanged.</remarks>
 	public static void Designate(SimState s, int z, int cx0, int cy0, int cx1, int cy1)
 	{
 		if (!JobSystem.TryClip(s, z, cx0, cy0, cx1, cy1, out var x0, out var y0, out var x1, out var y1))
@@ -56,7 +57,7 @@ public static class SpikeRules
 		for (var x = x0; x <= x1; x++)
 		{
 			var tile = s.TileIndex(x, y, z);
-			if (s.KindAt(tile) == TileKind.Floor && s.RoomAt(tile) == RoomKind.None && s.SpikeAt(tile) == SpikeState.None)
+			if (s.KindAt(tile) == TileKind.Floor && s.RoomAt(tile) == RoomKind.None && s.SpikeAt(tile) == SpikeState.None && s.LooseTotal(tile) == 0)
 				s.Spikes[tile] = (byte)SpikeState.Marked;
 		}
 	}
