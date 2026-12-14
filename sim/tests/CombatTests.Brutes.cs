@@ -455,6 +455,8 @@ public partial class CombatTests
 		var sim = Brutes((10, 10), (12, 10));
 		var s = sim.State;
 		Arrive(sim, 11, 10, Knight);
+		// Arrive Downs the other two to clear the field, which would cost the Knight the Nerve to see the fight through. This one is about Health.
+		s.HeroNerve[Knight] = NerveRules.Max;
 
 		RunTicks(sim, 1 + 3 * HealthRules.HitTicks);
 		Assert.Equal(6, s.HeroHealth[Knight]);
@@ -542,7 +544,7 @@ public partial class CombatTests
 	[Fact]
 	public void The_same_Commands_replay_a_fight_with_Brutes_exactly()
 	{
-		(string Save, List<SimEvent> Events, int Damaged) Run()
+		(string Save, List<SimEvent> Events, bool HeroHurt) Run()
 		{
 			var sim = Simulation.NewWorld(seed: 7);
 			(long Tick, Command Command)[] log =
@@ -553,21 +555,23 @@ public partial class CombatTests
 			];
 			var next = 0;
 			var events = new List<SimEvent>();
+			// Watched as it goes: the Cleric may have healed every Hit by the end.
+			var hurt = false;
 			while (sim.State.Tick < 1200)
 			{
 				while (next < log.Length && log[next].Tick == sim.State.Tick)
 					sim.Apply(log[next++].Command);
 				RunTicks(sim, 1);
 				events.AddRange(sim.DrainEvents());
+				hurt |= Enumerable.Range(0, sim.State.HeroCount).Any(h => sim.State.HeroHealth[h] < HealthRules.MaxOf((HeroClass)sim.State.HeroClass[h]));
 			}
-			var damaged = Enumerable.Range(0, sim.State.HeroCount).Sum(h => HealthRules.MaxOf((HeroClass)sim.State.HeroClass[h]) - sim.State.HeroHealth[h]);
-			return (SimJson.Serialize(sim), events, damaged);
+			return (SimJson.Serialize(sim), events, hurt);
 		}
 
 		var first = Run();
 		var second = Run();
 
-		Assert.True(first.Damaged > 0, "No Hero was hit.");
+		Assert.True(first.HeroHurt, "No Hero was hit.");
 		Assert.Equal(first.Events, second.Events);
 		Assert.Equal(first.Save, second.Save);
 	}
