@@ -190,6 +190,12 @@ public partial class Main : Node
 	/// <summary>The top bar's pause cue, for layout checks.</summary>
 	public Label PausedBanner => _topBar.PausedBanner;
 
+	/// <summary>The Party's news in the top bar: the warning line, then the arrival banner; empty otherwise.</summary>
+	public string NewsText => _topBar.NewsText;
+
+	/// <summary>The top bar's news label, for layout checks.</summary>
+	public Label NewsBanner => _topBar.NewsBanner;
+
 	/// <summary>What the Inspector shows: the goblin or tile under the cursor on the viewed level, or <see cref="Inspection.Nothing"/> off the map.</summary>
 	public Inspection Inspection { get; private set; } = Inspection.Nothing;
 

@@ -65,6 +65,7 @@ public sealed class Simulation
 			Height = MapHeight,
 			Depth = MapDepth,
 			HeroCount = 0,
+			PartyWarningTick = 0,
 		};
 
 		var layer = MapWidth * MapHeight;
@@ -178,7 +179,7 @@ public sealed class Simulation
 					RecheckReachability();
 				break;
 			case SummonHeroes:
-				_heroes.Summon(State);
+				_heroes.Summon(State, _events);
 				break;
 			default:
 				throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command));
@@ -220,6 +221,14 @@ public sealed class Simulation
 		return drained;
 	}
 
+	// One tick, in this order. It decides outcomes, so a change to it changes what a save and its command log replay.
+	//  1. Goblin Need drain, goblin healing, Chaos, farms, then goblin Jobs.
+	//  2. Hero steps. A Spike or a fall drains Nerve as it happens, and a Hero it breaks sets off home at once.
+	//  3. Hits, so they land where goblins and Heroes end the tick.
+	//  4. The Cleric heals what this tick hurt.
+	//  5. The outnumbered Nerve drain, so this tick's dead outnumber nobody. A Hero it breaks sets off on the next Hero step.
+	//  6. The arrival, last, so a Party that comes on its own starts where a summoned one does: standing on its edge, its first
+	//     Hits and healing count on the next tick. It counts the stores as this tick's Jobs, Looting and Hits left them.
 	void Step()
 	{
 		State.Tick++;
@@ -230,11 +239,9 @@ public sealed class Simulation
 		_jobs.Step(State, _events);
 		if (_heroes.Step(State))
 			RecheckReachability();
-		// Hits come last, so they land where goblins and Heroes end the tick.
 		CombatSystem.Step(State, _jobs, _events);
-		// After the Hits, on where everyone ends the tick: the Cleric heals what this tick hurt, then the dead outnumber nobody. A Hero
-		// that breaks here sets off home on the next Hero step; one broken by a Spike or a fall sets off on the step that did it.
 		ClericSystem.Heal(State);
 		NerveSystem.Step(State);
+		_heroes.Lure(State, _events);
 	}
 }
