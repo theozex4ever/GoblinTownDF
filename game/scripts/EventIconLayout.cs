@@ -14,10 +14,11 @@ public static class EventIconLayout
 	/// The squares for the <paramref name="count"/> icons of the goblins on the tile <paramref name="cell"/>, inside a map of
 	/// <paramref name="map"/> pixels: one row. There are no names or tails, so the row's position alone says whose it is. It goes beside its own
 	/// tile: above, else below, right or left, else at a corner (above right, above left, below right, below left), at the first of those inside
-	/// the map, clear of every icon already <paramref name="placed"/>, and neither over nor within <see cref="Gap"/> of the body of any goblin on
-	/// another tile: <paramref name="bodies"/> are where goblins are drawn, each centred on its tile and, for a Brute, reaching past it. With none
-	/// clear the row lies in the middle of its own tile, over other icons rather than onto another goblin; a row wider than the tile closes up to
-	/// the tile's width, its icons lapping over each other.
+	/// the map, clear of every icon already <paramref name="placed"/>, neither over nor within <see cref="Gap"/> of the body of any goblin on
+	/// another tile, and with every icon in it nearer <paramref name="cell"/> than any such body, as the rectangles are apart, so that no icon
+	/// at the far end of a row reads as someone else's. <paramref name="bodies"/> are where goblins are drawn, each centred on its tile and, for a
+	/// Brute, reaching past it. With no such position the row lies in the middle of its own tile, over other icons rather than onto another
+	/// goblin; a row wider than the tile closes up to the tile's width, its icons lapping over each other.
 	/// </summary>
 	public static Rect2[] Place(Rect2 cell, int count, Vector2 map, IReadOnlyList<Rect2> placed, IReadOnlyList<Rect2> bodies)
 	{
@@ -40,7 +41,7 @@ public static class EventIconLayout
 		{
 			var candidate = new Rect2(at, width, size);
 			// Grown one past the Gap, because Intersects does not count touching edges.
-			if (bounds.Encloses(candidate) && !Hits(candidate, placed) && !Hits(candidate.Grow(Gap + 1), others))
+			if (bounds.Encloses(candidate) && !Hits(candidate, placed) && !Hits(candidate.Grow(Gap + 1), others) && EachStaysByItsTile(candidate, count, cell, others))
 			{
 				beside = candidate;
 				break;
@@ -60,6 +61,28 @@ public static class EventIconLayout
 		for (var i = 0; i < count; i++)
 			squares[i] = new Rect2((float)Math.Floor(start + i * step), beside?.Position.Y ?? middle, size, size);
 		return squares;
+	}
+
+	// Whether every icon of the row lying in <paramref name="row"/> is nearer <paramref name="cell"/> than any of <paramref name="others"/>.
+	static bool EachStaysByItsTile(Rect2 row, int count, Rect2 cell, IReadOnlyList<Rect2> others)
+	{
+		for (var i = 0; i < count; i++)
+		{
+			var icon = new Rect2(row.Position.X + i * (EventIcons.Size + Gap), row.Position.Y, EventIcons.Size, EventIcons.Size);
+			var own = DistanceSquared(icon, cell);
+			foreach (var other in others)
+				if (DistanceSquared(icon, other) <= own)
+					return false;
+		}
+		return true;
+	}
+
+	// The square of the shortest distance between two rectangles: 0 where they touch or overlap.
+	static float DistanceSquared(Rect2 a, Rect2 b)
+	{
+		var across = Math.Max(0, Math.Max(b.Position.X - a.End.X, a.Position.X - b.End.X));
+		var down = Math.Max(0, Math.Max(b.Position.Y - a.End.Y, a.Position.Y - b.End.Y));
+		return across * across + down * down;
 	}
 
 	static bool Hits(Rect2 rect, IReadOnlyList<Rect2> others)

@@ -34,6 +34,8 @@ public partial class EventIconChecks : Node
 		SurroundedGoblin();
 		EdgePairBesideANeighbour();
 		BruteNeighbour();
+			FarIconOfAPairByANeighbour();
+			LongRowByANeighbour();
 			MainTimingAtOneAndFourTimesAndPaused();
 			PauseInputBetweenFrames();
 			LevelRoundTripKeepsIcons();
@@ -279,6 +281,7 @@ public partial class EventIconChecks : Node
 					Require(!laid[i].Rect.Intersects(Cell(own.X, own.Y)), $"{where}: goblin {laid[i].Icon.Goblin}'s icon covers its own goblin.");
 					NotAlongside(s, laid[i].Icon.Goblin, laid[i].Rect);
 				}
+				NearestItsOwn(s, laid[i].Icon.Goblin, laid[i].Rect);
 				for (var j = 0; j < i; j++)
 					Require(own == onOwnTile && tiles[laid[j].Icon.Goblin] == own || !laid[i].Rect.Intersects(laid[j].Rect),
 						$"{where}: icons {laid[i].Rect} and {laid[j].Rect} overlap.");
@@ -303,6 +306,8 @@ public partial class EventIconChecks : Node
 		var laid = view.LayoutIcons();
 		view.Free();
 		Require(laid.Select(l => l.Icon.Goblin).OrderBy(g => g).SequenceEqual(shirking), $"{string.Join(" ", tiles)}: not every goblin's icon is drawn.");
+		foreach (var (icon, rect) in laid)
+			NearestItsOwn(s, icon.Goblin, rect);
 		return (s, laid);
 	}
 
@@ -408,6 +413,25 @@ public partial class EventIconChecks : Node
 		// A Brute on the goblin's own tile is the owner's, so its bigger body does not push the icons away from their place above.
 		var (_, shared) = LayOut([(10, 10), (21, 24), (22, 24), (23, 24), (24, 24), (10, 10)], 0, 5);
 		Require(shared.All(l => l.Rect.End.Y == Cell(10, 10).Position.Y - EventIconLayout.Gap), "A Brute sharing a tile pushed the icons from above it.");
+	}
+
+	// The whole row can be clear while one icon of it is nearer someone else. A pair hemmed in above and below would have the room to the right,
+	// where the second icon would run along under the Grunt two tiles east, 2 px from that Grunt and 15 from its own tile.
+	void FarIconOfAPairByANeighbour()
+	{
+		_scenarios++;
+		var (s, _) = LayOut([(10, 10), (10, 10), (10, 9), (10, 11), (12, 9)], 0, 1);
+		Require(Enumerable.Range(0, 5).All(g => (Role)s.GoblinRole[g] == Role.Grunt), "Goblins 0 to 4 are not all Grunts.");
+	}
+
+	// A long row in the map's corner runs far from its tile. Below or to the right its last icons would hang by the Grunt at (4, 2), so it lies on
+	// its own tile.
+	void LongRowByANeighbour()
+	{
+		_scenarios++;
+		var (s, laid) = LayOut([(4, 2), .. Enumerable.Repeat((0, 0), 6)], 1, 2, 3, 4, 5, 6);
+		Require((Role)s.GoblinRole[0] == Role.Grunt, "Goblin 0 is not a Grunt.");
+		Require(laid.All(l => Cell(0, 0).Encloses(l.Rect)), $"The row of six {laid.Select(l => l.Rect).Aggregate((a, b) => a.Merge(b))} is not on its own tile.");
 	}
 
 	// A fresh Main with its engine callbacks off, so the checks set how much time passes in a frame.
@@ -656,6 +680,29 @@ public partial class EventIconChecks : Node
 				Require(!rect.Grow(EventIconLayout.Gap + 1).Intersects(other), $"Goblin {goblin}'s icon {rect} runs alongside goblin {g}'s tile {other}.");
 		}
 	}
+
+	// An icon off its own goblin's tile is nearer that tile than the body of any goblin on another tile, rectangle to rectangle, so it cannot
+	// read as that other goblin's. A Brute's body reaches 3 px past its tile. An icon within its own tile is at home there.
+	static void NearestItsOwn(SimState s, int goblin, Rect2 rect)
+	{
+		var cell = Cell(s.GoblinX[goblin], s.GoblinY[goblin]);
+		if (cell.Encloses(rect))
+			return;
+		for (var g = 0; g < s.GoblinCount; g++)
+		{
+			var other = Cell(s.GoblinX[g], s.GoblinY[g]);
+			if (s.GoblinZ[g] != s.GoblinZ[goblin] || other == cell)
+				continue;
+			var body = (Role)s.GoblinRole[g] == Role.Brute ? other.Grow(3) : other;
+			Require(Apart(rect, cell) < Apart(rect, body),
+				$"Goblin {goblin}'s icon {rect} is {Apart(rect, cell):0.##} px from its tile {cell} and {Apart(rect, body):0.##} px from goblin {g}'s body {body}.");
+		}
+	}
+
+	// The shortest distance between two rectangles.
+	static float Apart(Rect2 a, Rect2 b) => new Vector2(
+		Math.Max(0, Math.Max(b.Position.X - a.End.X, a.Position.X - b.End.X)),
+		Math.Max(0, Math.Max(b.Position.Y - a.End.Y, a.Position.Y - b.End.Y))).Length();
 
 	// The hover carries the words: the line shows for exactly as long as the icon does, names the scuffle's other goblin and the stolen supply,
 	// and leaves on the frame the icon expires even if no tick runs.
