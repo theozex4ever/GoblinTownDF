@@ -802,8 +802,9 @@ public partial class CarryDrawChecks : Node
 	{
 		var sim = Simulation.NewWorld(seed: 1);
 		var s = sim.State;
+		// In the open: at the starting cluster a Brute's body leaves the row no place beside the tile.
 		for (var g = 0; g < 4; g++)
-			(s.GoblinX[g], s.GoblinY[g]) = (s.GoblinX[0], s.GoblinY[0]);
+			(s.GoblinX[g], s.GoblinY[g]) = (10, 10);
 		var board = new EventIconBoard();
 		board.Observe([new ShirkStarted(0), new HaulCancelled(1), new TheftPickedUp(2, Material.Grub), new ScuffleStarted(3, 0)], s);
 		var image = await Render(sim, icons: board);
@@ -827,7 +828,9 @@ public partial class CarryDrawChecks : Node
 		var s = sim.State;
 		(s.GoblinGrub[0], s.GoblinGrog[0], s.GoblinSleep[0]) = (20, 100, 100);
 		GoblinTasks.FinishPickUp(s, 0, Material.Dirt);
-		(s.GoblinX[1], s.GoblinY[1]) = (s.GoblinX[0] + 1, s.GoblinY[0]);
+		// In the open: at the starting cluster a Brute's body leaves goblin 0 no place beside its tile, so its icon lies on it.
+		(s.GoblinX[0], s.GoblinY[0]) = (10, 10);
+		(s.GoblinX[1], s.GoblinY[1]) = (11, 10);
 		(s.GoblinGrub[1], s.GoblinGrog[1], s.GoblinSleep[1]) = (100, 10, 100);
 		var board = new EventIconBoard();
 		board.Observe([new HaulCancelled(0), new ShirkStarted(1)], s);

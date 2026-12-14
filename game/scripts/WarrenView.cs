@@ -277,7 +277,7 @@ public partial class WarrenView : Node2D
 
 	/// <summary>
 	/// Each live Event icon whose goblin is on the viewed level, with the square it is drawn in. Goblins sharing a tile have their icons in a
-	/// row, in goblin order, beside their tile where that runs along no other goblin's, else within it (<see cref="EventIconLayout.Place"/>).
+	/// row, in goblin order, beside their tile where that runs along no other goblin's body, else within it (<see cref="EventIconLayout.Place"/>).
 	/// </summary>
 	public List<(EventIcon Icon, Rect2 Rect)> LayoutIcons()
 	{
@@ -287,13 +287,13 @@ public partial class WarrenView : Node2D
 
 		var s = Sim.State;
 		var map = new Vector2(s.Width, s.Height) * CellSize;
-		var goblinCells = new List<Rect2>();
+		var bodies = new List<Rect2>();
 		var tiles = new SortedDictionary<int, List<EventIcon>>();
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
 			if (s.GoblinZ[g] != ViewZ)
 				continue;
-			goblinCells.Add(new Rect2(s.GoblinX[g] * CellSize, s.GoblinY[g] * CellSize, CellSize, CellSize));
+			bodies.Add(BodyRect(s, g));
 			if (Icons.Of(g) is not { } icon)
 				continue;
 			var tile = s.TileIndex(s.GoblinX[g], s.GoblinY[g], ViewZ);
@@ -307,7 +307,7 @@ public partial class WarrenView : Node2D
 		{
 			var goblin = here[0].Goblin;
 			var cell = new Rect2(s.GoblinX[goblin] * CellSize, s.GoblinY[goblin] * CellSize, CellSize, CellSize);
-			var squares = EventIconLayout.Place(cell, here.Count, map, placed, goblinCells);
+			var squares = EventIconLayout.Place(cell, here.Count, map, placed, bodies);
 			for (var i = 0; i < here.Count; i++)
 			{
 				placed.Add(squares[i]);

@@ -14,11 +14,12 @@ public static class EventIconLayout
 	/// The squares for the <paramref name="count"/> icons of the goblins on the tile <paramref name="cell"/>, inside a map of
 	/// <paramref name="map"/> pixels: one row. There are no names or tails, so the row's position alone says whose it is. It goes beside its own
 	/// tile: above, else below, right or left, else at a corner (above right, above left, below right, below left), at the first of those inside
-	/// the map, clear of every icon already <paramref name="placed"/>, and neither over nor within <see cref="Gap"/> of any other tile in
-	/// <paramref name="goblinCells"/>. With none clear the row lies in the middle of its own tile, over other icons rather than onto another
-	/// goblin; a row wider than the tile closes up to the tile's width, its icons lapping over each other.
+	/// the map, clear of every icon already <paramref name="placed"/>, and neither over nor within <see cref="Gap"/> of the body of any goblin on
+	/// another tile: <paramref name="bodies"/> are where goblins are drawn, each centred on its tile and, for a Brute, reaching past it. With none
+	/// clear the row lies in the middle of its own tile, over other icons rather than onto another goblin; a row wider than the tile closes up to
+	/// the tile's width, its icons lapping over each other.
 	/// </summary>
-	public static Rect2[] Place(Rect2 cell, int count, Vector2 map, IReadOnlyList<Rect2> placed, IReadOnlyList<Rect2> goblinCells)
+	public static Rect2[] Place(Rect2 cell, int count, Vector2 map, IReadOnlyList<Rect2> placed, IReadOnlyList<Rect2> bodies)
 	{
 		const int size = EventIcons.Size;
 		var width = count * (size + Gap) - Gap;
@@ -29,9 +30,9 @@ public static class EventIconLayout
 		var (rightOf, leftOf) = (cell.End.X + Gap, cell.Position.X - Gap - width);
 
 		var others = new List<Rect2>();
-		foreach (var other in goblinCells)
-			if (other != cell)
-				others.Add(other);
+		foreach (var body in bodies)
+			if (body.GetCenter() != cell.GetCenter())
+				others.Add(body);
 
 		var bounds = new Rect2(Vector2.Zero, map);
 		Rect2? beside = null;

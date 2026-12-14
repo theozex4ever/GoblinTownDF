@@ -33,6 +33,7 @@ public partial class EventIconChecks : Node
 		HemmedInNeighbours();
 		SurroundedGoblin();
 		EdgePairBesideANeighbour();
+		BruteNeighbour();
 			MainTimingAtOneAndFourTimesAndPaused();
 			PauseInputBetweenFrames();
 			LevelRoundTripKeepsIcons();
@@ -384,6 +385,29 @@ public partial class EventIconChecks : Node
 			else
 				Require(cell.Encloses(rect) && !rect.Intersects(west), $"Edge pair: goblin {icon.Goblin}'s icon {rect} is not within its tile {cell}.");
 		}
+	}
+
+	// A Brute's body is drawn 3 px past each side of its tile, and an icon keeps clear of the body, not only the tile. Both neighbours leave the
+	// place above clear by tiles: one directly north with a row between runs alongside it, and one directly west (as at the starting cluster's
+	// top corners) lies over it.
+	void BruteNeighbour()
+	{
+		_scenarios++;
+		const int brute = 5;
+		foreach (var (x, y) in new[] { (10, 8), (9, 10) })
+		{
+			var tiles = Enumerable.Range(0, brute).Select(g => g == 0 ? (10, 10) : (20 + g, 24)).Append((x, y)).ToArray();
+			var (s, laid) = LayOut(tiles, 0);
+			Require((Role)s.GoblinRole[brute] == Role.Brute, $"Goblin {brute} is not a Brute.");
+			var rect = laid[0].Rect;
+			var body = Cell(x, y).Grow(3);
+			Require(!rect.Grow(EventIconLayout.Gap + 1).Intersects(body), $"Brute at ({x},{y}): goblin 0's icon {rect} touches the Brute's body {body}.");
+			OverGoblin(s, 0, rect);
+		}
+
+		// A Brute on the goblin's own tile is the owner's, so its bigger body does not push the icons away from their place above.
+		var (_, shared) = LayOut([(10, 10), (21, 24), (22, 24), (23, 24), (24, 24), (10, 10)], 0, 5);
+		Require(shared.All(l => l.Rect.End.Y == Cell(10, 10).Position.Y - EventIconLayout.Gap), "A Brute sharing a tile pushed the icons from above it.");
 	}
 
 	// A fresh Main with its engine callbacks off, so the checks set how much time passes in a frame.
