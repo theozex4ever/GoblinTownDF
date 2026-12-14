@@ -30,9 +30,13 @@ public sealed class HeroSystem
 	readonly List<int> _path = [];
 	byte[] _reached = [];
 
-	public HeroSystem(IPathfinder pathfinder)
+	// The sim's events waiting to be drained, for a Hero that springs a Spike.
+	readonly List<SimEvent> _events;
+
+	public HeroSystem(IPathfinder pathfinder, List<SimEvent> events)
 	{
 		_pathfinder = pathfinder;
+		_events = events;
 	}
 
 	/// <summary>Brings the Party onto one edge of z0, drawn from the Rng. Does nothing once a Party has come.</summary>
@@ -66,8 +70,8 @@ public sealed class HeroSystem
 				MapEdge.South => (along, s.Height - 1),
 				_ => (0, along),
 			};
-			s.HeroTile[h] = s.TileIndex(x, y, 0);
 			s.HeroHealth[h] = (byte)HealthRules.MaxOf((HeroClass)s.HeroClass[h]);
+			Enter(s, h, s.TileIndex(x, y, 0));
 		}
 	}
 
@@ -165,10 +169,10 @@ public sealed class HeroSystem
 				FindGoals(s, h);
 			}
 			if (_goals.Count > 0
-				&& _pathfinder.TryFindPath(s, s.HeroTile[h], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _))
+				&& _pathfinder.TryFindPath(s, s.HeroTile[h], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _, SpikeRouting.Straight))
 			{
 				if (_path.Count > 0)
-					s.HeroTile[h] = _path[0];
+					Enter(s, h, _path[0]);
 				// On its target Pile, or arriving on it, the Rogue starts looting.
 				if (_path.Count <= 1 && (HeroClass)s.HeroClass[h] == HeroClass.Rogue && (HeroState)s.HeroState[h] == HeroState.Visiting)
 					s.HeroLootTicks[h] = 1;
@@ -178,6 +182,16 @@ public sealed class HeroSystem
 				s.HeroState[h] = (byte)HeroState.Gone;
 		}
 		return changed;
+	}
+
+	// The one way a walking Hero reaches a new tile, so that an armed Spike there springs on it.
+	void Enter(SimState s, int hero, int tile)
+	{
+		s.HeroTile[hero] = tile;
+		if (!SpikeRules.Spring(s, tile))
+			return;
+		_events.Add(new HeroSpiked(hero, tile));
+		Damage(s, hero, SpikeRules.Damage);
 	}
 
 	// ---- Looting
@@ -219,7 +233,8 @@ public sealed class HeroSystem
 	}
 
 	// Empties a Downed Rogue's sack where it fell, as loose units for the goblins to Haul. A unit on a Pile tile is stored rather than loose, so
-	// from a Pile the sack goes to the nearest open tile that is not one. With none in reach the Rogue keeps it.
+	// from a Pile the sack goes to the nearest open tile that is not one, skipping armed Spikes where it can, so that no goblin has to
+	// step on one to Haul it back. With none in reach the Rogue keeps it.
 	bool Spill(SimState s, int rogue)
 	{
 		var tile = s.HeroTile[rogue];

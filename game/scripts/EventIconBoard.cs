@@ -3,10 +3,12 @@ using Goblins.Sim;
 
 namespace AThousandGoblinsDeep;
 
-/// <summary>One live Event icon: the goblin it shows over, its kind, the words the hover shows with it, and how long it has left.</summary>
+/// <summary>One live Event icon: the goblin it shows over (or, for a trap, the tile it shows at), its kind, the words the hover shows with it, and how long it has left.</summary>
 public sealed class EventIcon
 {
 	public required int Goblin { get; init; }
+	/// <summary>The tile a trap's icon shows at, whose <see cref="Goblin"/> is -1; -1 for an icon over a goblin.</summary>
+	public int Tile { get; init; } = -1;
 	public required EventIconKind Kind { get; init; }
 	public required string Caption { get; init; }
 	public required string Line { get; init; }
@@ -43,6 +45,15 @@ public sealed class EventIconBoard
 		return null;
 	}
 
+	/// <summary>The live icon at the tile itself, a trap's, or null when it has none.</summary>
+	public EventIcon? OnTile(int tile)
+	{
+		foreach (var icon in _active)
+			if (icon.Tile == tile)
+				return icon;
+		return null;
+	}
+
 	/// <summary>
 	/// Makes an icon for each event in <paramref name="events"/> that <see cref="EventIcons.Read"/> gives one, in order, so a later fact
 	/// replaces an earlier one. Returns whether the live icons changed.
@@ -52,13 +63,14 @@ public sealed class EventIconBoard
 		var changed = false;
 		foreach (var simEvent in events)
 		{
-			if (EventIcons.Read(simEvent, s) is not { } incident || incident.Goblin < 0 || incident.Goblin >= s.GoblinCount)
+			if (EventIcons.Read(simEvent, s) is not { } incident || (incident.Tile < 0 && (incident.Goblin < 0 || incident.Goblin >= s.GoblinCount)))
 				continue;
 
-			_active.RemoveAll(icon => icon.Goblin == incident.Goblin);
+			_active.RemoveAll(icon => icon.Goblin == incident.Goblin && icon.Tile == incident.Tile);
 			_active.Add(new EventIcon
 			{
 				Goblin = incident.Goblin,
+				Tile = incident.Tile,
 				Kind = incident.Kind,
 				Caption = EventIcons.Caption(incident.Kind, incident.Victim, incident.Supply, incident.Hero),
 				Line = EventIcons.Line(incident.Kind, incident.Goblin + Made, incident.Victim, incident.Supply, incident.Hero),

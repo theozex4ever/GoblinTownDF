@@ -3,7 +3,7 @@ namespace Goblins.Sim;
 /// <summary>
 /// The global job list and the goblins that work it. A designated tile is a dig Job, a tile with a loose
 /// unit is a Haul Job, an untended farm tile is a Tend Job and a tile holding Fungus is a Brew Job while a Brewery tile and Grog storage are in reach. An idle goblin claims the nearest one of any kind by path length (ties go to the
-/// lowest tile index). It walks to a tile it can dig from and digs, or walks to the unit, picks it up (5 ticks),
+/// lowest tile index). A Spike that is designated or sprung is a Job too, while a Pile in reach holds Stone (see JobSystem.Spikes.cs). It walks to a tile it can dig from and digs, or walks to the unit, picks it up (5 ticks),
 /// carries it to the nearest Pile tile with room for its material and drops it (5 ticks); with no such tile it waits holding
 /// the unit; or walks to the Grub Pit tile and tends it (20 ticks), which starts the tile spawning Grub; or walks to the Fungus, takes a unit (5 ticks),
 /// brings it to a free Brewery tile and brews it (20 ticks, which only count while a Pile in reach has room for the Grog) into one Grog, loose on that tile. A goblin with no reachable Job wanders instead.
@@ -29,6 +29,7 @@ public sealed partial class JobSystem
 		Haul,
 		Tend,
 		Brew,
+		Spike,
 	}
 
 	readonly IPathfinder _pathfinder;
@@ -186,6 +187,7 @@ public sealed partial class JobSystem
 
 	public void Step(SimState s, List<SimEvent> events)
 	{
+		_events = events;
 		// Every fight stage whose clock has run out ends before any goblin takes its turn, so that no goblin's index decides whether a scuffle finished.
 		EndDueFights(s);
 		for (var g = 0; g < s.GoblinCount; g++)
@@ -251,6 +253,18 @@ public sealed partial class JobSystem
 					break;
 				case GoblinTask.Brewing:
 					Brew(s, g);
+					break;
+				case GoblinTask.ToStone:
+					ToStone(s, g);
+					break;
+				case GoblinTask.TakingStone:
+					TakeStone(s, g);
+					break;
+				case GoblinTask.BringingStone:
+					BringStone(s, g);
+					break;
+				case GoblinTask.SettingSpike:
+					SetSpike(s, g);
 					break;
 				case GoblinTask.Fetching:
 					Fetch(s, g);
@@ -478,8 +492,9 @@ public sealed partial class JobSystem
 				for (var tile = 0; tile < s.Rooms.Length; tile++)
 					if (s.Rooms[tile] == (byte)RoomKind.SleepingHeap && _sleeperTiles[tile] == 0)
 						AddGoal(tile, tile);
+				// A Heap is only a better bed: with the floor on offer it is not worth a Spike.
 				if (_goals.Count > 0
-					&& _pathfinder.TryFindPath(s, start, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _))
+					&& _pathfinder.TryFindPath(s, start, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _, SpikeRouting.NeverCross))
 					return _path.Count == 0 ? Bed.Here : Bed.Elsewhere;
 			}
 
@@ -550,11 +565,7 @@ public sealed partial class JobSystem
 				// FindBed has just found the way to the nearest bed (_path), or the memo has its first step: take it rather than search again.
 				var next = memo?.Next ?? _path[0];
 				var pathLength = memo?.PathLength ?? _path.Count;
-				var layer = s.Width * s.Height;
-				s.GoblinX[goblin] = next % s.Width;
-				s.GoblinY[goblin] = next / s.Width % s.Height;
-				s.GoblinZ[goblin] = next / layer;
-				if (pathLength == 1)
+				if (Enter(s, goblin, next) && pathLength == 1)
 					GoblinTasks.StartSleeping(s, goblin);
 				break;
 		}
@@ -612,6 +623,7 @@ public sealed partial class JobSystem
 	{
 		ClearGoals();
 		CountBreweries(s);
+		CountStone(s);
 		for (var tile = 0; tile < s.Designations.Length; tile++)
 		{
 			if (s.IsReachable(tile) && !IsClaimed(s, tile, JobKind.Dig))
@@ -624,6 +636,9 @@ public sealed partial class JobSystem
 			// A tile holding Fungus no one has claimed, with a free Brewery tile and room for the Grog in its region.
 			if (IsBrewOffered(s, tile))
 				AddGoal(tile, tile, JobKind.Brew);
+			// A Spike wanting a Stone that a Pile in its region can still give.
+			if (IsSpikeOffered(s, tile))
+				AddGoal(tile, tile, JobKind.Spike);
 		}
 
 		var start = s.TileIndex(s.GoblinX[goblin], s.GoblinY[goblin], s.GoblinZ[goblin]);
@@ -637,6 +652,9 @@ public sealed partial class JobSystem
 				break;
 			case JobKind.Tend:
 				GoblinTasks.BeginTend(s, goblin, _goalJobs[goalIndex], tending: _path.Count == 0);
+				break;
+			case JobKind.Spike:
+				GoblinTasks.BeginSpikeJob(s, goblin, _goalJobs[goalIndex]);
 				break;
 			case JobKind.Brew:
 				GoblinTasks.BeginBrew(s, goblin, _goalJobs[goalIndex], taking: _path.Count == 0);
@@ -695,10 +713,7 @@ public sealed partial class JobSystem
 			return;
 		}
 
-		var next = _path[0];
-		s.GoblinX[goblin] = next % s.Width;
-		s.GoblinY[goblin] = next / s.Width % s.Height;
-		if (_path.Count == 1)
+		if (Enter(s, goblin, _path[0]) && _path.Count == 1)
 			GoblinTasks.Release(s, goblin);
 	}
 
@@ -708,7 +723,8 @@ public sealed partial class JobSystem
 	{
 		_goals.Clear();
 		_goals.Add(target);
-		if (!_pathfinder.TryFindPath(s, start, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _))
+		// Nobody has to wander, so no wander is worth a Spike.
+		if (!_pathfinder.TryFindPath(s, start, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _, SpikeRouting.NeverCross))
 			return false;
 
 		var layer = s.Width * s.Height;
@@ -756,6 +772,8 @@ public sealed partial class JobSystem
 		Moved,
 		/// <summary>One step onto the nearest goal.</summary>
 		Arrived,
+		/// <summary>One step onto an armed Spike that killed the goblin: there is nothing more for it to do.</summary>
+		Died,
 	}
 
 	/// <summary>Takes one step toward the nearest of the goal tiles in <c>_goals</c>, on any level.</summary>
@@ -767,11 +785,8 @@ public sealed partial class JobSystem
 		if (_path.Count == 0)
 			return Move.Here;
 
-		var next = _path[0];
-		var layer = s.Width * s.Height;
-		s.GoblinX[goblin] = next % s.Width;
-		s.GoblinY[goblin] = next / s.Width % s.Height;
-		s.GoblinZ[goblin] = next / layer;
+		if (!Enter(s, goblin, _path[0]))
+			return Move.Died;
 		return _path.Count == 1 ? Move.Arrived : Move.Moved;
 	}
 
@@ -1059,11 +1074,13 @@ public sealed partial class JobSystem
 		// Only Floor can hold a Room; a Pile's stock stays on the tile, loose.
 		var hadRoom = s.RoomAt(job) != RoomKind.None;
 		RoomRules.Clear(s, job);
+		var hadSpike = s.SpikeAt(job) != SpikeState.None;
+		SpikeRules.Clear(s, job);
 		s.AddItems(job, material, 1);
 		var layer = s.Width * s.Height;
 		events.Add(new TileDug(job % s.Width, job / s.Width % s.Height, job / layer, material));
 		GoblinTasks.Release(s, goblin);
-		if (hadRoom)
+		if (hadRoom || hadSpike)
 			RoomRules.Settle(s);
 		RecheckReachability(s);
 	}
@@ -1076,7 +1093,12 @@ public sealed partial class JobSystem
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
 			var task = (GoblinTask)s.GoblinTask[g];
-			if (s.GoblinJobTile[g] == tile && (kind == JobKind.Tend ? GoblinTasks.IsTendTask(task) : GoblinTasks.IsDigTask(task)))
+			if (s.GoblinJobTile[g] == tile && (kind switch
+			{
+				JobKind.Tend => GoblinTasks.IsTendTask(task),
+				JobKind.Spike => GoblinTasks.IsSpikeTask(task),
+				_ => GoblinTasks.IsDigTask(task),
+			}))
 				return true;
 		}
 		return false;
