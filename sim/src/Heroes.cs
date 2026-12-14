@@ -53,6 +53,7 @@ public sealed class HeroSystem
 		s.HeroHealth = new byte[s.HeroCount];
 		s.HeroState = new byte[s.HeroCount];
 		s.HeroStepTicks = new byte[s.HeroCount];
+		s.HeroHitTicks = new byte[s.HeroCount];
 		s.HeroSackGrog = new byte[s.HeroCount];
 		s.HeroSackGrub = new byte[s.HeroCount];
 		s.HeroLootTicks = new byte[s.HeroCount];
@@ -232,7 +233,8 @@ public sealed class HeroSystem
 	}
 
 	// Empties a Downed Rogue's sack where it fell, as loose units for the goblins to Haul. A unit on a Pile tile is stored rather than loose, so
-	// from a Pile the sack goes to the nearest open tile that is not one. With none in reach the Rogue keeps it.
+	// from a Pile the sack goes to the nearest open tile that is not one, skipping armed Spikes where it can, so that no goblin has to
+	// step on one to Haul it back. With none in reach the Rogue keeps it.
 	bool Spill(SimState s, int rogue)
 	{
 		var tile = s.HeroTile[rogue];

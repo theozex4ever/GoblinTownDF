@@ -32,6 +32,7 @@ namespace Goblins.Sim;
 /// A Spike is built or re-armed in four Tasks: ToStone (walking to the nearest Pile holding Stone, found afresh), TakingStone (<see cref="HaulActionTicks"/> ticks),
 /// BringingStone to the claimed Spike tile and SettingSpike there for <see cref="SpikeRules.SetTicks"/> ticks, after which the Spike is armed and the goblin is Idle.
 /// The claimed Spike tile is its Job tile from start to end.
+/// A Hit ends any Task through <see cref="Interrupt"/>, and the goblin looks again on its next turn.
 /// Death is the last transition: <see cref="Die"/> leaves a goblin Idle and holding nothing for the rest of the run.
 /// A new Task is added here and nowhere else. Movement along a path stays in <see cref="JobSystem"/>,
 /// which only counts <see cref="SimState.GoblinStepTicks"/>.
@@ -453,6 +454,13 @@ public static class GoblinTasks
 	}
 
 	/// <summary>
+	/// Any Task → Idle, because a Hit has stopped the goblin: a Job or a claim is let go, a fight or theft ends for no relief, and a carried
+	/// unit goes down on <paramref name="dropTile"/>, which the caller has chosen as for <see cref="BeginSeek"/>. An act this ends starts its
+	/// cooldown as any interruption does, for both fighters of a scuffle. A goblin with nowhere legal for its unit is not passed here.
+	/// </summary>
+	public static void Interrupt(SimState s, int g, int dropTile) => BeginNeedTask(s, g, dropTile, GoblinTask.Idle);
+
+	/// <summary>
 	/// Any Task but a seeking, consuming, sleeping or acting-out one → Pursuing goblin <paramref name="target"/>, for at most <see cref="ChaosRules.PursuitTicks"/> ticks.
 	/// Drops any wander and abandons any Job, and puts a carried unit down on <paramref name="dropTile"/> first, exactly as <see cref="BeginShirk"/> does. The target is told nothing.
 	/// </summary>
@@ -633,7 +641,7 @@ public static class GoblinTasks
 		BeginNeedTask(s, g, dropTile, start);
 	}
 
-	// The common start of a Task that takes a goblin off its work, to satisfy a Need, to shirk or to fight: any carried unit goes down on dropTile,
+	// The common start of a Task that takes a goblin off its work, to satisfy a Need, to shirk, to fight or because it was hit: any carried unit goes down on dropTile,
 	// which the caller has chosen as a walkable tile that can take it, the Job and wander are dropped, and the counters start from nothing.
 	// An act this ends was interrupted, so it starts the goblin's cooldown and gives it no relief: a shirk or a pursuit, or a scuffle, which ends for the
 	// other fighter too, with a cooldown for both. A recovery this ends starts nothing: its cooldown began with the scuffle.

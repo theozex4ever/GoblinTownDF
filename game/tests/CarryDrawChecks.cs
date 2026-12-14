@@ -749,7 +749,9 @@ public partial class CarryDrawChecks : Node
 		EventIconKind.Scuffle => new ScuffleStarted(goblin, (goblin + 1) % 7),
 		EventIconKind.Theft => new TheftPickedUp(goblin, Material.Grog),
 		EventIconKind.Trap => new GoblinSpiked(goblin, s.TileIndex(s.GoblinX[goblin], s.GoblinY[goblin], s.GoblinZ[goblin])),
-		_ => new HaulCancelled(goblin),
+		EventIconKind.LostHaul => new HaulCancelled(goblin),
+		EventIconKind.Hit => new GoblinHit(goblin, 0),
+		_ => new GoblinDied(goblin, DeathCause.HeroHit),
 	};
 
 	static List<(EventIcon Icon, Rect2 Rect)> LayoutOf(Simulation sim, EventIconBoard board, int viewZ = 0)

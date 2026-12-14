@@ -46,6 +46,9 @@ public partial class EventIconChecks : Node
 			RealIncidentsMakeIcons();
 			RealIncidentsWhileViewingAnotherLevel();
 			PresentationLeavesTheSimAlone();
+			HitsAndDeathsMakeIcons();
+			DeathIconShowsWhereTheGoblinFell();
+			SummonedKnightKillsThroughMain();
 			await MainExpiresAfterEngineStall();
 			GD.Print($"Event icon checks passed ({_scenarios} scenarios).");
 			GetTree().Quit();
@@ -89,7 +92,7 @@ public partial class EventIconChecks : Node
 		scuffle.Observe([new ScuffleStarted(0, 6)], s);
 		Require(scuffle.Active.Count == 1 && scuffle.Active[0].Goblin == 0, "A scuffle made an icon for someone but the instigator.");
 
-		// Events that are not one of the four make nothing.
+		// Events that are no incident make nothing.
 		var quiet = new EventIconBoard();
 		Require(!quiet.Observe([new PausedChanged(true), new SpeedChanged(4), new TileDug(1, 1, 0, Goblins.Sim.Material.Dirt)], s), "A quiet frame reported a change.");
 		Require(quiet.Active.Count == 0, "A pause, a speed change and a dug tile made icons.");
@@ -120,7 +123,7 @@ public partial class EventIconChecks : Node
 			var seen = new HashSet<string>();
 			for (var sequence = 0; sequence < EventIcons.LineCount(kind); sequence++)
 			{
-				var line = EventIcons.Line(kind, sequence, victim: "Snaggle Wartnose", supply: "Grog");
+				var line = EventIcons.Line(kind, sequence, victim: "Snaggle Wartnose", supply: "Grog", hero: "Cleric");
 				Require(!line.Contains('{') && line.Length <= 48, $"{kind}: \"{line}\" has an unfilled blank or is over 48 characters.");
 				seen.Add(line);
 			}
@@ -892,6 +895,103 @@ public partial class EventIconChecks : Node
 			Require(viaMain.State.Tick == bare.State.Tick && viaMain.State.Tick > 1000, $"The runs ended at ticks {viaMain.State.Tick} and {bare.State.Tick}.");
 			Require(viaMain.State.Rng.State == bare.State.Rng.State, "The RNG state differs between the run with icons and the bare run.");
 			Require(SimJson.Serialize(viaMain) == SimJson.Serialize(bare), "The saved state differs between the run with icons and the bare run.");
+		}
+		finally { Dispose(main); }
+	}
+
+	// A Hit and a death each put an icon over their goblin, and a death clears whatever the goblin had.
+	void HitsAndDeathsMakeIcons()
+	{
+		_scenarios++;
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		sim.Apply(new SummonHeroes());
+		var board = new EventIconBoard();
+
+		board.Observe([new ShirkStarted(1), new GoblinHit(2, Hero: 0)], s);
+		var hit = board.Of(2)!;
+		Require(hit.Kind == EventIconKind.Hit && hit.Caption == "Taking a thumping from the Knight", $"A Knight's Hit made a {hit.Kind} icon captioned \"{hit.Caption}\".");
+		Require(hit.Line.Length > 0 && !hit.Line.Contains('{'), $"A Hit's line reads \"{hit.Line}\".");
+
+		board.Observe([new GoblinHit(1, Hero: 0), new GoblinDied(1, DeathCause.HeroHit)], s);
+		var death = board.Of(1)!;
+		Require(board.Active.Count == 2, $"A death left {board.Active.Count} icons, not the fallen goblin's one beside the other's.");
+		Require(death.Kind == EventIconKind.Death && death.Caption == $"{GoblinNames.For(1)} has fallen", $"A death made a {death.Kind} icon captioned \"{death.Caption}\".");
+		Require(death.Line.Length > 0 && !death.Line.Contains('{'), $"A death's line reads \"{death.Line}\".");
+	}
+
+	// The death's icon hangs over the empty tile where the goblin fell, for as long as any icon lasts, and the hover there names the fallen.
+	void DeathIconShowsWhereTheGoblinFell()
+	{
+		_scenarios++;
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		(s.GoblinX[0], s.GoblinY[0]) = (5, 5);
+		var board = new EventIconBoard();
+		board.Observe([new ShirkStarted(0)], s);
+		var view = new WarrenView { Sim = sim, Icons = board };
+		GoblinTasks.Die(s, 0, -1);
+		Require(view.LayoutIcons().Count == 0, "An icon from before the death hangs over the dead.");
+
+		board.Observe([new GoblinDied(0, DeathCause.HeroHit)], s);
+		var (icon, rect) = view.LayoutIcons().Single();
+		Require(icon.Kind == EventIconKind.Death, $"The fallen goblin wears a {icon.Kind} icon.");
+		var cell = Cell(5, 5);
+		Require(rect.End.Y == cell.Position.Y - EventIconLayout.Gap && Math.Abs(rect.GetCenter().X - cell.GetCenter().X) <= 1,
+			$"The death icon {rect} is not at the tile {cell} where the goblin fell.");
+
+		var tile = s.TileIndex(5, 5, 0);
+		var inspection = Inspector.Inspect(s, tile, board);
+		Require(inspection.Goblins.Count == 0 && inspection.Fallen.Single() == new IncidentReading(icon.Kind, icon.Caption, icon.Line),
+			"The hover over the tile does not carry the death's words.");
+		var panel = new InspectorPanel();
+		AddChild(panel);
+		panel.Show(inspection);
+		Require(panel.FallenCaptions.SequenceEqual([icon.Caption]), "The panel does not show the fallen goblin.");
+
+		// A Hero standing where it fell is read along with it, and pushes nothing off the tile.
+		sim.Apply(new SummonHeroes());
+		s.HeroTile[0] = tile;
+		var shared = Inspector.Inspect(s, tile, board);
+		Require(shared.Heroes.Count == 1 && shared.Fallen.Count == 1, "A Hero on the tile hides the fallen.");
+		Require(view.LayoutIcons().Single().Rect == rect, "A Hero on the fallen tile moved the death icon.");
+		// One on the tile above is kept clear of.
+		s.HeroTile[0] = s.TileIndex(5, 4, 0);
+		var moved = view.LayoutIcons().Single().Rect;
+		Require(!moved.Intersects(Cell(5, 4)), $"The death icon {moved} lies over the Hero above.");
+
+		board.Advance(EventIconBoard.LifetimeSeconds);
+		Require(view.LayoutIcons().Count == 0, "The death icon stayed.");
+		panel.Show(Inspector.Inspect(s, tile, board));
+		Require(!panel.FallenCaptions.Any(), "The fallen goblin's words outlived its icon.");
+		RemoveChild(panel);
+		panel.Free();
+		view.Free();
+	}
+
+	// The whole path through Main: the I key brings the Party, the sim hits and kills, and each shows as its icon. Goblins never come back.
+	void SummonedKnightKillsThroughMain()
+	{
+		_scenarios++;
+		var main = NewMain((_, sim) => sim.Apply(new SetSpeed(4)));
+		try
+		{
+			var s = main.View.Sim!.State;
+			using var press = new InputEventKey { Keycode = Key.I, Pressed = true };
+			main._UnhandledKeyInput(press);
+			Require(s.HeroCount == 3, "I brought no Party.");
+
+			var hits = new HashSet<int>();
+			for (var frame = 0; frame < 2000 && !Enumerable.Range(0, s.GoblinCount).Any(s.IsDead); frame++)
+			{
+				Frames(main, 1, 0.025);
+				hits.UnionWith(main.Icons.Active.Where(icon => icon.Kind == EventIconKind.Hit).Select(icon => icon.Goblin));
+			}
+			var fallen = Enumerable.Range(0, s.GoblinCount).Where(s.IsDead).ToList();
+			Require(fallen.Count > 0, "No goblin fell to the Party in 2000 frames.");
+			Require(hits.Contains(fallen[0]), "The fallen goblin showed no Hit icon first.");
+			Require(main.Icons.Of(fallen[0])?.Kind == EventIconKind.Death, "The fallen goblin has no death icon.");
+			Require(Drawn(main).Contains(fallen[0]), "The death icon is not drawn.");
 		}
 		finally { Dispose(main); }
 	}

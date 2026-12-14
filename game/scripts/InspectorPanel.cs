@@ -8,7 +8,7 @@ namespace AThousandGoblinsDeep;
 /// <summary>
 /// Draws an <see cref="Inspection"/>: for a tile with goblins, one block per goblin in index order (name, what it is doing, the words of its
 /// live Event icon, Need and Chaos bars); otherwise a title, what the tile is doing, and stock rows. Heroes on the tile get a
-/// <see cref="HeroBlock"/> each, above any goblins.
+/// <see cref="HeroBlock"/> each, above any goblins. A goblin that has just fallen there gets the words of its death icon, above them all.
 /// </summary>
 public partial class InspectorPanel : VBoxContainer
 {
@@ -16,6 +16,8 @@ public partial class InspectorPanel : VBoxContainer
 	readonly Label _doing;
 	readonly VBoxContainer _heroes;
 	readonly List<HeroBlock> _heroBlocks = [];
+	readonly VBoxContainer _fallen;
+	readonly List<IncidentRow> _fallenRows = [];
 	readonly VBoxContainer _goblins;
 	readonly List<GoblinBlock> _blocks = [];
 	readonly VBoxContainer _stock;
@@ -31,6 +33,10 @@ public partial class InspectorPanel : VBoxContainer
 		AddChild(_title);
 		_doing = UiTheme.Text("", wrap: true);
 		AddChild(_doing);
+		// A death's words come first: they last only as long as its icon, and must not sit below the Heroes who caused it.
+		_fallen = new VBoxContainer();
+		_fallen.AddThemeConstantOverride("separation", 6);
+		AddChild(_fallen);
 		AddChild(_trap);
 		_heroes = new VBoxContainer();
 		_heroes.AddThemeConstantOverride("separation", 10);
@@ -72,11 +78,28 @@ public partial class InspectorPanel : VBoxContainer
 		_heroes.Visible = heroes.Count > 0;
 	}
 
+	/// <summary>The captions of the death rows shown, in index order.</summary>
+	public IEnumerable<string> FallenCaptions => _fallenRows.Where(row => row.Visible).Select(row => row.Caption);
+
+	void ShowFallen(IReadOnlyList<IncidentReading> fallen)
+	{
+		while (_fallenRows.Count < fallen.Count)
+		{
+			var row = new IncidentRow();
+			_fallenRows.Add(row);
+			_fallen.AddChild(row);
+		}
+		for (var i = 0; i < _fallenRows.Count; i++)
+			_fallenRows[i].Show(i < fallen.Count ? fallen[i] : null);
+		_fallen.Visible = fallen.Count > 0;
+	}
+
 	public void Show(Inspection inspection)
 	{
 		var goblins = inspection.Goblins;
 		_trap.Show(inspection.Trap);
 		ShowHeroes(inspection.Heroes);
+		ShowFallen(inspection.Fallen);
 		var figures = goblins.Count + inspection.Heroes.Count;
 		_title.Text = inspection.Title;
 		_title.Visible = inspection.Title != "" && figures == 0;
@@ -132,7 +155,7 @@ public partial class InspectorPanel : VBoxContainer
 		return row;
 	}
 
-	/// <summary>An Event icon beside its words, hidden while there is none.</summary>
+	/// <summary>The words of one Event icon: its symbol beside a caption and a line. Hidden while there is none.</summary>
 	sealed partial class IncidentRow : HBoxContainer
 	{
 		readonly TextureRect _icon = EventIcons.Icon(EventIconKind.Shirk);
@@ -141,6 +164,7 @@ public partial class InspectorPanel : VBoxContainer
 
 		public IncidentRow()
 		{
+			Name = "Incident";
 			AddThemeConstantOverride("separation", 8);
 			AddChild(_icon);
 			var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -149,6 +173,8 @@ public partial class InspectorPanel : VBoxContainer
 			words.AddChild(_caption);
 			words.AddChild(_line);
 		}
+
+		public string Caption => _caption.Text;
 
 		public void Show(IncidentReading? reading)
 		{
@@ -166,7 +192,7 @@ public partial class InspectorPanel : VBoxContainer
 	{
 		readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel);
 		readonly Label _doing = UiTheme.Text("", wrap: true);
-		readonly IncidentRow _incident = new() { Name = "Incident" };
+		readonly IncidentRow _incident = new();
 		readonly MeterBar[] _bars = new MeterBar[4];
 		readonly Label[] _values = new Label[4];
 		readonly Label _note = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);

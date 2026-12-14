@@ -35,6 +35,9 @@ public sealed record Inspection(string Title, string Doing, IReadOnlyList<MeterR
 	/// <summary>The words of the trap icon at the tile, while that is live, whoever else is there.</summary>
 	public IncidentReading? Trap { get; init; }
 
+	/// <summary>The words of each live death icon over the tile: the goblins that fell here a moment ago, in index order.</summary>
+	public IReadOnlyList<IncidentReading> Fallen { get; init; } = [];
+
 	public Inspection(string title, string doing, IReadOnlyList<MeterReading> meters, IReadOnlyList<StockLine> stock, string note)
 		: this(title, doing, meters, stock, note, [])
 	{
@@ -46,14 +49,29 @@ public sealed record Inspection(string Title, string Doing, IReadOnlyList<MeterR
 /// <summary>Reads what is on one tile for the Inspector. Reads sim state; never writes it.</summary>
 public static class Inspector
 {
-	/// <summary>Every goblin and Hero on the tile, in index order, ahead of anything else there; else the tile itself. <paramref name="icons"/> gives each goblin with a live Event icon its words.</summary>
+	/// <summary>
+	/// Every goblin and Hero on the tile, in index order, ahead of anything else there; else the tile itself. <paramref name="icons"/> gives each
+	/// goblin with a live Event icon its words, each death still shown its own, and a live trap icon at the tile its own, whoever else is there.
+	/// </summary>
 	public static Inspection Inspect(SimState s, int tile, EventIconBoard? icons = null) =>
-		InspectFigures(s, tile, icons) with
+		InspectStanding(s, tile, icons) with
 		{
 			Trap = icons?.OnTile(tile) is { } trap ? new IncidentReading(trap.Kind, trap.Caption, trap.Line) : null,
+			Fallen = FallenAt(s, tile, icons),
 		};
 
-	static Inspection InspectFigures(SimState s, int tile, EventIconBoard? icons)
+	static IReadOnlyList<IncidentReading> FallenAt(SimState s, int tile, EventIconBoard? icons)
+	{
+		var fallen = new List<IncidentReading>();
+		if (icons is null)
+			return fallen;
+		for (var g = 0; g < s.GoblinCount; g++)
+			if (s.IsDead(g) && s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]) == tile && icons.Of(g) is { Kind: EventIconKind.Death } icon)
+				fallen.Add(new IncidentReading(icon.Kind, icon.Caption, icon.Line));
+		return fallen;
+	}
+
+	static Inspection InspectStanding(SimState s, int tile, EventIconBoard? icons)
 	{
 		var goblins = GoblinHover.GoblinsAt(s, tile);
 		var heroes = HeroReadings.At(s, tile);

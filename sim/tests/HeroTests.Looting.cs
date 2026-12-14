@@ -197,6 +197,9 @@ public partial class HeroTests
 		Assert.Equal(1, s.LooseCount(floor, Material.Grog));
 		Assert.Equal(1, s.LooseCount(floor, Material.Grub));
 
+		// The other two would thump the goblin on its way past, so they are Downed too.
+		HeroSystem.Damage(s, Knight, 100);
+		HeroSystem.Damage(s, Cleric, 100);
 		(s.GoblinCount, s.GoblinX[0], s.GoblinY[0], s.GoblinZ[0]) = (1, 4, 4, 0);
 		(s.GoblinGrub[0], s.GoblinGrog[0], s.GoblinSleep[0]) = (100, 100, 100);
 		sim.RecheckReachability();
