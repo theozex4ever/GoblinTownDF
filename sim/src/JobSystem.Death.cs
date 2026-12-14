@@ -7,6 +7,7 @@ public sealed partial class JobSystem
 	/// The one damage rule for goblins, which every source of violence calls: takes <paramref name="damage"/> off a goblin's Health, held at 0.
 	/// True when that leaves it Downed, which kills it on the spot (ADR 0005): it drops what it carries, gives up every claim, ends any fight or
 	/// theft, and raises <see cref="GoblinDied"/>. Throws for a goblin that does not exist or is already dead, and for damage that is not positive.
+	/// Heroes are not killed but Downed, by their own rule, <see cref="HeroSystem.Damage"/>. Both kinds' maxima are in <see cref="HealthRules"/>.
 	/// </summary>
 	internal bool DamageGoblin(SimState s, int goblin, int damage, DeathCause cause, List<SimEvent> events)
 	{

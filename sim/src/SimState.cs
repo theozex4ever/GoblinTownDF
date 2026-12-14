@@ -161,7 +161,7 @@ public sealed class SimState
 	// ---- Health and death
 
 	/// <summary>
-	/// Health per goblin: 1 to <see cref="HealthRules.MaxOf"/> its Role while it lives, 0 once it is dead. Empty until a world fills it, so a
+	/// Health per goblin: 1 to <see cref="HealthRules.MaxOf(Role)"/> its Role while it lives, 0 once it is dead. Empty until a world fills it, so a
 	/// save written before Health existed is rejected rather than read as every goblin Downed.
 	/// </summary>
 	public byte[] GoblinHealth { get; set; } = [];
@@ -219,7 +219,7 @@ public sealed class SimState
 	public int[] HeroTile { get; set; } = [];
 	/// <summary>A <see cref="Goblins.Sim.HeroClass"/> per Hero.</summary>
 	public byte[] HeroClass { get; set; } = [];
-	/// <summary>Health per Hero, 0 to <see cref="HeroRules.MaxHealth"/>; 0 exactly while it is Downed. Change through <see cref="HeroSystem.Damage"/>.</summary>
+	/// <summary>Health per Hero, 0 to <see cref="HealthRules.MaxOf(HeroClass)"/> its class; 0 exactly while it is Downed. Change through <see cref="HeroSystem.Damage"/>.</summary>
 	public byte[] HeroHealth { get; set; } = [];
 	/// <summary>A <see cref="Goblins.Sim.HeroState"/> per Hero.</summary>
 	public byte[] HeroState { get; set; } = [];

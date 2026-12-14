@@ -152,7 +152,7 @@ public static class SimJson
 			Require(s.HeroClass![h] == HeroRules.PartyClasses[h], $"Hero {h} has class {s.HeroClass[h]}, not the {(HeroClass)HeroRules.PartyClasses[h]} a Party has there.");
 			var heroClass = (HeroClass)s.HeroClass[h];
 			var health = s.HeroHealth![h];
-			Require(health <= HeroRules.MaxHealth(heroClass), $"Hero {h} has Health {health}, past {HeroRules.MaxHealth(heroClass)}.");
+			Require(health <= HealthRules.MaxOf(heroClass), $"Hero {h} has Health {health}, past {HealthRules.MaxOf(heroClass)}.");
 			var state = (HeroState)s.HeroState![h];
 			Require(Enum.IsDefined(state), $"Hero {h} has unknown state {s.HeroState[h]}.");
 			Require(state == HeroState.Downed == (health == 0), $"Hero {h} is {state} with Health {health}.");

@@ -1,18 +1,33 @@
 namespace Goblins.Sim;
 
-/// <summary>Every number of goblin Health, kept together so they can be tuned after play.</summary>
+/// <summary>
+/// Every number of Health, goblin and Hero, kept together so they can be tuned after play. Damage takes two paths, both bound by these maxima:
+/// <see cref="JobSystem.DamageGoblin"/>, where a Downed goblin dies, and <see cref="HeroSystem.Damage"/>, where a Downed Hero stays where it fell.
+/// </summary>
 public static class HealthRules
 {
 	public const int GruntHealth = 10;
 	public const int BruteHealth = 20;
+	public const int KnightHealth = 30;
+	public const int RogueHealth = 15;
+	public const int ClericHealth = 20;
 	/// <summary>A goblin regains 1 Health on every this many sim ticks.</summary>
 	public const int HealTicks = 50;
 
 	/// <summary>The most Health a goblin of the Role can have.</summary>
 	public static int MaxOf(Role role) => role == Role.Brute ? BruteHealth : GruntHealth;
+
+	/// <summary>The most Health a Hero of the class can have.</summary>
+	public static int MaxOf(HeroClass heroClass) => heroClass switch
+	{
+		HeroClass.Knight => KnightHealth,
+		HeroClass.Rogue => RogueHealth,
+		HeroClass.Cleric => ClericHealth,
+		_ => throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "Unknown Hero class."),
+	};
 }
 
-/// <summary>Health's own system: the slow way back. Damage is <see cref="JobSystem.DamageGoblin"/>.</summary>
+/// <summary>A goblin's slow way back to full Health. Its damage is <see cref="JobSystem.DamageGoblin"/>.</summary>
 public static class HealthSystem
 {
 	/// <summary>
