@@ -4,7 +4,7 @@ using static Goblins.Sim.Tests.SimTestHelpers;
 
 namespace Goblins.Sim.Tests;
 
-/// <summary>P3's seven Grunts, the starting Grub and Grog, and Grub, Fungus and Grog as Materials that haul and obey the Pile limit.</summary>
+/// <summary>P3's seven goblins, the starting Grub and Grog, and Grub, Fungus and Grog as Materials that haul and obey the Pile limit.</summary>
 public class NewMaterialsTests
 {
 	public static TheoryData<Material> AllMaterials => new() { Material.Dirt, Material.Stone, Material.Grub, Material.Fungus, Material.Grog };

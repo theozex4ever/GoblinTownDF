@@ -5,7 +5,7 @@ using Goblins.Sim;
 
 namespace AThousandGoblinsDeep;
 
-/// <summary>Draws one z-level of the warren, with a shared Grunt sprite. Reads sim state; never writes it.</summary>
+/// <summary>Draws one z-level of the warren, with one goblin sprite for every Role, larger for a Brute. Reads sim state; never writes it.</summary>
 public partial class WarrenView : Node2D
 {
 	public const int CellSize = 18;
@@ -175,19 +175,17 @@ public partial class WarrenView : Node2D
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
 			var dz = s.GoblinZ[g] - ViewZ;
+			// The body first, so a ring stays visible round a Brute, whose body reaches past the ring.
+			if (dz == 0)
+				DrawTextureRect(_gruntSprite, BodyRect(s, g), tile: false, modulate: BodyColor(s, g));
+			else if (Math.Abs(dz) == 1)
+				DrawRect(MarkerRect(s, g, dz), FaintGoblinColor);
 			if (dz == 0 && (GoblinTask)s.GoblinTask[g] == GoblinTask.Shirking)
 				DrawRect(MarkerRect(s, g, dz).Grow(2), ShirkColor, filled: false, width: 2);
 			else if (dz == 0 && FightRingColor((GoblinTask)s.GoblinTask[g]) is { } ring)
 				DrawRect(MarkerRect(s, g, dz).Grow(2), ring, filled: false, width: 2);
 			else if (dz == 0 && GoblinTasks.IsTheftTask((GoblinTask)s.GoblinTask[g]))
 				DrawRect(MarkerRect(s, g, dz).Grow(2), ThiefColor, filled: false, width: 2);
-			if (dz == 0)
-			{
-				var cell = new Rect2(s.GoblinX[g] * CellSize, s.GoblinY[g] * CellSize, CellSize, CellSize);
-				DrawTextureRect(_gruntSprite, cell, tile: false, modulate: BodyColor(s, g));
-			}
-			else if (Math.Abs(dz) == 1)
-				DrawRect(MarkerRect(s, g, dz), FaintGoblinColor);
 		}
 
 		// A scuffler carries nothing either, so its cross has the body to itself; the pip and a hovering cursor still draw over it.
@@ -329,6 +327,16 @@ public partial class WarrenView : Node2D
 
 	/// <summary>Preserves the sprite's palette, or tints it while the goblin is Starving.</summary>
 	public static Color BodyColor(SimState s, int goblin) => NeedRules.IsStarving(s.GoblinGrub[goblin]) ? StarvingGoblinColor : Colors.White;
+
+	// A Brute's sprite spills this far past each side of its tile.
+	const int BruteGrow = 3;
+
+	/// <summary>Where a goblin's sprite is drawn: its tile, or a little past it on every side for a Brute.</summary>
+	static Rect2 BodyRect(SimState s, int goblin)
+	{
+		var cell = new Rect2(s.GoblinX[goblin] * CellSize, s.GoblinY[goblin] * CellSize, CellSize, CellSize);
+		return (Role)s.GoblinRole[goblin] == Role.Brute ? cell.Grow(BruteGrow) : cell;
+	}
 
 	/// <summary>The pip of a craving goblin, in the top right corner of its <paramref name="marker"/>, half outside it.</summary>
 	public static Rect2 PipRect(Rect2 marker) => new(marker.End.X - PipSize + 1, marker.Position.Y - 1, PipSize, PipSize);

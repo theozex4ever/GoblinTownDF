@@ -87,6 +87,24 @@ public class SaveTests
 	}
 
 	[Fact]
+	public void Each_goblins_Role_round_trips_through_json()
+	{
+		var restored = SimJson.Deserialize(SimJson.Serialize(Simulation.NewWorld(seed: 42)));
+
+		Assert.Equal((byte)Role.Grunt, restored.State.GoblinRole[0]);
+		Assert.Equal((byte)Role.Brute, restored.State.GoblinRole[6]);
+	}
+
+	[Fact]
+	public void A_goblin_with_an_unknown_Role_is_rejected()
+	{
+		var sim = Simulation.NewWorld(seed: 42);
+		sim.State.GoblinRole[0] = 2;
+
+		Assert.Throws<JsonException>(() => SimJson.Deserialize(SimJson.Serialize(sim)));
+	}
+
+	[Fact]
 	public void A_tile_with_an_unknown_kind_is_rejected()
 	{
 		var sim = Simulation.NewWorld(seed: 42);

@@ -577,7 +577,7 @@ public partial class SelectionInputChecks : Node
 				for (var g = 0; g < s.GoblinCount; g++)
 				{
 					Move(main, view, s.GoblinX[g], s.GoblinY[g]);
-					Require(main.Inspection.Title == $"{GoblinNames.Starting[g]}, Grunt", $"Goblin {g} shows \"{main.Inspection.Title}\".");
+					Require(main.Inspection.Title == $"{GoblinNames.Starting[g]}, {(g < 5 ? "Grunt" : "Brute")}", $"Goblin {g} shows \"{main.Inspection.Title}\".");
 				}
 
 				// Moving a goblin moves its name with it.
@@ -595,7 +595,7 @@ public partial class SelectionInputChecks : Node
 				(s.GoblinGrub[6], s.GoblinGrog[6], s.GoblinSleep[6]) = (60, 70, 80);
 				Move(main, view, shared.X, shared.Y);
 				var listed = main.Inspection.Goblins;
-				Require(listed.Count == 2 && listed[0].Title == $"{GoblinNames.Starting[2]}, Grunt" && listed[1].Title == $"{GoblinNames.Starting[6]}, Grunt",
+				Require(listed.Count == 2 && listed[0].Title == $"{GoblinNames.Starting[2]}, Grunt" && listed[1].Title == $"{GoblinNames.Starting[6]}, Brute",
 					$"A shared tile lists [{string.Join("; ", listed.Select(l => l.Title))}], not goblins 2 and 6 in order.");
 				Require(listed[0].Chaos == 12 && listed[1].Chaos == 81, $"The listed Chaos is {listed[0].Chaos} and {listed[1].Chaos}.");
 				Require(string.Join(" ", listed[1].Meters.Select(m => $"{m.Need} {m.Value}")) == "Grub 60 Grog 70 Sleep 80", "The second listed goblin shows the wrong Needs.");
@@ -612,7 +612,7 @@ public partial class SelectionInputChecks : Node
 				sim.Apply(new RemovePile(0, shared.X, shared.Y, shared.X, shared.Y));
 				s.GoblinX[2] += 3;
 				Move(main, view, shared.X, shared.Y);
-				Require(main.Inspection.Title == $"{GoblinNames.Starting[6]}, Grunt", $"The goblin left alone shows \"{main.Inspection.Title}\".");
+				Require(main.Inspection.Title == $"{GoblinNames.Starting[6]}, Brute", $"The goblin left alone shows \"{main.Inspection.Title}\".");
 
 				// A tile with no goblin still shows the tile.
 				Move(main, view, 5, 5);
@@ -692,7 +692,7 @@ public partial class SelectionInputChecks : Node
 			{
 				var s = Simulation.NewWorld(seed).State;
 				for (var g = 0; g < s.GoblinCount; g++)
-					Require(Inspector.Inspect(s, s.TileIndex(s.GoblinX[g], s.GoblinY[g], 0)).Title == $"{GoblinNames.Starting[g]}, Grunt",
+					Require(Inspector.Inspect(s, s.TileIndex(s.GoblinX[g], s.GoblinY[g], 0)).Title == $"{GoblinNames.Starting[g]}, {(g < 5 ? "Grunt" : "Brute")}",
 						$"Seed {seed}, goblin {g} reads \"{Inspector.Inspect(s, s.TileIndex(s.GoblinX[g], s.GoblinY[g], 0)).Title}\".");
 			}
 
@@ -1063,7 +1063,7 @@ public partial class SelectionInputChecks : Node
 		var inspection = main.Inspection;
 		var meters = string.Join(" ", inspection.Meters.Select(meter => $"{meter.Need} {meter.Value}"));
 		var expected = $"Grub {grub} Grog {grog} Sleep {sleep}";
-		var title = $"{GoblinNames.Starting[goblin]}, Grunt";
+		var title = $"{GoblinNames.Starting[goblin]}, {(goblin < 5 ? "Grunt" : "Brute")}";
 		Require(inspection.Title == title && meters == expected && inspection.Note == note,
 			$"The Inspector shows \"{inspection.Title}\" [{meters}] \"{inspection.Note}\", expected \"{title}\" [{expected}] \"{note}\".");
 	}

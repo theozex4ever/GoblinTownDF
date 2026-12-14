@@ -38,7 +38,7 @@ See the [game design document](docs/design/GDD.md) for the full design and playt
 
 ### What's in the build
 
-A **32×32 map** across **three z-levels**. **Seven Grunts** start together on the surface beside 14 loose Grub and 7 loose Grog.
+A **32×32 map** across **three z-levels**. **Five Grunts and two Brutes** start together on the surface beside 14 loose Grub and 7 loose Grog. A Brute is bigger and, for now, does everything a Grunt does, so what follows about Grunts holds for Brutes too.
 
 | | System | What the Grunts do |
 |:-:|---|---|
@@ -159,7 +159,7 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Reading the map
 
-**Grunts.** Each Grunt uses one static 32×32-pixel sprite: a rough tunic, rope belt and bare feet. The overview draws it inside an 18-pixel tile with nearest-neighbour filtering; wheel zoom enlarges tiles up to 72 pixels for a closer look. Carried materials and Need, Sleep and Chaos markers draw over it; goblins one level away still appear as faint markers. Zoom and pan stay within the map panel, leaving the HUD in place, and carry across level changes.
+**Goblins.** Every goblin uses one static 32×32-pixel sprite: a rough tunic, rope belt and bare feet. The overview draws a Grunt inside an 18-pixel tile with nearest-neighbour filtering, and a Brute larger, spilling 3 pixels past each side of its tile; wheel zoom enlarges tiles up to 72 pixels for a closer look. Carried materials and Need, Sleep and Chaos markers draw over it; goblins one level away still appear as faint markers. Zoom and pan stay within the map panel, leaving the HUD in place, and carry across level changes.
 
 **Terrain.** The Surface is muted earth with sparse grass; underground, packed-earth and slate Floors are lighter than the surrounding Solid dirt and stone. Exposed Solid edges outline dug tunnels. Stairs show wooden ladder rungs over a dark opening on both levels, and Open air is dark. The five terrain textures are 32×32-pixel assets. Room tints, loose materials and dig designations draw above them; Rooms keep their prototype colours beneath their fixtures. Dug Solid edge connections still need a later terrain pass.
 
