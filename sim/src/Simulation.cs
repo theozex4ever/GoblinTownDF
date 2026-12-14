@@ -65,6 +65,7 @@ public sealed class Simulation
 			Height = MapHeight,
 			Depth = MapDepth,
 			HeroCount = 0,
+			PartyWarningTick = 0,
 		};
 
 		var layer = MapWidth * MapHeight;
@@ -158,7 +159,7 @@ public sealed class Simulation
 				RecheckReachability();
 				break;
 			case SummonHeroes:
-				_heroes.Summon(State);
+				_heroes.Summon(State, _events);
 				break;
 			default:
 				throw new ArgumentException($"Unknown command {command.GetType().Name}.", nameof(command));
@@ -208,5 +209,7 @@ public sealed class Simulation
 		FarmSystem.Grow(State);
 		_jobs.Step(State, _events);
 		_heroes.Step(State);
+		// Last, so a Party that comes on its own starts where a summoned one does: standing on its edge until the next tick.
+		_heroes.Lure(State, _events);
 	}
 }

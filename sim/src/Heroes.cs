@@ -10,6 +10,15 @@ public static class HeroRules
 	/// <summary>Ticks after arrival at which the whole Party heads back to its edge.</summary>
 	public const int StayTicks = 1500;
 
+	// ---- arrival ----
+
+	/// <summary>Units of Grub plus Grog stored on Piles that draw the Party.</summary>
+	public const int LureUnits = 60;
+	/// <summary>The tick the warning shows on if the stores have not drawn the Party before it.</summary>
+	public const int WarningDeadline = 11_400;
+	/// <summary>Ticks from the warning to the Party's arrival.</summary>
+	public const int WarningTicks = 600;
+
 	public static int MaxHealth(HeroClass heroClass) => heroClass switch
 	{
 		HeroClass.Knight => 30,
@@ -36,12 +45,48 @@ public sealed class HeroSystem
 		_pathfinder = pathfinder;
 	}
 
-	/// <summary>Brings the Party onto one edge of z0, drawn from the Rng. Does nothing once a Party has come.</summary>
-	public void Summon(SimState s)
+	/// <summary>
+	/// The run's one Party coming on its own, checked at the end of each tick. The warning shows the first tick the stores
+	/// reach <see cref="HeroRules.LureUnits"/>, or at <see cref="HeroRules.WarningDeadline"/>, and commits the arrival
+	/// <see cref="HeroRules.WarningTicks"/> later, whatever the stores do meanwhile.
+	/// </summary>
+	public void Lure(SimState s, List<SimEvent> events)
 	{
 		if (s.HeroCount > 0)
 			return;
 
+		if (s.PartyWarningTick > 0)
+		{
+			if (s.Tick >= s.PartyWarningTick + HeroRules.WarningTicks)
+				Summon(s, events);
+		}
+		else if (s.Tick >= HeroRules.WarningDeadline || StoredLarder(s) >= HeroRules.LureUnits)
+			s.PartyWarningTick = s.Tick;
+	}
+
+	// Units of Grub plus Grog on every Pile tile.
+	static int StoredLarder(SimState s)
+	{
+		var units = 0;
+		for (var tile = 0; tile < s.Piles.Length; tile++)
+			units += s.StoredCount(tile, Material.Grub) + s.StoredCount(tile, Material.Grog);
+		return units;
+	}
+
+	/// <summary>
+	/// Brings the Party onto one edge of z0, drawn from the Rng, and drops the Speed to 1× so the player sees them in.
+	/// Does nothing once a Party has come.
+	/// </summary>
+	public void Summon(SimState s, List<SimEvent> events)
+	{
+		if (s.HeroCount > 0)
+			return;
+
+		if (s.Speed > 1)
+		{
+			s.Speed = 1;
+			events.Add(new SpeedChanged(s.Speed));
+		}
 		s.PartyEdge = (MapEdge)s.Rng.NextInt(4);
 		s.PartyArrivalTick = s.Tick;
 		s.HeroCount = HeroRules.PartySize;
