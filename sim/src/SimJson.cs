@@ -104,7 +104,9 @@ public static class SimJson
 			&& Sized(s.GoblinTheftDestination)
 			&& Sized(s.GoblinTheftSupply)
 			&& Sized(s.GoblinHealth)
-			&& Sized(s.GoblinDead),
+			&& Sized(s.GoblinDead)
+			&& Sized(s.GoblinHitTicks)
+			&& Sized(s.GoblinHeroTarget),
 			$"Goblin arrays must hold {capacity} entries each.");
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
@@ -213,6 +215,8 @@ public static class SimJson
 		Require(s.HeroHitTicks?.Length == s.HeroCount, $"HeroHitTicks must hold {s.HeroCount} entries.");
 		for (var h = 0; h < s.HeroCount; h++)
 			Require(s.HeroHitTicks![h] <= HealthRules.HitTicks, $"Hero {h} waits {s.HeroHitTicks[h]} ticks to hit, past {HealthRules.HitTicks}.");
+		for (var g = 0; g < s.GoblinCount; g++)
+			Require(s.GoblinHitTicks[g] <= HealthRules.HitTicks, $"Goblin {g} waits {s.GoblinHitTicks[g]} ticks to hit, past {HealthRules.HitTicks}.");
 	}
 
 	// Runs once the Heroes have passed, as above.

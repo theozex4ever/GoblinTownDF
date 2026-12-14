@@ -206,6 +206,7 @@ public sealed class SimState
 		for (var g = old; g < capacity; g++)
 			GoblinHealth[g] = (byte)HealthRules.MaxOf((Role)GoblinRole[g]);
 		GoblinDead = Grown(GoblinDead, capacity);
+		GoblinHitTicks = Grown(GoblinHitTicks, capacity);
 		GoblinTasks.Grow(this, capacity);
 	}
 
@@ -271,6 +272,15 @@ public sealed class SimState
 
 	/// <summary>Ticks until each Hero may hit again, 0 when it may: set to <see cref="HealthRules.HitTicks"/> by a Hit. <see cref="CombatSystem"/> counts it down.</summary>
 	public byte[] HeroHitTicks { get; set; } = [];
+
+	/// <summary>Ticks until each goblin may hit again, kept as <see cref="HeroHitTicks"/> is. Empty until a world fills it, like <see cref="GoblinChaos"/>.</summary>
+	public byte[] GoblinHitTicks { get; set; } = [];
+	/// <summary>
+	/// The Hero an Attacking Brute is after, by Hero index, or -1 while a goblin is not Attacking. It only ever names a Hero (ADR 0006). The Hero may
+	/// have gone down or left since the Brute last looked, earlier in the same tick. Change through <see cref="GoblinTasks"/> only.
+	/// Empty until a world fills it, like <see cref="GoblinChaos"/>.
+	/// </summary>
+	public int[] GoblinHeroTarget { get; set; } = [];
 
 	/// <summary>The per-goblin meter of a Need.</summary>
 	public byte[] MeterOf(Need need) => need switch

@@ -196,6 +196,12 @@ public sealed partial class JobSystem
 				continue;
 			// A Craving comes before any Job, and before a Starving goblin sits a tick out. Eating, drinking, sleeping and shirking are not slowed.
 			_bedMemo = null;
+			// A Brute with a Hero to go after has no time for Cravings or Chaos.
+			if (TryAttack(s, g))
+			{
+				Attack(s, g);
+				continue;
+			}
 			TryCraving(s, g);
 			TryActOut(s, g, events);
 			var task = (GoblinTask)s.GoblinTask[g];

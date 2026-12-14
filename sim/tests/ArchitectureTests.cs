@@ -19,8 +19,8 @@ public partial class ArchitectureTests
 		Assert.Empty(godotRefs);
 	}
 
-	// The eleven goblin Task arrays (the seven Task fields, the two of a fight and the two of a theft): only GoblinTasks changes them (see the sim-architecture skill).
-	const string TaskFields = "GoblinTask|GoblinJobTile|GoblinWanderTile|GoblinWanderTicks|GoblinStepTicks|GoblinCarry|GoblinWorkTicks|GoblinFightPartner|GoblinFightTicks|GoblinTheftDestination|GoblinTheftSupply";
+	// The twelve goblin Task arrays (the seven Task fields, the two of a fight, the two of a theft and an attack's target): only GoblinTasks changes them (see the sim-architecture skill).
+	const string TaskFields = "GoblinTask|GoblinJobTile|GoblinWanderTile|GoblinWanderTicks|GoblinStepTicks|GoblinCarry|GoblinWorkTicks|GoblinFightPartner|GoblinFightTicks|GoblinTheftDestination|GoblinTheftSupply|GoblinHeroTarget";
 
 	// `x.Field[i] = v`, `+=`, `++`, `--` on an element, and Array.Fill/Clear/Copy or `x.Field = ...` on a whole array.
 	// `==` is a comparison and `=>` a lambda, not assignments.

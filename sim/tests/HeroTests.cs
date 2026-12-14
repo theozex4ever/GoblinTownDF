@@ -16,6 +16,15 @@ public partial class HeroTests
 		return sim;
 	}
 
+	// The starting warren less its two Brutes, for tests that need the Party to live through its visit.
+	static Simulation NewWorldWithNoBrutes(int seed)
+	{
+		var sim = Simulation.NewWorld(seed);
+		sim.State.GoblinCount = 5;
+		sim.RecheckReachability();
+		return sim;
+	}
+
 	static bool IsOnEdge(SimState s, int tile, MapEdge edge)
 	{
 		var x = tile % s.Width;
@@ -418,7 +427,7 @@ public partial class HeroTests
 
 	static Simulation MidVisit()
 	{
-		var sim = Simulation.NewWorld(seed: 7);
+		var sim = NewWorldWithNoBrutes(seed: 7);
 		sim.Apply(new Designate(DesignationKind.DigStairs, 0, 14, 14, 15, 14));
 		RunTicks(sim, 100);
 		Summoned(sim);
@@ -527,7 +536,7 @@ public partial class HeroTests
 	public void A_save_loads_before_the_Party_comes_while_it_leaves_and_after_it_has_gone()
 	{
 		static void Loads(Simulation sim) => Assert.Equal(SimJson.Serialize(sim), SimJson.Serialize(SimJson.Deserialize(SimJson.Serialize(sim))));
-		var sim = Simulation.NewWorld(seed: 7);
+		var sim = NewWorldWithNoBrutes(seed: 7);
 		RunTicks(sim, 10);
 		Loads(sim);
 

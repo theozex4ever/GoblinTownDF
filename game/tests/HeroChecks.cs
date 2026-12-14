@@ -25,6 +25,7 @@ public partial class HeroChecks : Node
 			HoverCheck();
 			PanelCheck();
 			SackCheck();
+			BruteTargetCheck();
 			NerveCheck();
 			BodyLayoutCheck();
 			SharedTileCheck();
@@ -282,6 +283,40 @@ public partial class HeroChecks : Node
 		Require(summary.Loose(Material.Grog) == 3 && summary.Loose(Material.Grub) == 1, "The spilled sack is not counted as loose.");
 		RemoveChild(panel);
 		panel.Free();
+	}
+
+	// The Inspector names the Hero a Brute is after, on the way there, in reach and once that Hero has fallen.
+	void BruteTargetCheck()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		const int brute = 5;
+		sim.Apply(new SummonHeroes());
+		HeroSystem.Damage(s, Knight, 100);
+		HeroSystem.Damage(s, Rogue, 100);
+		// The Cleric stands alone, well away, with no one to walk after.
+		s.HeroTile[Cleric] = s.TileIndex(25, 25, 0);
+		sim.RecheckReachability();
+
+		GoblinReading Read() => Inspector.Inspect(s, s.TileIndex(s.GoblinX[brute], s.GoblinY[brute], s.GoblinZ[brute])).Goblins
+			.Single(goblin => goblin.Title.StartsWith(GoblinNames.For(brute)));
+
+		Require(sim.Advance(0.1) == 1, "The sim did not tick.");
+		var reading = Read();
+		Require(reading.Doing == "Stomping off to hit the Cleric" && reading.Note.Contains("hitting"), $"A Brute on its way reads '{reading.Doing}' and '{reading.Note}'.");
+
+		s.HeroTile[Cleric] = s.TileIndex(s.GoblinX[brute], s.GoblinY[brute], s.GoblinZ[brute]);
+		Require(Read().Doing == "Hitting the Cleric, with conviction", $"A Brute in reach reads '{Read().Doing}'.");
+
+		var panel = new InspectorPanel();
+		AddChild(panel);
+		panel.Show(Inspector.Inspect(s, s.HeroTile[Cleric]));
+		Require(panel.EntryCount > 0 && panel.HeroEntries.Count() == 1, "The Brute and its Hero are not both shown.");
+		RemoveChild(panel);
+		panel.Free();
+
+		HeroSystem.Damage(s, Cleric, 100);
+		Require(Read().Doing == "Looking round for someone else to hit", $"A Brute whose Hero has fallen reads '{Read().Doing}'.");
 	}
 
 	// Hovering shows a Hero's Nerve, in the panel too, and a fleeing Hero reads as one.

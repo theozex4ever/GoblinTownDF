@@ -99,6 +99,7 @@ public static class Inspector
 		var fighting = GoblinTasks.IsFightTask(task);
 		var stealing = GoblinTasks.IsTheftTask(task);
 		var mood = task == GoblinTask.Sleeping ? "Fast asleep. Hunger and thirst may take a number."
+			: task == GoblinTask.Attacking ? "Has found a problem, and means to solve it by hitting it."
 			: shirking ? "Has withdrawn labour. The principle is very important, and so is the floor."
 			: task is GoblinTask.Pursuing or GoblinTask.Scuffling ? "Has a grievance and a target. Dignity is taking cover."
 			: task == GoblinTask.Scuffled ? "Was minding its work. The work has been rudely interrupted."
@@ -162,8 +163,19 @@ public static class Inspector
 			GoblinTask.MakingOff => $"Making off with a {Word(Stolen(s, goblin))}, looking innocent",
 			GoblinTask.Scoffing => $"Scoffing a stolen {Word(Stolen(s, goblin))}, in private",
 			GoblinTask.Stalled => $"Stuck holding a stolen {Word(Stolen(s, goblin))}, nowhere to put it",
+			GoblinTask.Attacking => AttackWords(s, goblin),
 			var task => task.ToString(),
 		};
+	}
+
+	// What an Attacking Brute is about: the Hero it is after, by class. That Hero may have gone since the Brute last looked, at the end of a tick.
+	static string AttackWords(SimState s, int goblin)
+	{
+		var hero = s.GoblinHeroTarget[goblin];
+		if (!HeroSystem.IsUp(s, hero))
+			return "Looking round for someone else to hit";
+		var heroClass = (HeroClass)s.HeroClass[hero];
+		return CombatSystem.InReach(s, goblin, hero) ? $"Hitting the {heroClass}, with conviction" : $"Stomping off to hit the {heroClass}";
 	}
 
 	// The supply a thief set out to take.
