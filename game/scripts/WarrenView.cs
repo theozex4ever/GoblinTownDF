@@ -279,7 +279,7 @@ public partial class WarrenView : Node2D
 
 	/// <summary>
 	/// Each live Event icon whose goblin is on the viewed level, with the square it is drawn in. Goblins sharing a tile have their icons in a
-	/// row, in goblin order, placed clear of other goblins where there is room.
+	/// row, in goblin order, beside or on their own tile (<see cref="EventIconLayout.Place"/>).
 	/// </summary>
 	public List<(EventIcon Icon, Rect2 Rect)> LayoutIcons()
 	{
