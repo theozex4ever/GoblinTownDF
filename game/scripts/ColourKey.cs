@@ -39,6 +39,10 @@ public partial class ColourKey : VBoxContainer
 		Row("Ring and mask: stealing", WarrenView.ThiefColor, outline: true);
 		foreach (var kind in System.Enum.GetValues<BubbleKind>())
 			Row($"Bubble: {BubbleCopy.Label(kind).ToLowerInvariant()}", WarrenView.BubbleColor(kind), outline: true);
+		Row("Hero marked K: a Knight (I summons the Party)", WarrenView.HeroColor(HeroClass.Knight));
+		Row("Hero marked R: a Rogue", WarrenView.HeroColor(HeroClass.Rogue));
+		Row("Hero marked C: a Cleric", WarrenView.HeroColor(HeroClass.Cleric));
+		Row("Bar: a Hero short of full Health. Lying flat: Downed", WarrenView.HealthBarColor);
 		MaterialRow();
 		Row("Loose, no Pile has room for it", WarrenView.WaitingHaulColor);
 		Row("A full Pile count: thirty", WarrenView.FullCountChipColor);

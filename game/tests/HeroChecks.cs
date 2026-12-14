@@ -1,0 +1,230 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Goblins.Sim;
+
+namespace AThousandGoblinsDeep;
+
+/// <summary>
+/// The Heroes through the bridge: the summon key, the hover and the Inspector panel, and how the map draws them. The pixel
+/// checks need a real renderer: under --headless they are reported as skipped, not passed.
+/// </summary>
+public partial class HeroChecks : Node
+{
+	const int Knight = 0, Rogue = 1, Cleric = 2;
+
+	public override async void _Ready()
+	{
+		try
+		{
+			SummonKeyCheck();
+			HoverCheck();
+			PanelCheck();
+			BodyLayoutCheck();
+
+			if (DisplayServer.GetName() == "headless")
+			{
+				GD.Print("Hero checks: key, hover and layout checks passed; the pixel scenarios were SKIPPED, not passed: no renderer under --headless.");
+				GetTree().Quit();
+				return;
+			}
+
+			await DrawCheck();
+			GD.Print("Hero checks passed (key, hover, layout, pixels).");
+			GetTree().Quit();
+		}
+		catch (Exception error)
+		{
+			GD.PushError(error.ToString());
+			GetTree().Quit(1);
+		}
+	}
+
+	// I brings the Party at once, even while paused, and only one.
+	void SummonKeyCheck()
+	{
+		WithPausedMain((main, view, sim) =>
+		{
+			var s = sim.State;
+			Require(s.HeroCount == 0, "A new warren started with Heroes.");
+			Key(main, Godot.Key.I);
+			Require(s.HeroCount == 3, $"I brought {s.HeroCount} Heroes, not a Party of 3.");
+			Require(s.Paused && s.Tick == 0, "Summoning ran the clock.");
+			var tiles = s.HeroTile.ToArray();
+			Key(main, Godot.Key.I);
+			Require(s.HeroCount == 3 && s.HeroTile.SequenceEqual(tiles), "A second summons brought more Heroes.");
+		});
+	}
+
+	// Hovering a Hero shows its class, goal and Health, beside any goblin sharing the tile.
+	void HoverCheck()
+	{
+		WithPausedMain((main, view, sim) =>
+		{
+			var s = sim.State;
+			var (x, y) = (5, 5);
+			Move(main, view, x, y);
+			Key(main, Godot.Key.I);
+			Require(main.Inspection.Heroes.Count == 0, "A Hero was read on an empty tile.");
+
+			// A still pointer over the Knight's arrival tile reads it at once, though the warren is paused.
+			var (kx, ky) = (s.HeroTile[Knight] % s.Width, s.HeroTile[Knight] / s.Width);
+			Move(main, view, kx, ky);
+			var reading = main.Inspection.Heroes.Single();
+			Require(reading is { Class: HeroClass.Knight, Title: "Knight, Hero", Health: 30, MaxHealth: 30 }, $"The Knight reads as {reading}.");
+			Require(reading.Goal.Contains("goblin"), $"The Knight's goal reads '{reading.Goal}'.");
+			Require(main.Inspection.Title == "Knight, Hero" && main.Inspection.Doing == reading.Goal, "A Hero's tile is not headed by the Hero.");
+
+			s.HeroTile[Rogue] = s.HeroTile[Cleric] = s.TileIndex(x, y, 0);
+			HeroSystem.Damage(s, Rogue, 6);
+			Move(main, view, x, y);
+			var heroes = main.Inspection.Heroes;
+			Require(heroes.Count == 2 && heroes[0].Class == HeroClass.Rogue && heroes[1].Class == HeroClass.Cleric, "Two Heroes on a tile were not both read, in order.");
+			Require(heroes[0].Health == 9 && heroes[0].Goal.Contains("Pile"), $"The Rogue reads as {heroes[0]}.");
+			Require(heroes[1].Goal.Contains("Rogue") && heroes[1].Goal.Contains("hurt"), $"The Cleric's goal reads '{heroes[1].Goal}'.");
+
+			HeroSystem.Damage(s, Rogue, 100);
+			Move(main, view, x, y);
+			Require(main.Inspection.Heroes[0].Goal.StartsWith("Downed") && main.Inspection.Heroes[0].Health == 0, "A Downed Rogue does not read as Downed.");
+
+			(s.GoblinX[0], s.GoblinY[0]) = (x, y);
+			Move(main, view, x, y);
+			Require(main.Inspection.Goblins.Count == 1 && main.Inspection.Heroes.Count == 2, "A goblin and Heroes on one tile are not all read.");
+		});
+	}
+
+	// The Inspector panel shows one entry per Hero, with no tile heading over them, and puts them away again.
+	void PanelCheck()
+	{
+		var panel = new InspectorPanel();
+		AddChild(panel);
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		sim.Apply(new SummonHeroes());
+		HeroSystem.Damage(s, Knight, 12);
+
+		panel.Show(Inspector.Inspect(s, s.HeroTile[Knight]));
+		var entry = panel.HeroEntries.Single();
+		Require(entry.Visible && entry.Text.Title == "Knight, Hero" && entry.Text.Health == "Health 18 of 30", $"The Knight's entry reads {entry.Text}.");
+		var labels = panel.GetChildren().OfType<Label>().Where(label => label.Visible).Select(label => label.Text).ToList();
+		Require(!labels.Contains("Knight, Hero") && !labels.Contains(entry.Text.Goal), "The Hero's title or goal is shown twice.");
+
+		panel.Show(Inspector.Inspect(s, s.TileIndex(5, 5, 0)));
+		Require(!panel.HeroEntries.Any(), "A Hero's entry stayed after the cursor left.");
+		RemoveChild(panel);
+		panel.Free();
+	}
+
+	// Heroes sharing a tile stand apart with their own bars, and a Downed one lies flat.
+	static void BodyLayoutCheck()
+	{
+		for (var count = 2; count <= 3; count++)
+		for (var slot = 1; slot < count; slot++)
+		{
+			var left = WarrenView.HeroBodyRect(4, 4, slot - 1, count, downed: false);
+			var right = WarrenView.HeroBodyRect(4, 4, slot, count, downed: false);
+			Require(!right.Intersects(left), $"{count} Heroes on a tile hide one another.");
+			Require(!WarrenView.HeroBarRect(4, 4, slot - 1).Intersects(WarrenView.HeroBarRect(4, 4, slot)), "Health bars on one tile overlap.");
+		}
+		var up = WarrenView.HeroBodyRect(4, 4, 0, 1, downed: false);
+		var down = WarrenView.HeroBodyRect(4, 4, 0, 1, downed: true);
+		Require(down.Size.X > down.Size.Y && down.Position.Y > up.Position.Y, "A Downed Hero is not laid flat.");
+	}
+
+	async Task DrawCheck()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		s.GoblinCount = 0;
+		Array.Clear(s.TileItems);
+		sim.Apply(new SummonHeroes());
+		(int X, int Y)[] at = [(4, 4), (8, 4), (12, 4)];
+		for (var h = 0; h < 3; h++)
+			s.HeroTile[h] = s.TileIndex(at[h].X, at[h].Y, 0);
+		HeroSystem.Damage(s, Rogue, 5);
+		HeroSystem.Damage(s, Cleric, 100);
+		var before = SimJson.Serialize(sim);
+		var image = await Render(sim);
+		Require(SimJson.Serialize(sim) == before, "Drawing Heroes changed the sim.");
+
+		// A patch of each torso left of its letter.
+		bool Painted(Image shot, Rect2 rect, Color color) => IsNear(shot.GetPixel((int)rect.Position.X + 1, (int)rect.Position.Y + 1), color);
+		Require(Painted(image, WarrenView.HeroBodyRect(4, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Knight)), "The Knight is not drawn in its colour.");
+		Require(Painted(image, WarrenView.HeroBodyRect(8, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Rogue)), "The Rogue is not drawn in its colour.");
+		Require(!Painted(image, WarrenView.HeroBodyRect(12, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Cleric)), "A Downed Cleric still stands.");
+
+		// The bar: none at full Health, part filled below it, empty when Downed.
+		bool Bar(Image shot, int tileX, int px, Color color)
+		{
+			var bar = WarrenView.HeroBarRect(tileX, 4, 0);
+			return IsNear(shot.GetPixel((int)bar.Position.X + px, (int)bar.Position.Y + 1), color);
+		}
+		Require(!Bar(image, 4, 1, WarrenView.HealthBarColor) && !Bar(image, 4, 1, WarrenView.HealthBarBackColor), "A Hero at full Health wears a bar.");
+		Require(Bar(image, 8, 1, WarrenView.HealthBarColor) && Bar(image, 8, 12, WarrenView.HealthBarBackColor), "The Rogue's bar does not show two thirds Health.");
+		Require(Bar(image, 12, 1, WarrenView.HealthBarBackColor), "A Downed Hero's bar is not empty.");
+
+		// A Hero that has left the map is not drawn.
+		s.HeroState[Knight] = (byte)HeroState.Gone;
+		var after = await Render(sim);
+		Require(!Painted(after, WarrenView.HeroBodyRect(4, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Knight)), "A Hero that left is still drawn.");
+
+		var captures = OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR");
+		if (captures != "")
+		{
+			System.IO.Directory.CreateDirectory(captures);
+			image.SavePng(System.IO.Path.Combine(captures, "heroes.png"));
+		}
+	}
+
+	async Task<Image> Render(Simulation sim)
+	{
+		var size = new Vector2I(sim.State.Width * WarrenView.CellSize, sim.State.Height * WarrenView.CellSize);
+		var viewport = new SubViewport { Size = size, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
+		viewport.AddChild(new WarrenView { Sim = sim });
+		AddChild(viewport);
+		await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+		var image = viewport.GetTexture().GetImage();
+		RemoveChild(viewport);
+		viewport.Free();
+		return image;
+	}
+
+	void WithPausedMain(Action<Main, WarrenView, Simulation> check)
+	{
+		var main = new Main();
+		AddChild(main);
+		try
+		{
+			var view = main.View;
+			var sim = view.Sim!;
+			sim.Apply(new SetPaused(true));
+			check(main, view, sim);
+		}
+		finally
+		{
+			RemoveChild(main);
+			main.Free();
+		}
+	}
+
+	static void Move(Main main, WarrenView view, int x, int y)
+	{
+		using var input = new InputEventMouseMotion { Position = view.ToGlobal(new Vector2((x + 0.5f) * WarrenView.CellSize, (y + 0.5f) * WarrenView.CellSize)) };
+		main._UnhandledInput(input);
+	}
+
+	static void Key(Main main, Godot.Key key)
+	{
+		using var input = new InputEventKey { Keycode = key, Pressed = true };
+		main._UnhandledKeyInput(input);
+	}
+
+	static bool IsNear(Color a, Color b) => Math.Abs(a.R - b.R) < 0.03f && Math.Abs(a.G - b.G) < 0.03f && Math.Abs(a.B - b.B) < 0.03f;
+
+	static void Require(bool condition, string message)
+	{
+		if (!condition)
+			throw new Exception(message);
+	}
+}
