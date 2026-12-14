@@ -309,7 +309,7 @@ The first prototype answers one question: is it fun to dig a warren and watch go
     - **Rogue:** walks to the Pile holding the most Grub plus Grog, takes 1 unit every 5 ticks (Grog before Grub) into a sack of 10, and leaves once the sack is full or the Pile is empty. A downed Rogue's sack spills as loose items, which goblins Haul back as usual.
     - **Cleric:** every 20 ticks, heals 3 Health to the most-hurt Hero within 3 tiles. It walks after the most-hurt Hero, or after the Knight when none is hurt. Within 5 tiles of the Cleric, Nerve drains at half rate.
   - **Heroes are not goblins:** no Needs, Chaos, Role or Jobs, and they take no goblin slot. They walk only open tiles, using the player's stairs, and never dig. They live in their own arrays ([ADR 0006](../adr/0006-heroes-have-their-own-arrays.md)). Hover shows a Hero's class, Health, Nerve and goal.
-  - **Arrival:** the first time stored Grub plus Grog reaches 60, or at tick 12,000 if that never happens. A warning line comes about 600 ticks earlier. The party enters on z0 from one map edge, picked by the seed, and leaves by the same edge. On arrival a top-bar banner shows and speed drops to 1× if it was faster; the game does not pause and the view does not move. A "summon heroes" Command on a key brings the party at once, for playtests; it is logged like any other Command.
+  - **Arrival:** a warning line shows the first time stored Grub plus Grog reaches 60, or at tick 11,400 if that never happens, and the party arrives 600 ticks later. The warning commits the arrival. The party enters on z0 from one map edge, picked by the seed, and leaves by the same edge. On arrival a top-bar banner shows and speed drops to 1× if it was faster; the game does not pause and the view does not move. A "summon heroes" Command on a key brings the party at once, for playtests; it is logged like any other Command.
   - **Leaving:** the whole party heads for its edge when the Rogue leaves with a full sack, or 1,500 ticks after arrival. Before that, a Hero whose Nerve reaches 0 flees to the edge alone. A Hero that leaves has no later effect in P5. Downed Heroes stay where they fell.
   - **Combat:** every fighter has Health. A fighter on the same tile as an enemy or an orthogonal neighbour of it lands a fixed hit every 10 ticks, with no misses and no draw from the RNG. Goals only decide where a fighter walks. A goblin hit while asleep or at work stops and reacts by its Role. At 0 Health a fighter is Downed: a Downed goblin dies, a Downed Hero stays down.
   - **Grunts flee:** a Grunt drops its Job (keeping what it carries) when a Hero is within 5 tiles on its level. Each step it moves to the reachable neighbouring tile that most increases its distance from the nearest Hero. With no such tile it is cornered and fights back. It returns to work once no Hero is within 8 tiles.
@@ -333,7 +333,7 @@ The first prototype answers one question: is it fun to dig a warren and watch go
 
     | Value | Number |
     | --- | --- |
-    | Arrival | Grub + Grog stored ≥ 60, or tick 12,000; warning about 600 ticks before |
+    | Arrival | Warning when Grub + Grog stored first reaches 60, or at tick 11,400; party 600 ticks after the warning |
     | Party leaves | Rogue's sack full (10 units), or 1,500 ticks after arrival |
     | Rogue looting | 1 unit per 5 ticks |
     | Grunt flees / returns | Hero within 5 tiles / none within 8 |
