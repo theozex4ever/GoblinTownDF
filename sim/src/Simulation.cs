@@ -91,13 +91,18 @@ public sealed class Simulation
 			s.GoblinZ[g] = 0;
 			s.GoblinGrub[g] = NeedRules.Start(s.Rng);
 		}
-		s.GoblinGrog = new byte[SimState.MaxGoblins];
+		s.GoblinGrog = new byte[SimState.InitialGoblinCapacity];
 		// Drawn after every Grub meter, so adding the Grog Need left each goblin's starting Grub as it was.
 		for (var g = 0; g < s.GoblinCount; g++)
 			s.GoblinGrog[g] = NeedRules.Start(s.Rng);
-		s.GoblinSleep = new byte[SimState.MaxGoblins];
-		s.GoblinChaos = new byte[SimState.MaxGoblins];
-		s.GoblinActCooldown = new ushort[SimState.MaxGoblins];
+		s.GoblinSleep = new byte[SimState.InitialGoblinCapacity];
+		s.GoblinChaos = new byte[SimState.InitialGoblinCapacity];
+		s.GoblinActCooldown = new ushort[SimState.InitialGoblinCapacity];
+		// Every slot, so a goblin added to a world starts in full health.
+		s.GoblinHealth = new byte[SimState.InitialGoblinCapacity];
+		for (var g = 0; g < SimState.InitialGoblinCapacity; g++)
+			s.GoblinHealth[g] = (byte)HealthRules.MaxOf((Role)s.GoblinRole[g]);
+		s.GoblinDead = new byte[SimState.InitialGoblinCapacity];
 		GoblinTasks.StartFights(s);
 		GoblinTasks.StartThefts(s);
 		// Drawn after every Grog meter, for the same reason.
@@ -110,6 +115,10 @@ public sealed class Simulation
 
 		return new Simulation(s);
 	}
+
+	// The damage rule, between ticks; inside one, a system calls JobSystem.DamageGoblin with the tick's events. Internal, so
+	// Godot cannot hurt a goblin outside the command log.
+	internal bool DamageGoblin(int goblin, int damage, DeathCause cause) => _jobs.DamageGoblin(State, goblin, damage, cause, _events);
 
 	public void Apply(Command command)
 	{
@@ -197,6 +206,7 @@ public sealed class Simulation
 	{
 		State.Tick++;
 		NeedsSystem.Drain(State);
+		HealthSystem.Heal(State);
 		ChaosSystem.Tick(State);
 		FarmSystem.Grow(State);
 		_jobs.Step(State, _events);

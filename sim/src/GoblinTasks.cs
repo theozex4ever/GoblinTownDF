@@ -29,6 +29,7 @@ namespace Goblins.Sim;
 /// goes MakingOff with it to a destination chosen when it set out, and Scoffs it for <see cref="NeedRules.EatTicks"/> ticks, which restores the Need, relieves <see cref="ChaosRules.ActRelief"/> Chaos and starts the cooldown.
 /// Nothing is reserved. A plan that changes, or a Craving or Collapse, ends the theft for no relief with the cooldown, a unit in hand put down by the same legal-drop rule; with no legal place the thief is Stalled,
 /// holding the unit and consuming nothing, until one opens. The chosen supply and destination are <see cref="SimState.GoblinTheftSupply"/> and <see cref="SimState.GoblinTheftDestination"/>, and the source Pile tile is its Job tile.
+/// Death is the last transition: <see cref="Die"/> leaves a goblin Idle and holding nothing for the rest of the run.
 /// A new Task is added here and nowhere else. Movement along a path stays in <see cref="JobSystem"/>,
 /// which only counts <see cref="SimState.GoblinStepTicks"/>.
 /// </summary>
@@ -399,7 +400,7 @@ public static class GoblinTasks
 		var task = (GoblinTask)s.GoblinTask[g];
 		if (IsSatisfyingTask(task) || IsActingOutTask(task))
 			throw new InvalidOperationException($"Goblin {g} is {task} and cannot begin a pursuit.");
-		if (target == g || target < 0 || target >= s.GoblinCount)
+		if (target == g || target < 0 || target >= s.GoblinCount || s.IsDead(target))
 			throw new ArgumentOutOfRangeException(nameof(target), target, "A pursuit needs another goblin as its target.");
 		BeginNeedTask(s, g, dropTile, GoblinTask.Pursuing);
 		s.GoblinFightPartner[g] = target;
@@ -459,18 +460,66 @@ public static class GoblinTasks
 		s.GoblinTask[g] = (byte)GoblinTask.Recovering;
 	}
 
+	/// <summary>
+	/// Any Task → dead, Idle for good. A unit in hand goes down on <paramref name="dropTile"/>, which the caller has chosen as a walkable tile that
+	/// can legally take it, or is lost with the goblin when -1. Every claim is released and any fight or theft ends. A goblin that named this one as its
+	/// fight partner is freed: a pursuit fails, a scuffle ends for no relief and no recovery with the survivor's cooldown begun, and a recovery ends.
+	/// </summary>
+	public static void Die(SimState s, int g, int dropTile)
+	{
+		var carried = (Material)s.GoblinCarry[g];
+		if (carried != Material.None && dropTile >= 0)
+			PutDown(s, g, dropTile);
+		s.GoblinCarry[g] = (byte)Material.None;
+
+		for (var other = 0; other < s.GoblinCount; other++)
+		{
+			if (other == g || s.GoblinFightPartner[other] != g)
+				continue;
+			var task = (GoblinTask)s.GoblinTask[other];
+			if (task == GoblinTask.Pursuing)
+				FailPursuit(s, other);
+			else
+			{
+				Release(s, other);
+				if (task != GoblinTask.Recovering)
+					s.GoblinActCooldown[other] = ChaosRules.CooldownTicks;
+			}
+		}
+
+		Release(s, g);
+		s.GoblinHealth[g] = 0;
+		s.GoblinDead[g] = 1;
+	}
+
 	/// <summary>Gives a new world its fight arrays: no goblin in a fight, no clock running.</summary>
 	public static void StartFights(SimState s)
 	{
 		s.GoblinFightPartner = SimState.NoJobs();
-		s.GoblinFightTicks = new ushort[SimState.MaxGoblins];
+		s.GoblinFightTicks = new ushort[SimState.InitialGoblinCapacity];
 	}
 
 	/// <summary>Gives a new world its theft arrays: no goblin stealing, nothing chosen.</summary>
 	public static void StartThefts(SimState s)
 	{
 		s.GoblinTheftDestination = SimState.NoJobs();
-		s.GoblinTheftSupply = new byte[SimState.MaxGoblins];
+		s.GoblinTheftSupply = new byte[SimState.InitialGoblinCapacity];
+	}
+
+	/// <summary>The Task arrays' half of <see cref="SimState.GrowGoblins"/>: each new slot is Idle and holds nothing.</summary>
+	public static void Grow(SimState s, int capacity)
+	{
+		s.GoblinTask = SimState.Grown(s.GoblinTask, capacity);
+		s.GoblinJobTile = SimState.Grown(s.GoblinJobTile, capacity, -1);
+		s.GoblinStepTicks = SimState.Grown(s.GoblinStepTicks, capacity);
+		s.GoblinWanderTile = SimState.Grown(s.GoblinWanderTile, capacity, -1);
+		s.GoblinWanderTicks = SimState.Grown(s.GoblinWanderTicks, capacity);
+		s.GoblinCarry = SimState.Grown(s.GoblinCarry, capacity);
+		s.GoblinWorkTicks = SimState.Grown(s.GoblinWorkTicks, capacity);
+		s.GoblinFightPartner = SimState.Grown(s.GoblinFightPartner, capacity, -1);
+		s.GoblinFightTicks = SimState.Grown(s.GoblinFightTicks, capacity);
+		s.GoblinTheftDestination = SimState.Grown(s.GoblinTheftDestination, capacity, -1);
+		s.GoblinTheftSupply = SimState.Grown(s.GoblinTheftSupply, capacity);
 	}
 
 	/// <summary>Recovering → Idle: the goblin has rested its full time. Its cooldown, started with the scuffle, runs on.</summary>
@@ -530,16 +579,8 @@ public static class GoblinTasks
 	static void BeginNeedTask(SimState s, int g, int dropTile, GoblinTask task)
 	{
 		var before = (GoblinTask)s.GoblinTask[g];
-		var carried = (Material)s.GoblinCarry[g];
-		if (carried != Material.None)
-		{
-			if (!(dropTile >= 0 && dropTile < s.TileKinds.Length
-				&& TileRules.IsWalkable(s.KindAt(dropTile))
-				&& (!s.IsPile(dropTile) || s.PileHasRoom(dropTile, carried))))
-				throw new InvalidOperationException($"Goblin {g} cannot put {carried} down on tile {dropTile}: not a walkable tile that can take it.");
-			s.AddItems(dropTile, carried, 1);
-			s.GoblinCarry[g] = (byte)Material.None;
-		}
+		if ((Material)s.GoblinCarry[g] != Material.None)
+			PutDown(s, g, dropTile);
 		if (before is GoblinTask.Scuffling or GoblinTask.Scuffled)
 		{
 			var other = s.GoblinFightPartner[g];
@@ -558,6 +599,18 @@ public static class GoblinTasks
 		s.GoblinTask[g] = (byte)task;
 		if (before is GoblinTask.Shirking or GoblinTask.Pursuing or GoblinTask.Scuffling or GoblinTask.Scuffled || IsTheftTask(before))
 			s.GoblinActCooldown[g] = ChaosRules.CooldownTicks;
+	}
+
+	// The unit in the goblin's hands goes down on a walkable tile that can legally take it.
+	static void PutDown(SimState s, int g, int dropTile)
+	{
+		var carried = (Material)s.GoblinCarry[g];
+		if (!(dropTile >= 0 && dropTile < s.TileKinds.Length
+			&& TileRules.IsWalkable(s.KindAt(dropTile))
+			&& (!s.IsPile(dropTile) || s.PileHasRoom(dropTile, carried))))
+			throw new InvalidOperationException($"Goblin {g} cannot put {carried} down on tile {dropTile}: not a walkable tile that can take it.");
+		s.AddItems(dropTile, carried, 1);
+		s.GoblinCarry[g] = (byte)Material.None;
 	}
 
 	/// <summary>Seeking → Eating, on arrival at a tile holding Grub.</summary>
@@ -787,7 +840,7 @@ public static class GoblinTasks
 	}
 
 	/// <summary>
-	/// The first broken Task rule, or null when every goblin's Task fits its fields and the world: the field
+	/// The first broken Task rule, or null when every goblin's Task fits its fields and the world: a dead goblin is Idle and holds nothing; for the living, the field
 	/// shape of each Task, and the world rules (a claimed tile is designated or holds a loose unit, a Digging goblin
 	/// stands where it can dig, a PickingUp goblin stands on its unit, a Dropping goblin stands on a Pile tile, a
 	/// goblin carries a unit exactly while Carrying or Dropping, a seeking or consuming goblin has a Craving for what it seeks and an Eating or Drinking goblin stands
@@ -799,7 +852,7 @@ public static class GoblinTasks
 /// and a fight keeps its shape: a goblin Pursuing, Scuffling, Scuffled or Recovering holds no Job, wanders nowhere, carries nothing, names another goblin as its partner and has a fight clock
 /// from 1 to its stage's length, and has none otherwise; a Pursuing, Scuffling or Scuffled goblin has no cooldown; Scuffling and Scuffled goblins name each other, stand on one tile or beside each other on one level
 /// and hold one clock; a Recovering goblin has a cooldown at least as long as its recovery has left).
-	/// Precondition: the state is structurally sound: array lengths match the map and goblin cap, tile, material
+	/// Precondition: the state is structurally sound: array lengths match the map and goblin capacity, tile, material
 	/// and designation values are defined, and every goblin stands on the map.
 	/// </summary>
 	public static string? FindViolation(SimState s)
@@ -811,6 +864,12 @@ public static class GoblinTasks
 			var task = (GoblinTask)s.GoblinTask[g];
 			if (!Enum.IsDefined(task))
 				return $"Goblin {g} has unknown task {s.GoblinTask[g]}.";
+			if (s.IsDead(g))
+			{
+				if (FindDeadViolation(s, g, task) is { } deadViolation)
+					return deadViolation;
+				continue;
+			}
 			if (s.GoblinStepTicks[g] >= WalkTicksPerTile)
 				return $"Goblin {g} has step ticks {s.GoblinStepTicks[g]}.";
 
@@ -971,6 +1030,24 @@ public static class GoblinTasks
 		return null;
 	}
 
+	// The first broken rule of a dead goblin, or null: it is Idle and has nothing on, so no system finds it holding anything.
+	static string? FindDeadViolation(SimState s, int g, GoblinTask task)
+	{
+		if (task != GoblinTask.Idle)
+			return $"Goblin {g} is dead but {task}.";
+		if (s.GoblinJobTile[g] != -1)
+			return $"Goblin {g} is dead but holds job tile {s.GoblinJobTile[g]}.";
+		if ((Material)s.GoblinCarry[g] != Material.None)
+			return $"Goblin {g} is dead but carries {(Material)s.GoblinCarry[g]}.";
+		if (s.GoblinWanderTile[g] != -1 || s.GoblinWanderTicks[g] != 0 || s.GoblinStepTicks[g] != 0 || s.GoblinWorkTicks[g] != 0)
+			return $"Goblin {g} is dead but still walking or working.";
+		if (s.GoblinFightPartner[g] != -1 || s.GoblinFightTicks[g] != 0)
+			return $"Goblin {g} is dead but still in a fight.";
+		if (s.GoblinTheftDestination[g] != -1 || (Material)s.GoblinTheftSupply[g] != Material.None)
+			return $"Goblin {g} is dead but still stealing.";
+		return null;
+	}
+
 	// The first broken rule of a goblin's theft fields, or null. A goblin that is not stealing has no destination and no supply. One that is has a supply of Grub or Grog and no
 	// cooldown (it starts when the theft ends); before the pickup it claims its source Pile tile, no unit in hand, and a Pilfering one stands on that tile; after it, it holds no
 	// claim and carries exactly its supply, a MakingOff or Scoffing one has a destination (a Scoffing one stands on it), and a Stalled one, which has given its plan up, has none.
@@ -1044,8 +1121,8 @@ public static class GoblinTasks
 			return null;
 		}
 
-		if (!(partner >= 0 && partner < s.GoblinCount && partner != g))
-			return $"Goblin {g} is {task} with fight partner {partner}, which is not another goblin.";
+		if (!(partner >= 0 && partner < s.GoblinCount && partner != g && !s.IsDead(partner)))
+			return $"Goblin {g} is {task} with fight partner {partner}, which is not another living goblin.";
 		var length = task switch
 		{
 			GoblinTask.Pursuing => ChaosRules.PursuitTicks,

@@ -4,7 +4,7 @@ namespace Goblins.Sim;
 public sealed partial class JobSystem
 {
 	// Per goblin, scratch for target choice: whether it is eligible to be set upon.
-	readonly bool[] _eligible = new bool[SimState.MaxGoblins];
+	bool[] _eligible = [];
 
 	// A fight stage ends on the tick its clock reaches 0: a pursuit that found no one, a scuffle that ran its course, a rest that is over. A scuffle is ended
 	// from its instigator, which ends it for the victim too, so the victim's own turn here is a no-op. Needs come first: a Craving that can be met, or a Collapse,
@@ -53,11 +53,13 @@ public sealed partial class JobSystem
 	{
 		target = -1;
 		var z = s.GoblinZ[instigator];
+		if (_eligible.Length != s.GoblinCapacity)
+			_eligible = new bool[s.GoblinCapacity];
 		// Judged first, because the legal-drop search borrows the goal list that the path search below needs.
 		var any = false;
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
-			_eligible[g] = g != instigator && s.GoblinZ[g] == z && CanBeSetUpon(s, g, out _);
+			_eligible[g] = g != instigator && !s.IsDead(g) && s.GoblinZ[g] == z && CanBeSetUpon(s, g, out _);
 			any |= _eligible[g];
 		}
 		if (!any)

@@ -42,3 +42,11 @@ fi
 # Lays the real Main scene out at fixed viewport sizes and drives it with viewport input events; geometry needs no renderer.
 echo "== inspector layout checks"
 "$GODOT" --headless --path "$ROOT/game" res://tests/InspectorLayoutChecks.tscn
+
+# Health and death as the player sees them: the summary, the Inspector, the Health bar and no sign of the dead. Pixel checks need a display.
+echo "== health checks"
+if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+	"$GODOT" --path "$ROOT/game" res://tests/HealthChecks.tscn
+else
+	"$GODOT" --headless --path "$ROOT/game" res://tests/HealthChecks.tscn
+fi

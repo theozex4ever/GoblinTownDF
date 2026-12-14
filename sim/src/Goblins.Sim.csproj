@@ -6,4 +6,7 @@
     <RootNamespace>Goblins.Sim</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Goblins.Sim.Tests" />
+  </ItemGroup>
 </Project>

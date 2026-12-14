@@ -3,7 +3,7 @@ using Goblins.Sim;
 
 namespace AThousandGoblinsDeep;
 
-/// <summary>Draws the <see cref="WarrenSummary"/>: a stored and loose count per material, then the goblins by state.</summary>
+/// <summary>Draws the <see cref="WarrenSummary"/>: a stored and loose count per material, then the goblins by state and the dead.</summary>
 public partial class SummaryPanel : VBoxContainer
 {
 	static readonly Goblins.Sim.Material[] Shown =
@@ -14,6 +14,8 @@ public partial class SummaryPanel : VBoxContainer
 	readonly Label _goblins;
 	readonly Label[] _states = new Label[4];
 	readonly Label _starving;
+	/// <summary>The line counting the dead, hidden while there are none.</summary>
+	public Label DeadLine { get; }
 
 	public SummaryPanel()
 	{
@@ -51,6 +53,9 @@ public partial class SummaryPanel : VBoxContainer
 			_states[i] = Number();
 			states.AddChild(_states[i]);
 		}
+		DeadLine = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);
+		DeadLine.Visible = false;
+		AddChild(DeadLine);
 		// Wrapped, so a long line grows the panel down, never sideways into the map.
 		_starving = UiTheme.Text("", wrap: true);
 		_starving.AddThemeColorOverride("font_color", UiTheme.WarningColor);
@@ -79,6 +84,8 @@ public partial class SummaryPanel : VBoxContainer
 		SetCount(_states[1], summary.Idle);
 		SetCount(_states[2], summary.Craving);
 		SetCount(_states[3], summary.Asleep);
+		DeadLine.Text = summary.Dead > 0 ? $"{summary.Dead} dead, and not pulling their weight." : "";
+		DeadLine.Visible = summary.Dead > 0;
 		_starving.Text = summary.Starving > 0 ? $"{summary.Starving} Starving, and very dignified about it." : "";
 		_starving.Visible = summary.Starving > 0;
 	}

@@ -96,7 +96,7 @@ public partial class CarryDrawChecks : Node
 	static void LayoutChecks()
 	{
 		var marker = new Rect2(3, 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6);
-		for (var carriers = 1; carriers <= SimState.MaxGoblins; carriers++)
+		for (var carriers = 1; carriers <= SimState.InitialGoblinCapacity; carriers++)
 		{
 			var rects = new Rect2[carriers];
 			for (var slot = 0; slot < carriers; slot++)
@@ -260,7 +260,7 @@ public partial class CarryDrawChecks : Node
 			ExpectMaterial(waiting, WarrenView.LooseSquare(tile, (int)material - 1), material, "Waiting resource lost its shape.", waiting: true, background: background);
 		}
 		// The smallest carrier slots deliberately retain solid material colours.
-		s.GoblinCount = SimState.MaxGoblins;
+		s.GoblinCount = SimState.InitialGoblinCapacity;
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
 			(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]) = (10, 10, 0);
