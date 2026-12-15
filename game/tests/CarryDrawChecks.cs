@@ -15,30 +15,8 @@ namespace AThousandGoblinsDeep;
 public partial class CarryDrawChecks : Node
 {
 	static readonly Material[] Materials = Enum.GetValues<Material>()[1..];
-	static Image? _gruntSprite;
-	static readonly Dictionary<string, Image> TerrainImages = [];
-
-	static Color TerrainPixel(string name, int x, int y, bool transpose = false)
-	{
-		if (!TerrainImages.TryGetValue(name, out var image))
-			TerrainImages[name] = image = GD.Load<Texture2D>($"res://art/terrain/{name}.png").GetImage();
-		var px = (int)((x + 0.5f) * image.GetWidth() / WarrenView.CellSize);
-		var py = (int)((y + 0.5f) * image.GetHeight() / WarrenView.CellSize);
-		return transpose ? image.GetPixel(py, px) : image.GetPixel(px, py);
-	}
-
-	// The authored PNG is the reference for the rendered sprite, including transparent pixels that leave the floor visible.
-	// x and y are within the goblin's tile; a Brute's sprite is drawn 3 px past each side of it.
-	static Color SpritePixel(int x, int y, bool starving = false, bool brute = false)
-	{
-		var sprite = _gruntSprite ??= GD.Load<Texture2D>("res://art/goblins/grunt-idle.png").GetImage();
-		var grow = brute ? 3 : 0;
-		var pixel = sprite.GetPixel((int)((x + grow + 0.5f) * sprite.GetWidth() / (WarrenView.CellSize + 2 * grow)),
-			(int)((y + grow + 0.5f) * sprite.GetHeight() / (WarrenView.CellSize + 2 * grow)));
-		if (pixel.A == 0)
-			return TerrainPixel("surface", x, y);
-		return starving ? pixel * WarrenView.StarvingGoblinColor : pixel;
-	}
+	// What a terrain atlas shows at pixel (x, y) of map cell (cx, cy) on level z, clear of any wall's edge or shadow.
+	static Color TerrainPixel(string name, int cx, int cy, int z, int x = 9, int y = 9) => ArtSampling.Terrain(name, cx, cy, z, x, y);
 
 	public override async void _Ready()
 	{
@@ -129,23 +107,44 @@ public partial class CarryDrawChecks : Node
 		var dirt = await Render(sim, viewZ: 1);
 		var stone = await Render(sim, viewZ: 2);
 		Color At(Image image, int x, int y, int px = 9, int py = 9) => image.GetPixel(x * WarrenView.CellSize + px, y * WarrenView.CellSize + py);
-		Require(IsNear(At(surface, 4, 4), TerrainPixel("surface", 9, 9)), "Surface Floor did not draw its earth-and-grass texture.");
-		Require(IsNear(At(surface, 6, 4), TerrainPixel("stone-floor", 9, 9)), "A stone Floor on the Surface ignored its material.");
-		Require(IsNear(At(dirt, 4, 4, 4, 8), TerrainPixel("dirt-solid", 4, 8, transpose: true)), "Solid dirt did not draw its coordinate-selected texture orientation.");
-		Require(IsNear(At(dirt, 10, 10), TerrainPixel("dirt-floor", 9, 9)), "Dug dirt did not draw packed-earth Floor.");
-		Require(IsNear(At(stone, 4, 4, 4, 8), TerrainPixel("stone-solid", 4, 8)), "Solid stone did not draw its rock texture.");
-		Require(IsNear(At(stone, 10, 10), TerrainPixel("stone-floor", 9, 9)), "Dug stone did not draw stone Floor.");
+		Require(IsNear(At(surface, 4, 4), TerrainPixel("surface", 4, 4, 0)), "Surface Floor did not draw its earth-and-grass texture.");
+		Require(IsNear(At(surface, 6, 4), TerrainPixel("stone-floor", 6, 4, 0)), "A stone Floor on the Surface ignored its material.");
+		Require(IsNear(At(dirt, 4, 4), TerrainPixel("dirt-solid", 4, 4, 1)), "Solid dirt did not draw its texture.");
+		Require(IsNear(At(dirt, 10, 10, 9, 12), TerrainPixel("dirt-floor", 10, 10, 1, 9, 12)), "Dug dirt did not draw packed-earth Floor.");
+		Require(IsNear(At(stone, 4, 4), TerrainPixel("stone-solid", 4, 4, 2)), "Solid stone did not draw its rock texture.");
+		Require(IsNear(At(stone, 10, 10, 9, 12), TerrainPixel("stone-floor", 10, 10, 2, 9, 12)), "Dug stone did not draw stone Floor.");
+		// Neighbouring cells show neighbouring atlas tiles, so the art runs on across every seam.
+		Require(WarrenView.AtlasRegion(4, 4, 1).Position + new Vector2(36, 0) == WarrenView.AtlasRegion(5, 4, 1).Position, "Neighbouring cells do not show neighbouring atlas tiles.");
+		var stairs = ArtSampling.Load("res://art/terrain/stairs.png");
 		foreach (var image in new[] { dirt, stone })
 		{
 			Require(IsNear(At(image, 13, 10), WarrenView.OpenAirColor), "Open air looks like walkable Floor.");
-			Require(IsNear(At(image, 11, 10, 9, 9), new Color(0.76f, 0.56f, 0.30f)), "Stairs lost their ladder rungs.");
-			Require(IsNear(At(image, 11, 10, 7, 7), WarrenView.OpenAirColor), "Stairs lost their dark opening.");
+			var cell = new Rect2(11 * WarrenView.CellSize, 10 * WarrenView.CellSize, WarrenView.CellSize, WarrenView.CellSize);
+			Require(IsNear(At(image, 11, 10, 9, 9), ArtSampling.Drawn(stairs, cell, 11 * WarrenView.CellSize + 9, 10 * WarrenView.CellSize + 9)!.Value), "Stairs lost their steps.");
 		}
-		Require(!IsNear(At(dirt, 10, 9, 9, 16), TerrainPixel("dirt-solid", 9, 16)), "The exposed Solid dirt edge has no visible lip.");
-		Require(!IsNear(At(stone, 10, 9, 9, 16), TerrainPixel("stone-solid", 9, 16, transpose: true)), "The exposed Solid stone edge has no visible lip.");
+		// A wall over a dug Floor shows its face along its foot, and casts a shadow on the Floor below; one with rock all round shows neither.
+		// The face is judged over the cell's foot strip, since any one textured pixel can match by chance.
+		float FootChange(Image image, string solid, int z, int cx = 10, int cy = 9)
+		{
+			var total = 0f;
+			for (var py = 13; py < WarrenView.CellSize; py++)
+			for (var px = 1; px < WarrenView.CellSize - 1; px++)
+			{
+				var (a, b) = (At(image, cx, cy, px, py), TerrainPixel(solid, cx, cy, z, px, py));
+				total += Mathf.Abs(a.R - b.R) + Mathf.Abs(a.G - b.G) + Mathf.Abs(a.B - b.B);
+			}
+			return total / (5 * (WarrenView.CellSize - 2));
+		}
+		Require(FootChange(dirt, "dirt-solid", 1) > 0.15f, "The Solid dirt over a Floor shows no wall face.");
+		Require(FootChange(stone, "stone-solid", 2) > 0.15f, "The Solid stone over a Floor shows no wall face.");
+		Require(FootChange(dirt, "dirt-solid", 1, 4, 4) < 0.03f, "Solid dirt with rock all round grew a wall face.");
+		Require(At(dirt, 10, 10, 9, 0).Luminance < TerrainPixel("dirt-floor", 10, 10, 1, 9, 0).Luminance - 0.02f, "The wall casts no shadow on the Floor below it.");
 		Require(SimJson.Serialize(sim) == before, "Drawing terrain changed the sim or its seeded RNG.");
-		foreach (var image in TerrainImages.Values)
-			Require(image.GetWidth() == 32 && image.GetHeight() == 32, "A terrain texture is not 32×32.");
+		foreach (var name in new[] { "surface", "dirt-floor", "dirt-solid", "stone-floor", "stone-solid" })
+		{
+			var atlas = ArtSampling.Load($"res://art/terrain/{name}.png");
+			Require(atlas.GetWidth() == 288 && atlas.GetHeight() == 288, $"The {name} atlas is not eight 36 px tiles square.");
+		}
 		var captures = OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR");
 		if (captures != "")
 		{
@@ -174,10 +173,20 @@ public partial class CarryDrawChecks : Node
 			// The starving Grunt also has its Grub pip, drawn above the sprite.
 			if (g == 1 && WarrenView.PipRect(new Rect2(3, 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6)).HasPoint(new Vector2(x, y)))
 				continue;
-			ExpectColor(image, s.GoblinX[g] * WarrenView.CellSize + x, s.GoblinY[g] * WarrenView.CellSize + y,
-				SpritePixel(x, y, starving: g == 1), $"Grunt {g}: the sprite's palette, transparency or nearest-neighbour sampling changed.");
+			var expected = ArtSampling.Goblin(s, g, x, y, starving: g == 1);
+			if (expected is not { } colour)
+				continue;
+			var (px, py) = (s.GoblinX[g] * WarrenView.CellSize + x, s.GoblinY[g] * WarrenView.CellSize + y);
+			ExpectColor(image, px, py, colour.A > 0 ? colour : TerrainPixel("surface", s.GoblinX[g], s.GoblinY[g], 0, x, y),
+				$"Grunt {g}: the sprite's palette, transparency or filtering changed.");
 		}
-		Require(_gruntSprite!.GetWidth() == 32 && _gruntSprite.GetHeight() == 32, "The Grunt source sprite is not 32×32.");
+		// Each goblin keeps the look its index picks, and neighbours in the goblin list look different.
+		Require(GoblinSprites.Of(s, 0) != GoblinSprites.Of(s, 1), "Two goblins in a row share a look.");
+		for (var look = 0; look < GoblinSprites.GruntLooks; look++)
+		{
+			var art = ArtSampling.Load($"res://art/goblins/grunt-{look + 1}.png");
+			Require(art.GetWidth() == 36 && art.GetHeight() == 36, $"Grunt look {look + 1} is not 36×36.");
+		}
 	}
 
 	// A Brute is drawn bigger than a Grunt, centred on its tile and spilling a little past it, and its bigger body hides no ring.
@@ -245,10 +254,10 @@ public partial class CarryDrawChecks : Node
 		{
 			var normal = MaterialSprites.Get(material).GetImage();
 			var grey = MaterialSprites.Get(material, waiting: true).GetImage();
-			Require(normal.GetWidth() == 16 && normal.GetHeight() == 16, $"{material} is not 16×16.");
+			Require(normal.GetWidth() == 18 && normal.GetHeight() == 18, $"{material} is not 18×18.");
 			var transparent = 0;
-			for (var y = 0; y < 16; y++)
-			for (var x = 0; x < 16; x++)
+			for (var y = 0; y < 18; y++)
+			for (var x = 0; x < 18; x++)
 			{
 				var a = normal.GetPixel(x, y);
 				var b = grey.GetPixel(x, y);
@@ -305,7 +314,7 @@ public partial class CarryDrawChecks : Node
 			var x = 4 + i * 3;
 			ExpectRoomSprite(image, x, 9, room);
 			var source = RoomSprites.Get(room).GetImage();
-			Require(source.GetWidth() == 32 && source.GetHeight() == 32, $"{room} is not 32×32.");
+			Require(source.GetWidth() == 36 && source.GetHeight() == 36, $"{room} is not 36×36.");
 			Require(source.GetPixel(0, 0).A == 0, $"{room} has no transparent margin.");
 			// No neighbour receives a fixture, even beside a painted tile.
 			for (var py = 0; py < WarrenView.CellSize; py++)
@@ -322,13 +331,11 @@ public partial class CarryDrawChecks : Node
 		// A working goblin and its Need pip remain above the fixture, including its transparent edges.
 		(s.GoblinX[0], s.GoblinY[0], s.GoblinGrub[0]) = (16, 9, 20);
 		var occupied = await Render(sim, viewZ: 1);
-		using var grunt = GD.Load<Texture2D>("res://art/goblins/grunt-idle.png").GetImage();
 		var marker = new Rect2(3, 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6);
 		for (var y = 1; y < WarrenView.CellSize - 1; y++)
 		for (var x = 1; x < WarrenView.CellSize - 1; x++)
 		{
-			if (WarrenView.PipRect(marker).HasPoint(new Vector2(x, y))) continue;
-			var pixel = grunt.GetPixel((int)((x + 0.5f) * 32 / WarrenView.CellSize), (int)((y + 0.5f) * 32 / WarrenView.CellSize));
+			if (WarrenView.PipRect(marker).HasPoint(new Vector2(x, y)) || ArtSampling.Goblin(s, 0, x, y) is not { } pixel) continue;
 			var px = 16 * WarrenView.CellSize + x;
 			var py = 9 * WarrenView.CellSize + y;
 			ExpectColor(occupied, px, py, pixel.A == 0 ? image.GetPixel(px, py) : pixel, "A Room fixture covered its goblin or its transparent edge.");
@@ -346,6 +353,7 @@ public partial class CarryDrawChecks : Node
 	static void ExpectRoomSprite(Image actual, int tileX, int tileY, RoomKind room, bool waiting = false)
 	{
 		using var source = GD.Load<Texture2D>($"res://art/rooms/{RoomSprites.FileName(room)}.png").GetImage();
+		source.Decompress();
 		if (waiting) source.AdjustBcs(0.8f, 1, 0);
 		var opaque = 0;
 		for (var y = 0; y < WarrenView.CellSize; y++)
@@ -354,24 +362,26 @@ public partial class CarryDrawChecks : Node
 			// A Brewery's loose Grog in the waiting/ready scenario draws above its fixture.
 			if (room == RoomKind.Brewery && WarrenView.LooseSquare(new Rect2(0, 0, WarrenView.CellSize, WarrenView.CellSize), (int)Material.Grog - 1).HasPoint(new Vector2(x, y)))
 				continue;
-			var pixel = source.GetPixel((int)((x + 0.5f) * 32 / WarrenView.CellSize), (int)((y + 0.5f) * 32 / WarrenView.CellSize));
-			if (pixel.A < 0.99f) continue;
+			var cell = new Rect2(tileX * WarrenView.CellSize, tileY * WarrenView.CellSize, WarrenView.CellSize, WarrenView.CellSize);
+			if (ArtSampling.Drawn(source, cell, tileX * WarrenView.CellSize + x, tileY * WarrenView.CellSize + y) is not { A: > 0.99f } pixel) continue;
 			opaque++;
 			ExpectColor(actual, tileX * WarrenView.CellSize + x, tileY * WarrenView.CellSize + y, pixel, $"{room} has the wrong sprite or waiting palette.");
 		}
 		Require(opaque > 20, $"{room} has too few visible fixture pixels.");
 	}
 
-	static void ExpectRoomFloor(Image image, int tileX, int tileY, RoomKind room, string terrain, Color tint)
+	static void ExpectRoomFloor(Image image, int tileX, int tileY, int z, RoomKind room, string terrain, Color tint)
 	{
 		using var source = RoomSprites.Get(room).GetImage();
-		// Read exposed Floor below the fixture and away from all five loose-item slots.
+		source.Decompress();
+		var cell = new Rect2(tileX * WarrenView.CellSize, tileY * WarrenView.CellSize, WarrenView.CellSize, WarrenView.CellSize);
+		// Read exposed Floor below the fixture, away from all five loose-item slots and from any wall's shadow.
 		for (var y = 12; y < WarrenView.CellSize - 1; y++)
-		for (var x = 1; x < WarrenView.CellSize - 1; x++)
+		for (var x = 3; x < WarrenView.CellSize - 1; x++)
 		{
-			if (source.GetPixel((int)((x + 0.5f) * 32 / WarrenView.CellSize), (int)((y + 0.5f) * 32 / WarrenView.CellSize)).A != 0)
+			if (ArtSampling.Drawn(source, cell, (int)cell.Position.X + x, (int)cell.Position.Y + y) is not { A: < 0.01f })
 				continue;
-			var floor = TerrainPixel(terrain, x, y);
+			var floor = TerrainPixel(terrain, tileX, tileY, z, x, y);
 			var tinted = floor * (1 - tint.A) + tint * tint.A;
 			ExpectColor(image, tileX * WarrenView.CellSize + x, tileY * WarrenView.CellSize + y, new Color(tinted.R, tinted.G, tinted.B), $"{room} lost its Floor tint.");
 			return;
@@ -389,7 +399,7 @@ public partial class CarryDrawChecks : Node
 		var image = await Render(sim);
 		var square = Square(s, 0, slot: 0, carriers: 1);
 		ExpectMaterial(image, CarryRect(s, 0, 0, 1), Material.Dirt, "A carrier's item was covered by a body on its tile.");
-		ExpectColor(image, square.X, square.Y - 5, SpritePixel(9, 4), "The goblin body was not drawn around the square.");
+		ExpectColor(image, square.X, square.Y - 5, ArtSampling.Body(s, 2, 9, 4), "The goblin body was not drawn around the square.");
 	}
 
 	// Every goblin carries on one tile: each slot shows its goblin's material, inside the marker, and the tiles around stay clean.
@@ -498,8 +508,8 @@ public partial class CarryDrawChecks : Node
 		sim.RecheckReachability();
 		var image = await Render(sim);
 
-		var floor = TerrainPixel("surface", 9, 9);
-		ExpectRoomFloor(image, 10, 10, RoomKind.GrubPit, "surface", WarrenView.GrubPitTint);
+		var floor = TerrainPixel("surface", 12, 10, 0);
+		ExpectRoomFloor(image, 10, 10, 0, RoomKind.GrubPit, "surface", WarrenView.GrubPitTint);
 		ExpectColor(image, 12 * WarrenView.CellSize + 9, 10 * WarrenView.CellSize + 9, floor, "A tile beside the Grub Pit is tinted.");
 		var square = WarrenView.LooseSquare(new Rect2(11 * WarrenView.CellSize, 10 * WarrenView.CellSize, WarrenView.CellSize, WarrenView.CellSize), (int)Material.Grub - 1);
 		ExpectMaterial(image, square, Material.Grub, "The Grub loose on a Grub Pit is hidden by its tint.");
@@ -522,8 +532,8 @@ public partial class CarryDrawChecks : Node
 		var image = await Render(sim, viewZ: 1);
 
 		Require(!IsNear(WarrenView.FungusFarmTint, WarrenView.GrubPitTint), "The Fungus Farm and Grub Pit tints are the same.");
-		var floor = TerrainPixel("dirt-floor", 9, 9);
-		ExpectRoomFloor(image, 10, 10, RoomKind.FungusFarm, "dirt-floor", WarrenView.FungusFarmTint);
+		var floor = TerrainPixel("dirt-floor", 12, 10, 1);
+		ExpectRoomFloor(image, 10, 10, 1, RoomKind.FungusFarm, "dirt-floor", WarrenView.FungusFarmTint);
 		ExpectColor(image, 12 * WarrenView.CellSize + 9, 10 * WarrenView.CellSize + 9, floor, "A tile beside the Fungus Farm is tinted.");
 		var square = WarrenView.LooseSquare(new Rect2(11 * WarrenView.CellSize, 10 * WarrenView.CellSize, WarrenView.CellSize, WarrenView.CellSize), (int)Material.Fungus - 1);
 		ExpectMaterial(image, square, Material.Fungus, "The Fungus loose on a Fungus Farm is hidden by its tint.");
@@ -546,15 +556,15 @@ public partial class CarryDrawChecks : Node
 		s.AddItems(s.TileIndex(10, 10, 0), Material.Grog, 1);
 		sim.RecheckReachability();
 		var waiting = await Render(sim);
-		ExpectRoomFloor(waiting, 10, 10, RoomKind.Brewery, "surface", WarrenView.WaitingBreweryTint);
+		ExpectRoomFloor(waiting, 10, 10, 0, RoomKind.Brewery, "surface", WarrenView.WaitingBreweryTint);
 		ExpectRoomSprite(waiting, 10, 10, RoomKind.Brewery, waiting: true);
 		ExpectMaterial(waiting, loose, Material.Grog, "Waiting Grog lost its grey sprite.", waiting: true);
 
 		sim.Apply(new PaintPile(0, 20, 20, 20, 20));
 		var ready = await Render(sim);
-		ExpectRoomFloor(ready, 10, 10, RoomKind.Brewery, "surface", WarrenView.BreweryTint);
+		ExpectRoomFloor(ready, 10, 10, 0, RoomKind.Brewery, "surface", WarrenView.BreweryTint);
 		ExpectRoomSprite(ready, 10, 10, RoomKind.Brewery);
-		ExpectColor(ready, 12 * cell + 9, 10 * cell + 9, TerrainPixel("surface", 9, 9), "A tile beside the Brewery is tinted.");
+		ExpectColor(ready, 12 * cell + 9, 10 * cell + 9, TerrainPixel("surface", 12, 10, 0), "A tile beside the Brewery is tinted.");
 		ExpectMaterial(ready, loose, Material.Grog, "The Grog loose on a Brewery is hidden by its tint.");
 	}
 
@@ -574,8 +584,8 @@ public partial class CarryDrawChecks : Node
 		(s.GoblinGrub[4], s.GoblinGrog[4], s.GoblinSleep[4]) = (25, 25, 10);
 		var image = await Render(sim);
 
-		var floor = TerrainPixel("surface", 9, 9);
-		ExpectRoomFloor(image, 10, 10, RoomKind.SleepingHeap, "surface", WarrenView.SleepingHeapTint);
+		var floor = TerrainPixel("surface", 11, 10, 0);
+		ExpectRoomFloor(image, 10, 10, 0, RoomKind.SleepingHeap, "surface", WarrenView.SleepingHeapTint);
 		ExpectColor(image, 11 * WarrenView.CellSize + 9, 10 * WarrenView.CellSize + 9, floor, "A tile beside the Heap is tinted.");
 
 		Rect2 Marker(int g) => new(s.GoblinX[g] * WarrenView.CellSize + 3, s.GoblinY[g] * WarrenView.CellSize + 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6);
@@ -594,7 +604,7 @@ public partial class CarryDrawChecks : Node
 		Require(HasZzz(0), "A sleeping goblin has no \"zzz\".");
 		Require(HasZzz(1), "A goblin asleep and craving Sleep has no \"zzz\".");
 		Require(!HasZzz(2) && !HasZzz(3), "An awake goblin wears \"zzz\".");
-		Require(IsNear(PipAt(0), SpritePixel(14, 4)), "A sleeping goblin with a comfortable meter has a pip.");
+		Require(IsNear(PipAt(0), ArtSampling.Body(s, 0, 14, 4)), "A sleeping goblin with a comfortable meter has a pip.");
 		Require(IsNear(PipAt(1), WarrenView.NeedColor(Need.Sleep)), "A goblin craving Sleep in its sleep has no Sleep pip over its \"zzz\".");
 		Require(IsNear(PipAt(3), WarrenView.NeedColor(Need.Sleep)), "A goblin craving Sleep has no Sleep pip.");
 		Require(IsNear(PipAt(2), WarrenView.NeedColor(Need.Grub)), "On a three-way tie the pip should be Grub's.");
@@ -631,7 +641,7 @@ public partial class CarryDrawChecks : Node
 
 		Require(IsNear(Band(0), WarrenView.ShirkColor), "A shirking goblin has no band across its body.");
 		Require(IsNear(Ring(0), WarrenView.ShirkColor), "A shirking goblin has no ring round it.");
-		Require(IsNear(Band(1), SpritePixel(9, 9)) && !IsNear(Ring(1), WarrenView.ShirkColor), "A goblin that is not shirking wears the shirk marks.");
+		Require(IsNear(Band(1), ArtSampling.Body(s, 1, 9, 9)) && !IsNear(Ring(1), WarrenView.ShirkColor), "A goblin that is not shirking wears the shirk marks.");
 		var pip = WarrenView.PipRect(Marker(2)).GetCenter();
 		Require(IsNear(image.GetPixel((int)pip.X, (int)pip.Y), WarrenView.NeedColor(Need.Grub)), "A shirking goblin that craves Grub has lost its pip.");
 		Require(IsNear(Band(2), WarrenView.ShirkColor), "A shirking goblin that craves has lost its band.");
@@ -678,11 +688,11 @@ public partial class CarryDrawChecks : Node
 		Color Centre(int g) => image.GetPixel((int)Marker(g).GetCenter().X, (int)Marker(g).GetCenter().Y);
 
 		Require(IsNear(Ring(0), WarrenView.FightColor), "A pursuing goblin has no fight ring.");
-		Require(IsNear(Centre(0), SpritePixel(9, 9)), "A pursuing goblin wears the scuffle cross.");
+		Require(IsNear(Centre(0), ArtSampling.Body(s, 0, 9, 9)), "A pursuing goblin wears the scuffle cross.");
 		Require(IsNear(Ring(2), WarrenView.FightColor) && IsNear(Ring(3), WarrenView.FightColor), "A scuffling goblin or its victim has no fight ring.");
 		Require(IsNear(Centre(2), WarrenView.FightColor) && IsNear(Centre(3), WarrenView.FightColor), "A scuffling goblin or its victim has no cross over its body.");
 		Require(IsNear(Ring(4), WarrenView.FightRestColor) && IsNear(Ring(5), WarrenView.FightRestColor), "A recovering goblin has no banked-down ring.");
-		Require(IsNear(Centre(4), SpritePixel(9, 9)), "A recovering goblin wears the scuffle cross.");
+		Require(IsNear(Centre(4), ArtSampling.Body(s, 4, 9, 9)), "A recovering goblin wears the scuffle cross.");
 		Require(!IsNear(Ring(1), WarrenView.FightColor), "The target of a pursuit wears a fight ring before contact.");
 		Require(!IsNear(Ring(6), WarrenView.FightColor) && !IsNear(Ring(6), WarrenView.FightRestColor), "A goblin in no fight wears a fight ring.");
 		var pip = WarrenView.PipRect(Marker(2)).GetCenter();
@@ -734,7 +744,7 @@ public partial class CarryDrawChecks : Node
 
 		foreach (var thief in new[] { 0, 1, 2 })
 			Require(IsNear(Ring(thief), WarrenView.ThiefColor) && IsNear(Mask(thief), WarrenView.ThiefColor), $"Thief {thief} has lost its ring or mask.");
-		Require(IsNear(Centre(0), SpritePixel(9, 9)), "A thief with nothing yet in hand has something over its body.");
+		Require(IsNear(Centre(0), ArtSampling.Body(s, 0, 9, 9)), "A thief with nothing yet in hand has something over its body.");
 		ExpectMaterial(image, CarryRect(s, 1, 0, 1), Material.Grub, "A thief making off with Grub does not show the Grub.");
 		ExpectMaterial(image, CarryRect(s, 2, 0, 1), Material.Grog, "A thief making off with Grog does not show the Grog.");
 		var pip = WarrenView.PipRect(Marker(2)).GetCenter();
@@ -796,7 +806,7 @@ public partial class CarryDrawChecks : Node
 			Require(new Rect2(0, 0, image.GetWidth(), image.GetHeight()).Encloses(rect), $"{where}: the icon {rect} leaves the map.");
 			ExpectIcon(image, rect, kind, where);
 			var marker = new Rect2(s.GoblinX[0] * WarrenView.CellSize + 3, s.GoblinY[0] * WarrenView.CellSize + 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6);
-			ExpectColor(image, (int)marker.GetCenter().X, (int)marker.GetCenter().Y, SpritePixel(9, 9), $"{where}: the goblin's body is covered.");
+			ExpectColor(image, (int)marker.GetCenter().X, (int)marker.GetCenter().Y, ArtSampling.Body(s, 0, 9, 9), $"{where}: the goblin's body is covered.");
 		}
 	}
 
@@ -844,7 +854,7 @@ public partial class CarryDrawChecks : Node
 			ExpectMaterial(image, CarryRect(s, 0, 0, 1), Material.Dirt, $"{when}: the carried item is covered.");
 			ExpectColor(image, (int)WarrenView.PipRect(Marker(0)).GetCenter().X, (int)WarrenView.PipRect(Marker(0)).GetCenter().Y, WarrenView.NeedColor(Need.Grub), $"{when}: the Grub pip is covered.");
 			ExpectColor(image, (int)WarrenView.PipRect(Marker(1)).GetCenter().X, (int)WarrenView.PipRect(Marker(1)).GetCenter().Y, WarrenView.NeedColor(Need.Grog), $"{when}: the neighbour's Grog pip is covered.");
-			ExpectColor(image, (int)Marker(0).GetCenter().X, (int)Marker(0).Position.Y + 1, SpritePixel(9, 4), $"{when}: a body is covered.");
+			ExpectColor(image, (int)Marker(0).GetCenter().X, (int)Marker(0).Position.Y + 1, ArtSampling.Body(s, 0, 9, 4), $"{when}: a body is covered.");
 		}
 
 		ExpectCues(await Render(sim, icons: board), "With icons");
@@ -901,25 +911,26 @@ public partial class CarryDrawChecks : Node
 		GoblinTasks.FinishPickUp(s, 3, Material.Dirt);
 		var image = await Render(sim);
 
-		Color Body(int g) => image.GetPixel(s.GoblinX[g] * WarrenView.CellSize + 5, s.GoblinY[g] * WarrenView.CellSize + 13);
+		Color Body(int g) => image.GetPixel(s.GoblinX[g] * WarrenView.CellSize + 8, s.GoblinY[g] * WarrenView.CellSize + 13);
+		Color Art(int g, bool starving = false) => ArtSampling.Body(s, g, 8, 13, starving);
 		Vector2I Pip(int g)
 		{
 			var marker = new Rect2(s.GoblinX[g] * WarrenView.CellSize + 3, s.GoblinY[g] * WarrenView.CellSize + 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6);
 			return (Vector2I)WarrenView.PipRect(marker).GetCenter();
 		}
 
-		Require(IsNear(Body(0), SpritePixel(5, 13)), "A craving goblin's sprite should keep its colours.");
+		Require(IsNear(Body(0), Art(0)), "A craving goblin's sprite should keep its colours.");
 		ExpectColor(image, Pip(0).X, Pip(0).Y, WarrenView.MaterialColor(Material.Grub), "A goblin craving Grub has no Grub pip.");
 		ExpectColor(image, Pip(1).X, Pip(1).Y, WarrenView.MaterialColor(Material.Grog), "A goblin craving Grog has no Grog pip.");
-		Require(IsNear(Body(1), SpritePixel(5, 13)), "A goblin craving Grog should keep its sprite colours.");
+		Require(IsNear(Body(1), Art(1)), "A goblin craving Grog should keep its sprite colours.");
 		ExpectColor(image, Pip(2).X, Pip(2).Y, WarrenView.MaterialColor(Material.Grog), "With the lower Grog meter, the pip should be Grog's.");
 		ExpectColor(image, Pip(5).X, Pip(5).Y, WarrenView.MaterialColor(Material.Grub), "On a tie the pip should be Grub's.");
-		Require(IsNear(Body(3), SpritePixel(5, 13, starving: true)), "A Starving goblin's body is not tinted.");
+		Require(IsNear(Body(3), Art(3, starving: true)), "A Starving goblin's body is not tinted.");
 		ExpectColor(image, Pip(3).X, Pip(3).Y, WarrenView.MaterialColor(Material.Grub), "A Starving goblin has no Grub pip.");
 		ExpectMaterial(image, CarryRect(s, 3, 0, 1), Material.Dirt, "The pip covered the Starving carrier's item.");
-		Require(IsNear(Body(4), SpritePixel(5, 13)), "A fed goblin's sprite should keep its colours.");
-		ExpectColor(image, Pip(4).X, Pip(4).Y, SpritePixel(14, 4), "A fed goblin has a pip.");
-		Require(IsNear(Body(6), SpritePixel(5, 13, brute: true)), "Grog at 0 should not tint the goblin.");
+		Require(IsNear(Body(4), Art(4)), "A fed goblin's sprite should keep its colours.");
+		ExpectColor(image, Pip(4).X, Pip(4).Y, ArtSampling.Body(s, 4, 14, 4), "A fed goblin has a pip.");
+		Require(IsNear(Body(6), Art(6)), "Grog at 0 should not tint the goblin.");
 		ExpectColor(image, Pip(6).X, Pip(6).Y, WarrenView.MaterialColor(Material.Grog), "A goblin with Grog at 0 has no Grog pip.");
 	}
 
@@ -1000,6 +1011,7 @@ public partial class CarryDrawChecks : Node
 	static void ExpectMaterial(Image actual, Rect2 rect, Material material, string message, bool waiting = false, Image? background = null)
 	{
 		var sprite = GD.Load<Texture2D>($"res://art/materials/{material.ToString().ToLowerInvariant()}.png").GetImage();
+		sprite.Decompress();
 		if (waiting)
 			sprite.AdjustBcs(0.8f, 1, 0);
 		var opaque = 0;
@@ -1014,23 +1026,18 @@ public partial class CarryDrawChecks : Node
 				opaque++;
 				continue;
 			}
-			var sx = (x + 0.5f) * sprite.GetWidth() / rect.Size.X;
-			var sy = (y + 0.5f) * sprite.GetHeight() / rect.Size.Y;
-			// Downsampling 16 to 6 lands some samples exactly on texel boundaries. GPU rounding may select either neighbour.
-			var minX = Math.Max(0, (int)(sx - 0.0001f));
-			var minY = Math.Max(0, (int)(sy - 0.0001f));
-			var matched = false;
-			for (var iy = minY; iy <= (int)sy && !matched; iy++)
-			for (var ix = minX; ix <= (int)sx && !matched; ix++)
+			// The filter blends neighbouring texels; where it mixes clear and opaque ones the result rests on import details, so only
+			// pixels the art fills or leaves clear are judged.
+			var matched = true;
+			switch (ArtSampling.Drawn(sprite, rect, px, py))
 			{
-				var color = sprite.GetPixel(ix, iy);
-				if (color.A > 0.99f && IsNear(actual.GetPixel(px, py), color))
-				{
-					matched = true;
+				case { A: > 0.99f } colour:
+					matched = IsNear(actual.GetPixel(px, py), colour);
 					opaque++;
-				}
-				else if (color.A == 0 && (background == null || IsNear(actual.GetPixel(px, py), background.GetPixel(px, py))))
-					matched = true;
+					break;
+				case { A: < 0.01f }:
+					matched = background == null || IsNear(actual.GetPixel(px, py), background.GetPixel(px, py));
+					break;
 			}
 			Require(matched, $"{message} {material} pixel ({px}, {py}) differs from the sprite: {actual.GetPixel(px, py)}.");
 		}

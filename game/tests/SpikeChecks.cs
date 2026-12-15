@@ -150,12 +150,28 @@ public partial class SpikeChecks : Node
 		var image = await Render(sim);
 		Require(SimJson.Serialize(sim) == before, "Drawing Spikes changed the sim.");
 
-		// A tip, the foot of a point and the outline of the tile.
-		Color Tip(Image shot, int x) => shot.GetPixel(x * WarrenView.CellSize + 8, 4 * WarrenView.CellSize + 3);
-		Color Foot(Image shot, int x) => shot.GetPixel(x * WarrenView.CellSize + 8, 4 * WarrenView.CellSize + 11);
+		// Whether a tile shows a Spike's art: nine in ten of the pixels the art fills, inside the Designation outline's reach.
+		bool Shows(Image shot, int x, string file)
+		{
+			var art = ArtSampling.Load(file);
+			var cell = new Rect2(x * WarrenView.CellSize, 4 * WarrenView.CellSize, WarrenView.CellSize, WarrenView.CellSize);
+			var (filled, matched) = (0, 0);
+			for (var py = 3; py < WarrenView.CellSize - 3; py++)
+			for (var px = 3; px < WarrenView.CellSize - 3; px++)
+			{
+				var (ax, ay) = ((int)cell.Position.X + px, (int)cell.Position.Y + py);
+				if (ArtSampling.Drawn(art, cell, ax, ay) is not { A: > 0.99f } colour)
+					continue;
+				filled++;
+				if (IsNear(shot.GetPixel(ax, ay), colour))
+					matched++;
+			}
+			return filled > 20 && matched * 10 >= filled * 9;
+		}
 		Color Outline(Image shot, int x) => shot.GetPixel(x * WarrenView.CellSize + 1, 4 * WarrenView.CellSize + 9);
-		Require(IsNear(Tip(image, 6), Colors.White), "An armed Spike has no bright points.");
-		Require(!IsNear(Tip(image, 8), Colors.White) && !IsNear(Foot(image, 8), Foot(image, 6)), "A spent Spike looks like an armed one.");
+		const string armed = "res://art/traps/spike-armed.png", spent = "res://art/traps/spike-spent.png";
+		Require(Shows(image, 6, armed), "An armed Spike does not show its stakes.");
+		Require(Shows(image, 8, spent) && !Shows(image, 8, armed), "A spent Spike looks like an armed one.");
 		Require(IsNear(Outline(image, 4), WarrenView.DesignationColor), "A marked Spike has no Designation outline.");
 		Require(!IsNear(Outline(image, 6), WarrenView.DesignationColor), "An armed Spike wears the Designation outline.");
 

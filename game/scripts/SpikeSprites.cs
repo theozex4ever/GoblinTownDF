@@ -4,65 +4,20 @@ using Goblins.Sim;
 namespace AThousandGoblinsDeep;
 
 /// <summary>
-/// The Spike on the map, the Trap Tool and the colour key: placeholder art drawn from pixel maps. Armed is three bright points, Spent is
-/// bent rusty stubs, and a Spike that is only designated is a faint yellow ghost of the armed one, grey while its Job waits.
+/// The Spike on the map, the Trap Tool and the colour key. Armed is sharpened stone stakes in a pit, Spent is snapped, bloodied stubs, and a
+/// Spike that is only designated is a faint yellow ghost of the armed one, grey while its Job waits.
 /// </summary>
 internal static class SpikeSprites
 {
-	public const int Size = 16;
-
-	static readonly Color SteelColor = new(0.86f, 0.90f, 0.95f);
-	static readonly Color TipColor = Colors.White;
-	static readonly Color RustColor = new(0.52f, 0.20f, 0.12f);
-	static readonly Color EdgeColor = new(0.10f, 0.09f, 0.08f);
-
-	// 'W' is a tip, '#' the body; every other pixel is clear. Both are Size square.
-	static readonly string[] Points =
-	[
-		"................",
-		"................",
-		".......WW.......",
-		".......##.......",
-		"......####......",
-		"..WW..####..WW..",
-		"..##..####..##..",
-		".####.####.####.",
-		".####.####.####.",
-		".####.####.####.",
-		"################",
-		"################",
-		"................",
-		"................",
-		"................",
-		"................",
-	];
-
-	static readonly string[] Stubs =
-	[
-		"................",
-		"................",
-		"................",
-		"................",
-		"................",
-		"................",
-		"................",
-		".#...........#..",
-		".##......##.##..",
-		"..##..#..##.##..",
-		"################",
-		"################",
-		"................",
-		"................",
-		"................",
-		"................",
-	];
+	/// <summary>The size a Spike is drawn on the map: its whole tile.</summary>
+	public const int Size = WarrenView.CellSize;
 
 	static Texture2D? _armed, _spent, _marked, _waiting;
 
-	public static Texture2D Armed => _armed ??= Build(Points, SteelColor, TipColor, EdgeColor);
-	public static Texture2D Spent => _spent ??= Build(Stubs, RustColor, RustColor, EdgeColor);
-	public static Texture2D Marked => _marked ??= Build(Points, new Color(WarrenView.DesignationColor, 0.55f), new Color(WarrenView.DesignationColor, 0.8f), null);
-	public static Texture2D Waiting => _waiting ??= Build(Points, new Color(WarrenView.UnreachableColor, 0.6f), new Color(WarrenView.UnreachableColor, 0.85f), null);
+	public static Texture2D Armed => _armed ??= GD.Load<Texture2D>("res://art/traps/spike-armed.png");
+	public static Texture2D Spent => _spent ??= GD.Load<Texture2D>("res://art/traps/spike-spent.png");
+	public static Texture2D Marked => _marked ??= Ghost(WarrenView.DesignationColor, 0.75f);
+	public static Texture2D Waiting => _waiting ??= Ghost(WarrenView.UnreachableColor, 0.8f);
 
 	public static Texture2D Of(SpikeState state, bool waiting) => state switch
 	{
@@ -71,27 +26,28 @@ internal static class SpikeSprites
 		_ => waiting ? Waiting : Marked,
 	};
 
-	/// <summary>A Spike sprite as a HUD Control.</summary>
+	/// <summary>A Spike sprite as a HUD Control, at map size.</summary>
 	public static TextureRect Icon(Texture2D sprite) => new()
 	{
 		Texture = sprite,
-		TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
-		StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+		TextureFilter = CanvasItem.TextureFilterEnum.Linear,
+		ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+		StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+		CustomMinimumSize = new Vector2(Size, Size),
 		MouseFilter = Control.MouseFilterEnum.Ignore,
 	};
 
-	// The map's pixels in their colours, ringed in edge where one is given so they stand out on light Floor.
-	static Texture2D Build(string[] map, Color body, Color tip, Color? edge)
+	// The armed Spike's stakes alone, in one colour, lightest where the art is lightest; the pit is left out so the ghost reads as a plan.
+	static Texture2D Ghost(Color colour, float opacity)
 	{
-		using var image = Image.CreateEmpty(Size, Size, false, Image.Format.Rgba8);
-		bool Inked(int x, int y) => x >= 0 && y >= 0 && x < Size && y < Size && map[y][x] != '.';
-		for (var y = 0; y < Size; y++)
-		for (var x = 0; x < Size; x++)
+		using var image = Armed.GetImage();
+		image.Decompress();
+		for (var y = 0; y < image.GetHeight(); y++)
+		for (var x = 0; x < image.GetWidth(); x++)
 		{
-			if (Inked(x, y))
-				image.SetPixel(x, y, map[y][x] == 'W' ? tip : body);
-			else if (edge is { } rim && (Inked(x - 1, y) || Inked(x + 1, y) || Inked(x, y - 1) || Inked(x, y + 1)))
-				image.SetPixel(x, y, rim);
+			var pixel = image.GetPixel(x, y);
+			var stake = pixel.A > 0 && pixel.Luminance > 0.3f;
+			image.SetPixel(x, y, stake ? new Color(colour.Lerp(Colors.White, pixel.Luminance - 0.3f), opacity) : Colors.Transparent);
 		}
 		return ImageTexture.CreateFromImage(image);
 	}

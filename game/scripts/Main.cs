@@ -313,8 +313,10 @@ public partial class Main : Node
 			return false;
 
 		var point = _view.ToLocal(button.Position);
-		var zoom = Math.Clamp(_view.Scale.X + (button.ButtonIndex == MouseButton.WheelUp ? 1 : -1), 1, 4);
+		// Zoom doubles and halves, so the art, drawn at twice the tile, always lands on whole pixels: 1×, 2× and 4×.
+		var zoom = Math.Clamp(button.ButtonIndex == MouseButton.WheelUp ? _view.Scale.X * 2 : _view.Scale.X / 2, 1, 4);
 		_view.Scale = Vector2.One * zoom;
+		_view.TextureFilter = WarrenView.FilterFor(zoom);
 		_view.Position = button.Position - _mapFrame.GlobalPosition - point * zoom;
 		_mapFrame.ClipContents = zoom > 1;
 		ClampMapPosition();
@@ -335,6 +337,7 @@ public partial class Main : Node
 		CancelSelection();
 		_panning = false;
 		_view.Scale = Vector2.One;
+		_view.TextureFilter = WarrenView.FilterFor(1);
 		_view.Position = Vector2.Zero;
 		_mapFrame.ClipContents = false;
 		_topBar.SyncZoom(1);

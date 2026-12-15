@@ -27,7 +27,8 @@ public partial class ColourKey : VBoxContainer
 		AddChild(_rows);
 		toggle.Toggled += shown => _rows.Visible = shown;
 
-		Row("A goblin", WarrenView.GoblinColor);
+		Row("A Grunt. Does the digging, eventually", Sprite(GoblinSprites.Grunt(0)));
+		Row("A Brute. Does the hitting, immediately", Sprite(GoblinSprites.Brute(0)));
 		Row("A goblin one level off", WarrenView.FaintGoblinColor);
 		Row("Starving", WarrenView.StarvingGoblinColor);
 		Row("Pip: craving Grub", WarrenView.NeedColor(Need.Grub));
@@ -44,9 +45,9 @@ public partial class ColourKey : VBoxContainer
 		Row("Ring and !!: cornered, and hitting back", WarrenView.CorneredColor, outline: true);
 		foreach (var kind in System.Enum.GetValues<EventIconKind>())
 			Row($"Icon: {EventIcons.Label(kind).ToLowerInvariant()}", EventIcons.Icon(kind));
-		Row("Hero marked K: a Knight (I summons the Party)", WarrenView.HeroColor(HeroClass.Knight));
-		Row("Hero marked R: a Rogue", WarrenView.HeroColor(HeroClass.Rogue));
-		Row("Hero marked C: a Cleric", WarrenView.HeroColor(HeroClass.Cleric));
+		Row("A Knight. Shiny, noble, rude (I summons the Party)", Sprite(HeroSprites.Of(HeroClass.Knight, 0)));
+		Row("A Rogue. Here for your Grub", Sprite(HeroSprites.Of(HeroClass.Rogue, 0)));
+		Row("A Cleric. Undoes all your good work", Sprite(HeroSprites.Of(HeroClass.Cleric, 0)));
 		Row("Bar: a Hero short of full Health. Lying flat: Downed", WarrenView.HealthBarColor);
 		Row("Ringed and sweating: a Hero fleeing, its Nerve gone", WarrenView.RoutedColor, outline: true);
 		MaterialRow();
@@ -67,6 +68,17 @@ public partial class ColourKey : VBoxContainer
 		row.AddChild(UiTheme.Text("Materials", UiTheme.MutedLabel));
 		_rows.AddChild(row);
 	}
+
+	// Map art at map size: a clean half of the 36 px sprite.
+	static TextureRect Sprite(Texture2D texture) => new()
+	{
+		Texture = texture,
+		TextureFilter = TextureFilterEnum.Linear,
+		ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+		StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+		CustomMinimumSize = new Vector2(WarrenView.CellSize, WarrenView.CellSize),
+		MouseFilter = MouseFilterEnum.Ignore,
+	};
 
 	void Row(string text, Color color, bool outline = false) => Row(text, UiTheme.Swatch(color, outline));
 
