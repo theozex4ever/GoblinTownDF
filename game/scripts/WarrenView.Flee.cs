@@ -7,9 +7,9 @@ namespace AThousandGoblinsDeep;
 public partial class WarrenView
 {
 	/// <summary>The ring and the "!" of a fleeing goblin: a pale ice, clear of the other rings.</summary>
-	public static readonly Color FleeColor = new(0.60f, 0.96f, 1.00f);
+	public static readonly Color FleeColor = new(0.62f, 0.84f, 0.88f);
 	/// <summary>The ring and the "!!" of a cornered goblin: a hot pink.</summary>
-	public static readonly Color CorneredColor = new(1.00f, 0.32f, 0.64f);
+	public static readonly Color CorneredColor = new(0.90f, 0.34f, 0.54f);
 
 	/// <summary>The ring round a goblin that is Fleeing or Cornered, or null for any other Task.</summary>
 	public static Color? FleeRingColor(GoblinTask task) => task switch

@@ -11,48 +11,48 @@ public partial class WarrenView : Node2D
 	public const int CellSize = 18;
 
 	public static readonly Color FloorColor = new(0.62f, 0.62f, 0.64f);
-	static readonly Color StoneColor = new(0.36f, 0.40f, 0.48f);
+	static readonly Color StoneColor = new(0.60f, 0.62f, 0.60f);
 	public static readonly Color OpenAirColor = new(0.07f, 0.06f, 0.055f);
-	public static readonly Color StairsColor = new(0.76f, 0.56f, 0.30f);
-	public static readonly Color DesignationColor = new(1f, 0.85f, 0.2f);
+	public static readonly Color StairsColor = new(0.66f, 0.50f, 0.30f);
+	public static readonly Color DesignationColor = new(0.90f, 0.71f, 0.26f);
 	public static readonly Color UnreachableColor = new(0.55f, 0.55f, 0.55f);
-	static readonly Color ProgressColor = new(1f, 0.85f, 0.2f, 0.55f);
+	static readonly Color ProgressColor = new(0.90f, 0.71f, 0.26f, 0.55f);
 	// A right-drag unmakes, so its box is red whatever the Tool.
-	public static readonly Color RemovalColor = new(0.92f, 0.36f, 0.28f);
+	public static readonly Color RemovalColor = new(0.82f, 0.32f, 0.24f);
 	static readonly Color HoverColor = new(1f, 1f, 1f, 0.85f);
-	public static readonly Color GoblinColor = new(0.35f, 0.75f, 0.30f);
-	public static readonly Color FaintGoblinColor = new(0.35f, 0.75f, 0.30f, 0.35f);
+	public static readonly Color GoblinColor = new(0.46f, 0.60f, 0.32f);
+	public static readonly Color FaintGoblinColor = new(0.46f, 0.60f, 0.32f, 0.35f);
 	// A Starving goblin's body, tinted from healthy green to a sickly yellow.
 	public static readonly Color StarvingGoblinColor = new(0.78f, 0.72f, 0.22f);
 	// A shirking goblin wears a lilac ring and a lilac band across its body.
-	public static readonly Color ShirkColor = new(0.80f, 0.45f, 0.95f);
+	public static readonly Color ShirkColor = new(0.70f, 0.46f, 0.80f);
 	/// <summary>The ring round a goblin in a fight, and the cross over one that is scuffling: a hot orange, clear of the lilac of a shirk.</summary>
-	public static readonly Color FightColor = new(0.98f, 0.45f, 0.12f);
+	public static readonly Color FightColor = new(0.92f, 0.45f, 0.16f);
 	/// <summary>The ring round a goblin recovering from a scuffle: the fight colour, banked down.</summary>
 	public static readonly Color FightRestColor = new(0.62f, 0.34f, 0.22f);
 	/// <summary>The ring and the mask on a goblin stealing, in any stage of a theft: a crimson clear of the lilac, the orange and the colours of Grub and Grog.</summary>
 	public static readonly Color ThiefColor = new(0.78f, 0.10f, 0.20f);
 	public const int PipSize = 4;
 	// The bar over a hurt goblin: what is left of its Health, on a dark backing as long as the whole of it.
-	public static readonly Color HealthColor = new(0.96f, 0.26f, 0.24f);
+	public static readonly Color HealthColor = new(0.82f, 0.25f, 0.21f);
 	public static readonly Color HealthBackColor = new(0.10f, 0.04f, 0.04f);
-	static readonly Color LooseDirtColor = new(0.55f, 0.36f, 0.18f);
-	static readonly Color GrubColor = new(0.93f, 0.52f, 0.48f);
-	static readonly Color FungusColor = new(0.64f, 0.42f, 0.82f);
-	static readonly Color GrogColor = new(0.18f, 0.72f, 0.74f);
+	static readonly Color LooseDirtColor = new(0.62f, 0.45f, 0.29f);
+	static readonly Color GrubColor = new(0.82f, 0.52f, 0.44f);
+	static readonly Color FungusColor = new(0.54f, 0.38f, 0.66f);
+	static readonly Color GrogColor = new(0.32f, 0.62f, 0.58f);
 	public static readonly Color WaitingHaulColor = new(0.55f, 0.55f, 0.55f);
 	// Each Room's colour for its Tool swatch and drag box; the map itself draws Rooms from their art (WarrenView.Rooms.cs).
-	public static readonly Color PileTint = new(0.70f, 0.92f, 0.55f, 0.6f);
-	public static readonly Color GrubPitTint = new(0.82f, 0.60f, 0.28f, 0.6f);
-	public static readonly Color FungusFarmTint = new(0.30f, 0.58f, 0.42f, 0.6f);
-	public static readonly Color BreweryTint = new(0.75f, 0.32f, 0.28f, 0.6f);
-	public static readonly Color SleepingHeapTint = new(0.42f, 0.48f, 0.90f, 0.6f);
-	static readonly Color SleepColor = new(0.45f, 0.52f, 0.95f);
+	public static readonly Color PileTint = new(0.60f, 0.50f, 0.36f, 0.6f);
+	public static readonly Color GrubPitTint = new(0.50f, 0.50f, 0.26f, 0.6f);
+	public static readonly Color FungusFarmTint = new(0.44f, 0.30f, 0.42f, 0.6f);
+	public static readonly Color BreweryTint = new(0.58f, 0.25f, 0.20f, 0.6f);
+	public static readonly Color SleepingHeapTint = new(0.72f, 0.60f, 0.24f, 0.6f);
+	static readonly Color SleepColor = new(0.48f, 0.54f, 0.78f);
 	// The "zzz" over a sleeping goblin.
 	public static readonly Color ZzzColor = new(0.92f, 0.96f, 1f);
 	public const int ZzzFontSize = 9;
 	// A material whose count has reached the Pile's capacity is drawn dark on a bright chip.
-	public static readonly Color FullCountChipColor = new(1f, 0.85f, 0.2f);
+	public static readonly Color FullCountChipColor = new(0.90f, 0.71f, 0.26f);
 	static readonly Color FullCountTextColor = new(0.12f, 0.10f, 0.06f);
 	public const int CountFontSize = 8;
 	public const int CarriedSize = 6;

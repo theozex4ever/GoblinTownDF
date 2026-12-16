@@ -13,9 +13,9 @@ public partial class WarrenView
 {
 	public static readonly Color HeroInkColor = new(0.07f, 0.06f, 0.055f);
 	public static readonly Color HealthBarBackColor = new(0.07f, 0.06f, 0.055f);
-	public static readonly Color HealthBarColor = new(0.92f, 0.36f, 0.28f);
+	public static readonly Color HealthBarColor = new(0.82f, 0.32f, 0.24f);
 	/// <summary>The ring and sweat of a fleeing Hero, and the Inspector's Nerve bar.</summary>
-	public static readonly Color RoutedColor = new(0.30f, 0.90f, 1.00f);
+	public static readonly Color RoutedColor = new(0.40f, 0.78f, 0.86f);
 	static readonly Color DownedTint = new(0.45f, 0.43f, 0.42f);
 	// Heroes sharing a tile stand a torso apart, so none hides another's letter; they spill into the tiles beside.
 	const int HeroSpread = 10;
@@ -25,9 +25,9 @@ public partial class WarrenView
 	/// <summary>A Hero class's colour on the map, the colour key and the Inspector.</summary>
 	public static Color HeroColor(HeroClass heroClass) => heroClass switch
 	{
-		HeroClass.Knight => new Color(0.60f, 0.72f, 0.95f),
+		HeroClass.Knight => new Color(0.50f, 0.58f, 0.74f),
 		HeroClass.Rogue => new Color(0.24f, 0.22f, 0.36f),
-		HeroClass.Cleric => new Color(0.97f, 0.91f, 0.66f),
+		HeroClass.Cleric => new Color(0.84f, 0.77f, 0.57f),
 		_ => throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "No colour for this Hero class."),
 	};
 

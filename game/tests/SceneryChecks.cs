@@ -219,8 +219,10 @@ public partial class SceneryChecks : Node
 			await Frames(4);
 
 			var mapFrame = (Control)view.GetParent();
-			var mapArea = (Control)mapFrame.GetParent();
-			var backdrop = mapArea.GetChildren().OfType<MapSurround>().Single();
+			// The frame and the still backdrop share a mount, centred in the map area.
+			var mount = (Control)mapFrame.GetParent();
+			var mapArea = (Control)mount.GetParent();
+			var backdrop = mount.GetChildren().OfType<MapSurround>().Single();
 			Require(mapArea.ClipContents, "The map area does not clip the scenery.");
 			Require(SimJson.Serialize(sim) == before, "Drawing the scenery changed the sim.");
 			await Capture(viewport, size, "1-surface-1x");

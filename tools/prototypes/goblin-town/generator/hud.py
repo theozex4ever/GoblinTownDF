@@ -385,7 +385,7 @@ ICONS = {
         "ktttttttttuk",
         "kkkkkkkkkkkk",
     ]),
-    "goblin": ({"k": K, "a": "#b7d65c", "b": "#7c9638", "c": "#4d7228", "e": "#fbc22e", "t": "#f8e0a0", "m": "#2f1f0f"}, [
+    "goblin": ({"k": K, "a": "#93a072", "b": "#68754a", "c": "#3f4a30", "e": "#d79a2b", "t": "#c9b98f", "m": "#2f1f0f"}, [
         "..................",
         "......kkkkkk......",
         ".....kaaaabbk.....",
