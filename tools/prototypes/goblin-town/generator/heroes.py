@@ -1,320 +1,199 @@
-"""The snobs: Knight, Rogue and Cleric, three looks each, on the Grunts' proportions with upright human faces and small ears."""
-import os
-from PIL import Image
-from stamp import Canvas
-from goblins import FACE, TORSO, layer, detail, mirror, ARMS
+"""The people who come to clear the hole out: Knight, Rogue, Cleric, three of each. Upright, armoured, tired, and certain they are right."""
+import os, sys
+from goblins import *
 
-OUTDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out", "heroes")
+HW, HH = 40, 56
+HV = dict(yaw=-30, tilt=22, origin=(1, 6), scale=1.0)
 
-SKIN = {
-    "pale": {"1": "#8d5a44", "2": "#c08062", "3": "#e6ac86", "4": "#f7cfae", "5": "#ffe9d2", "b": "#dd8068"},
-    "tan":  {"1": "#6b3f28", "2": "#97603c", "3": "#c08755", "4": "#dba877", "5": "#f0c99b", "b": "#c06a48"},
-    "dark": {"1": "#3a2219", "2": "#5c3624", "3": "#7f4f34", "4": "#a06b49", "5": "#c08a64", "b": "#a0503c"},
-}
-STEEL = {"a": "#eef2f4", "b": "#bcc6cf", "c": "#8a95a3", "d": "#59626f", "e": "#363c47", "k": "#14161b"}
-BOOTS = """
-.DDD....DDE.
-.DDD....DDE.
-DDDD....DDEE
-DDDDD..DDDEE
-"""
-HEAD = """
-......44444433......
-....445555444333....
-...44555554443333...
-..4455555444433332..
-..4555554444433332..
-..4555544444433332..
-..4444444444433332..
-..4444444444333322..
-..3444444444333322..
-..3344444443333222..
-...33444443333222...
-....333333332222....
-"""
-EYE = "we\nee\nee"
+FLESH = {"pale": ["#1c1310", "#3f2b23", "#6b4a3b", "#976c55", "#bd9175", "#d9b79a"], "tan": ["#170f0b", "#33211a", "#573a2b", "#7d573f", "#a17658", "#c09a78"],
+         "dark": ["#0f0a08", "#22150f", "#3a251a", "#543828", "#70503b", "#8f6e55"]}
+DYE = {"blue": ["#0b0d12", "#161c28", "#243044", "#36465d", "#506277", "#73838f"], "red": ["#140908", "#2c110e", "#4a1c17", "#692b22", "#874236", "#a5685a"],
+       "bone": ["#16130e", "#312b20", "#524938", "#786d55", "#9d9276", "#c2b89b"], "ochre": ["#140f08", "#2e2211", "#4d3a1c", "#70562b", "#927442", "#b29663"],
+       "green": ["#0b0e0b", "#181f18", "#293329", "#3d4a3b", "#576451", "#7a846d"], "violet": ["#0e0b11", "#1f1825", "#33283c", "#4a3b55", "#655571", "#87788f"],
+       "black": ["#09090a", "#131315", "#202124", "#313236", "#474a4e", "#65686b"]}
+GILT = ["#1a1208", "#3a2a12", "#62491f", "#8d6c30", "#b59150", "#d8bd84"]
 
 
-def hero(cloth, trim, boots, skin, sleeve=None, robe=False):
-    s = SKIN[skin]
-    c = Canvas()
-    pal = {**s, "A": cloth[2], "B": cloth[1], "C": cloth[0], "r": trim[0], "q": trim[1], "D": boots[1], "E": boots[0]}
-    arm = {**pal, **({"A": sleeve[2], "B": sleeve[1], "C": sleeve[0]} if sleeve else {})}
-    return c, s, pal, arm
+def man(cloth="cloth", sleeve="sleeve", leg="leg", boot="boot", left=(-9.5, 19.5, 6), right=(9.5, 19.0, 3.5), hand="glove", broad=1.0, skirt=None, robe=False):
+    f = Figure()
+    for sx, kz in ((-1, 2.4), (1, -0.8)):
+        f.add(leg, capsule((sx * 2.8, 19, 0), (sx * 3.6, 10.5, kz), 2.7, 2.2), "legs", 0.8).add(leg, capsule((sx * 3.6, 10.5, kz), (sx * 3.7, 3.5, kz - 1.2), 2.1, 1.6), "legs", 0.8)
+        f.add(boot, capsule((sx * 3.7, 7.6, kz - 0.8), (sx * 3.7, 2.2, kz - 1.0), 2.35, 1.9), "boots", 0.6).add(boot, capsule((sx * 3.7, 1.5, kz - 1.0), (sx * 4.2, 1.3, kz + 2.6), 1.7, 1.4), "boots", 0.8)
+    f.add(cloth, ellipsoid((0, 20.5, 0), (4.9, 4.2, 3.7)), "coat", 2).add(cloth, ellipsoid((0, 28.5, 0.2), (6.2 * broad, 6.6, 4.3)), "coat", 2.4)
+    if skirt or robe:
+        hem = 3.0 if robe else skirt
+        cone = capsule((0, 23, 0), (0, hem - 2, 0.6), 4.2, 8.0 if robe else 6.8)
+        f.add(cloth, lambda p: np.maximum(cone(p), hem + 0.9 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 5) - p[:, 1]), "coat", 1.2)
+    for sx, h, ez in ((-1, left, 0.0), (1, right, -1.6)):
+        sh = (sx * 6.4 * broad, 32.0, 0)
+        el = ((sh[0] + h[0]) / 2 + sx * 1.5, (sh[1] + h[1]) / 2 - 0.6, (sh[2] + h[2]) / 2 - 1.6 + ez)
+        f.add(sleeve, ellipsoid(sh, (2.7, 2.7, 2.7)), "arm%d" % sx, 1.0).add(sleeve, capsule(sh, el, 2.2, 1.8), "arm%d" % sx, 0.8).add(sleeve, capsule(el, h, 1.9, 1.5), "arm%d" % sx, 0.6)
+        f.add(hand, ellipsoid(h, (1.8, 2.0, 1.8)), "hand%d" % sx, 0.4)
+    f.add("flesh", capsule((0, 33, 0.4), (0, 37, 1.2), 1.9), "face", 0.6)
+    c = (0, 39.6, 1.6)
+    f.add("flesh", ellipsoid(c, (3.7, 4.4, 4.0)), "face", 0.8).add("flesh", ellipsoid((0, 37.2, 2.9), (2.7, 2.2, 2.6)), "face", 0.8)
+    f.add("flesh", capsule((0, 40.0, 5.2), (0, 38.4, 6.3), 0.6, 0.85), "face", 0.4).add("flesh", capsule((-2.4, 41.0, 4.6), (2.4, 41.0, 4.6), 0.7), "face", 0.5)
+    for sx in (-1, 1):
+        f.cut(ellipsoid((sx * 1.6, 40.1, 5.4), (0.95, 0.6, 0.9)), "face", 0.2)
+    f.head = c
+    return f
 
 
-def limbs(c, pal, arm, torso=TORSO, pose=("down", "down")):
-    layer(c, 7, 22, ARMS[pose[0]], arm)
-    layer(c, 24, 22, mirror(ARMS[pose[1]], arm), arm)
-    layer(c, 12, 30, BOOTS, pal)
-    layer(c, 12, 22, torso, pal)
+def cloak(f, mat, hem=6.0, wide=8.0, top=33.6):
+    g = capsule((0, top - 2, -1.6), (0, hem - 1, -3.0), 6.6, wide)
+    inner = capsule((0, top, 2.6), (0, hem - 4, 3.4), 7.4, wide + 1.4)
+    f.add(mat, lambda p: np.maximum.reduce([g(p), -inner(p), hem + 1.4 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 6) - p[:, 1]]), "cloak", 0.2)
+    return f
 
 
-def head(s, y=9):
-    h = Canvas()
-    h.stamp(8, y, HEAD, s)
-    return h
+def sword(f, hand, tip, mat="iron", guard="gilt", wide=0.95):
+    h, t = v(*hand), v(*tip)
+    d = (t - h) / np.linalg.norm(t - h)
+    side = np.cross(d, v(0.2, 0, 1)); side /= np.linalg.norm(side)
+    a = h + d * 2.4
+    f.add(mat, blade([a - side * wide, a + side * wide, t - d * 2.5 + side * wide * 0.8, t, t - d * 2.5 - side * wide * 0.8], 0.45), "sword", 0.1)
+    f.add(guard, capsule(a - side * 3.0, a + side * 3.0, 0.65), "guard", 0.1).add("strap", capsule(h - d * 2.6, a, 0.6), "grip", 0.1).add(guard, ellipsoid(h - d * 3.0, (0.95, 0.95, 0.95)), "guard", 0.1)
+    return f
 
 
-def merge(c, h):
-    h.outline()
-    c.px.update(h.px)
-    return c
+def shield(f, c, mat, boss="iron", cross=None, yaw=-24):
+    """A battered kite."""
+    R = rot(yaw)
+    c = v(*c)
+
+    def shape(p):
+        q = (p - c) @ R
+        w = np.where(q[:, 1] > 1.5, 5.4, 5.4 - 0.055 * np.clip(1.5 - q[:, 1], 0, 20) ** 1.75)
+        curve = q[:, 2] + 0.055 * q[:, 0] ** 2
+        return q, np.maximum.reduce([(np.abs(q[:, 0]) - w) * 0.8, q[:, 1] - 6.2, -q[:, 1] - 10.4, np.abs(curve) - 0.6]), w, curve
+    f.add(boss, lambda p: shape(p)[1], "shield", 0.1)
+
+    def field(p):
+        q, d, w, curve = shape(p)
+        return np.maximum.reduce([d - 0.12, (np.abs(q[:, 0]) - w + 1.0) * 0.8, q[:, 1] - 5.2, -q[:, 1] - 9.0])
+    f.add(mat, field, "shield2", 0.1)
+    if cross:
+        def mark(p):
+            q, d, w, curve = shape(p)
+            bars = np.minimum(np.maximum(np.abs(q[:, 0]) - 0.95, 0), np.maximum(np.abs(q[:, 1] - 1.2) - 0.95, 0))
+            return np.maximum.reduce([field(p) - 0.12, bars * 1.0 + np.where(bars > 0, 0.02, -1)])
+        f.add(cross, mark, "mark", 0.1)
+    return f
 
 
-# ---------------------------------------------------------------- Knight
-def knight(cloth, charge, plume, skin, face):
-    c, s, pal, arm = hero(cloth, ("#4c2b1c", "#eec578"), ("#59626f", "#8a95a3"), skin, sleeve=("#59626f", "#8a95a3", "#bcc6cf"))
-    pal.update(STEEL); 
-    # sword behind the hand on the left
-    layer(c, 4, 9, ".ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\n.ab.\ngggh\n.mm.\n.mm.\n.gg.",
-          {"a": "#eef2f4", "b": "#a9b4bf", "g": "#eec578", "h": "#a87a2e", "m": "#4c2b1c"})
-    g = {**pal, "4": "#bcc6cf", "3": "#8a95a3", "2": "#59626f"}
-    limbs(c, pal, {**g, "A": "#bcc6cf", "B": "#8a95a3", "C": "#59626f"}, pose=("out", "down"))
-    detail(c, 15, 23, charge, y="#f8e0a0", z="#d19d5d")
-    # kite shield on the right
-    layer(c, 23, 20, """
-yyyyyyyyyyy
-yBBBBwBBBCy
-yBBBBwBBBCy
-yBBBBwBBCCy
-ywwwwwwwwwy
-yBBBBwBBCCy
-yABBBwBCCCy
-.yABBwBCCy.
-.yABBwBCCy.
-..yABwBCy..
-...yywyy...
-.....y.....
-""", {"y": "#d9b45c", "w": "#f3ead0", "A": cloth[2], "B": cloth[1], "C": cloth[0]})
-    h = head(s)
-    if face == "visor":
-        h.stamp(8, 5, """
-......aaabbbcc......
-....aaaabbbbbccc....
-...aaabbbbbbbcccc...
-..aaabbbbbbbbbcccd..
-..aabbbbbbbbbbbccd..
-..aabbbbbbbbbbbccd..
-..abbbbbbbbbbbbccd..
-..dddddddddddddddd..
-..akkkkkkabkkkkkkd..
-..akwkkkkabwkkkkkd..
-..dddddddabddddddd..
-..aabbbbbabbbbbccd..
-..abbkbkbabkbkbccd..
-...bbbbbbabbbbccd...
-...bbkbkbabkbkccd...
-....ccccccccccdd....
-""", {**STEEL, "w": "#f3ead0"})
+def ramps(skin, **more):
+    r = base_ramps("moss", flesh=FLESH[skin], gilt=GILT, **more)
+    r["lift"] = {**r["lift"], "coat": 1.0, "sleeve": 1.0, "leg": 1.1, "boot": 1.05, "cloak": 1.0, "field": 1.0, "plate": 0.95, "mail": 1.1, "hood": 0.98, "glove": 1.1, "mark": 0.9, "mantle": 0.98, "stole": 1.0, "sack": 0.9, "flesh": 1.05, "bone": 0.9, "gilt": 0.95, "iron": 1.15, "strap": 1.1}
+    # war-worn: everything but the skin a tenth duller than it was dyed
+    r["lift"] = {m: v if m == "flesh" else v * 0.88 for m, v in r["lift"].items()}
+    return r
+
+
+MAIL = ["#0c0d0e", "#1c1e20", "#34373a", "#4d5154", "#707477", "#9a9d9c"]
+
+
+def shoot(f, r, skin, eyes_at=True, eye="#1a1210", dots=()):
+    im = render(f, r, HW, HH, grit=0.13, **HV)
+    pts = [((1.7, 40.0, 5.2), eye), ((-1.7, 40.0, 5.2), eye)] if eyes_at else []
+    for p, c in [*pts, *dots]:
+        x, y = project(p, HW, HH, **HV)
+        im.putpixel((int(x), int(y)), (*hexrgb(c), 255))
+    return im
+
+
+# ------------------------------------------------------------------ Knight
+def knight(dye, device, skin, helm):
+    f = man("coat", "plate", "mail", "plate", left=(-9.0, 22.0, 7.0), right=(9.0, 22.5, 5.0), hand="plate", broad=1.1, skirt=11.0)
+    for sx in (-1, 1):
+        f.add("plate", ellipsoid((sx * 7.4, 33.2, 0), (3.7, 2.9, 3.7), roll=-sx * 18), "pauld", 0.2)
+        f.add("plate", ellipsoid((sx * 3.6, 10.8, 2.6 if sx < 0 else -0.4), (2.5, 2.3, 2.6)), "knee", 0.2)
+    girdle_y = 21.5
+    f.add("strap", lambda p: np.maximum(np.abs((np.linalg.norm(np.stack([p[:, 0] / 5.4, p[:, 2] / 4.5], 1), axis=1) - 1) * 4.9) - 0.5, np.abs(p[:, 1] - girdle_y) - 0.9), "belt", 0.1)
+    sword(f, (-9.2, 22.0, 8.0), (-14.5, 47.0, 10.0))
+    shield(f, (9.6, 20.5, 8.6), "field", cross=device)
+    c = f.head
+    dots = []
+    if helm == "great":
+        barrel = lambda p: np.maximum(np.linalg.norm(np.stack([p[:, 0], (p[:, 2] - 1.8) * 0.92], 1), axis=1) - 5.0 + 0.05 * (p[:, 1] - 40), np.maximum(p[:, 1] - 45.4, 34.6 - p[:, 1]))
+        f.add("plate", barrel, "helm", 0.1)
+        f.add("plate", ellipsoid((0, 45.0, 1.8), (4.6, 1.5, 4.9)), "helm", 0.6)
+        f.add("slit", box((0, 41.4, 6.2), (4.2, 0.62, 1.6), 0.1), "slit", 0.1)
+        f.add("gilt", box((0, 40.0, 7.2), (0.5, 4.6, 0.5), 0.1), "ridge", 0.1).add("gilt", box((0, 42.6, 6.4), (4.2, 0.35, 1.0), 0.1), "ridge", 0.1)
+    elif helm == "bascinet":
+        f.add("mail", ellipsoid((0, 36.0, 0.8), (5.4, 4.2, 4.9)), "aven", 0.6)
+        f.add("plate", ellipsoid((0, 41.4, 1.0), (4.7, 5.6, 5.0)), "helm", 0.6)
+        f.cut(ellipsoid((0, 39.0, 6.6), (2.9, 3.7, 3.6)), "helm", 0.3).cut(ellipsoid((0, 38.6, 6.8), (2.7, 3.2, 3.8)), "aven", 0.3)
     else:
-        h.stamp(12, 14, EYE, FACE).stamp(21, 14, EYE, FACE)
-        h.stamp(17, 16, "54\n33", s)
-        if face == "moustache":
-            h.stamp(13, 18, ".aaabbbb.\naa..b..bb", {"a": "#c9762e", "b": "#8a4a1c"})
-        else:
-            h.stamp(15, 19, "mmmmm", FACE)
-        h.stamp(8, 5, """
-......aaabbbcc......
-....aaaabbbbbccc....
-...aaabbbbbbbcccc...
-..aaabbbbbbbbbcccd..
-..aabbbbbbbbbbbccd..
-..abbbbbbbbbbbbccd..
-..dddddddbcddddddd..
-..ab.....bc....ccd..
-..ab.....bc....ccd..
-..ab...........ccd..
-..bb...........ccd..
-..bbb.........cccd..
-...bbb.......cccd...
-....bbb.....ccc.....
-""", STEEL)
-    h.stamp(13, 1, """
-....xyyy...
-..xxyyyyyz.
-.xxyyyyyyyz
-.xyy...yyzz
-""", {"x": plume[2], "y": plume[1], "z": plume[0]})
-    return merge(c, h)
+        f.add("mail", ellipsoid((0, 36.2, 0.6), (5.2, 4.2, 4.7)), "aven", 0.6)
+        f.cut(ellipsoid((0, 39.0, 6.6), (2.9, 3.6, 3.8)), "aven", 0.3)
+        f.add("plate", lambda p, e=ellipsoid((0, 42.2, 1.2), (4.7, 4.6, 5.0)): np.maximum(e(p), 41.8 - p[:, 1]), "helm", 0.2)
+        f.add("plate", ellipsoid((0, 42.0, 1.2), (7.0, 0.8, 7.3)), "helm", 0.4)
+    r = ramps(skin, coat=DYE[dye], field=DYE[dye], bone=BONE, plate=IRON, mail=MAIL, strap=CLOTH["leather"], slit=["#060505"])
+    return shoot(f, r, skin, eyes_at=helm != "great")
 
 
-# ---------------------------------------------------------------- Rogue
-def rogue(cloth, skin, extra):
-    c, s, pal, arm = hero(cloth, ("#231b19", "#b4b0a4"), ("#231b19", "#4c2b1c"), skin)
-    # the sack, for your lunch
-    layer(c, 23, 15, """
-...dd....
-..cabd...
-.caabbd..
-caaabbbd.
-caaabbbbd
-caabbbbbd
-caabbbbdd
-.cabbbdd.
-..bbbdd..
-""", {"a": "#d8be88", "b": "#a98c5c", "c": "#eedcae", "d": "#6d5636"})
-    layer(c, 4, 19, "..a\n..a\n.ab\n.ab\n.ab\n.ab\nggg\n.m.", {"a": "#eef2f4", "b": "#8a95a3", "g": "#d19d5d", "m": "#4c2b1c"})
-    limbs(c, pal, arm, pose=("out", "down"))
-    detail(c, 13, 23, "l........l\n.l......l.\n..l....l..\n...llll...", l="#231b19")
-    h = head(s)
-    h.stamp(12, 14, EYE, FACE).stamp(21, 14, EYE, FACE)
-    if extra == "mask":
-        h.stamp(11, 17, "aaaaabbbbbbbbb\naaaaabbbbbbbbb\n.aaabbbbbbbbb.\n..abbbbbbbbb..", {"a": "#b8432e", "b": "#7a2a20"})
-    elif extra == "beard":
-        h.stamp(11, 17, "..a........b..\naa.aabbbbb.bbb\n.aaammmmmbbbb.\n..aaabbbbbbb..", {"a": "#4c2b1c", "b": "#2f1c14", "m": "#8a4a3a"})
+# ------------------------------------------------------------------ Rogue
+def rogue(dye, skin, kit):
+    f = man("coat", "sleeve", "leg", "boot", left=(-9.5, 22.5, 7.5), right=(9.8, 27.0, 5.0), hand="glove", broad=0.92, skirt=13.0)
+    f.add("strap", lambda p: np.maximum(np.abs((np.linalg.norm(np.stack([p[:, 0] / 5.0, p[:, 2] / 4.1], 1), axis=1) - 1) * 4.5) - 0.5, np.abs(p[:, 1] - 20.8) - 0.8), "belt", 0.1)
+    rope(f, "strap", [(-5.6, 33.6, 3.0), (0, 27.5, 5.0), (4.8, 21.5, 3.6)], 0.7, "bandolier")
+    cloak(f, "hood", hem=12.0, wide=7.0)
+    # the sack over the shoulder: the whole point of the trip
+    f.add("sack", ellipsoid((9.6, 27.0, -6.5), (5.4, 6.4, 5.0)), "bag", 0.8).add("sack", capsule((9.0, 33.0, -4.0), (9.2, 28.0, 4.6), 1.4, 0.9), "bag", 1.0)
+    sword(f, (-9.6, 22.4, 8.6), (-15.0, 13.6, 14.5), guard="strap", wide=0.8)
+    c = f.head
+    shell, cape = ellipsoid((0, 40.6, 0.2), (5.3, 6.2, 5.6)), ellipsoid((0, 33.6, 0), (7.6, 3.8, 5.6))
+    cutf = ellipsoid((0, 39.2, 6.4), (3.4, 4.5, 4.4))
+    f.add("hood", lambda p: np.maximum.reduce([smin(shell(p), cape(p), 2.2), -cutf(p), 30.2 + np.sin(np.arctan2(p[:, 0], p[:, 2]) * 5) - p[:, 1]]), "hood", 0.4)
+    dots = []
+    if kit == "mask":
+        low = ellipsoid((0, 37.6, 2.6), (3.6, 3.2, 4.2))
+        f.add("mask", lambda p: np.maximum(low(p), p[:, 1] - 39.4), "mask", 0.1)
+    elif kit == "beard":
+        f.add("hair", ellipsoid((0, 36.2, 4.0), (2.9, 2.6, 2.6)), "beard", 0.4)
+    r = ramps(skin, coat=CLOTH["leather"], sleeve=DYE[dye], leg=CLOTH["soot"], boot=CLOTH["leather"], hood=DYE[dye], glove=CLOTH["soot"], strap=CLOTH["soot"], sack=CLOTH["sack"], mask=DYE["red"])
+    return shoot(f, r, skin, eye="#0c0908")
+
+
+# ------------------------------------------------------------------ Cleric
+def cleric(dye, skin, kit):
+    f = man("coat", "coat", "leg", "boot", left=(-10.0, 24.0, 7.0), right=(9.0, 20.5, 5.0), hand="flesh", broad=1.02, robe=True)
+    mantle = ellipsoid((0, 33.0, 0), (8.0, 3.9, 5.7))
+    f.add("mantle", lambda p: np.maximum(mantle(p), 30.6 - p[:, 1]), "mantle", 0.4)
+    stole = capsule((0, 23, 0), (0, 1, 0.6), 4.5, 8.3)
+    chest = ellipsoid((0, 28.5, 0.2), (6.7, 7.0, 4.8))
+    f.add("stole", lambda p: np.maximum.reduce([np.minimum(stole(p), chest(p)), np.abs(np.abs(p[:, 0]) - 2.5) - 1.05, 7.0 - p[:, 1], p[:, 1] - 32.0, 1.0 - p[:, 2]]), "stole", 0.1)
+    rope(f, "strap", [(-5.6, 22.2, 2.0), (0, 21.4, 5.6), (5.6, 22.2, 2.0)], 0.6, "cord")
+    # a staff with an iron sun
+    f.add("wood", capsule((-10.4, 1.0, 8.5), (-10.4, 43.0, 7.4), 0.8), "staff", 0.1)
+    ring = lambda p: np.linalg.norm(np.stack([np.linalg.norm((p - v(-10.4, 47.0, 7.4))[:, :2], axis=1) - 3.1, p[:, 2] - 7.4], 1), axis=1) - 0.75
+    f.add("gilt", ring, "sun", 0.1).add("gilt", ellipsoid((-10.4, 47.0, 7.4), (1.3, 1.3, 1.0)), "sun", 0.1)
+    for k in range(6):
+        a = k * np.pi / 3 + np.pi / 6
+        f.add("gilt", capsule((-10.4 + 3.2 * np.cos(a), 47.0 + 3.2 * np.sin(a), 7.4), (-10.4 + 5.2 * np.cos(a), 47.0 + 5.2 * np.sin(a), 7.4), 0.6, 0.25), "sun", 0.1)
+    c = f.head
+    if kit == "tonsure":
+        ring2 = ellipsoid((0, 40.4, 0.6), (4.3, 3.4, 4.6))
+        f.add("hair", lambda p: np.maximum.reduce([ring2(p), p[:, 2] - 2.6, p[:, 1] - 42.6]), "hair", 0.3)
+    elif kit == "cowl":
+        shell = ellipsoid((0, 40.4, 0.2), (5.2, 6.2, 5.4)); cutf = ellipsoid((0, 39.4, 6.2), (3.5, 4.5, 4.4))
+        f.add("mantle", lambda p: np.maximum(shell(p), -cutf(p)), "cowl", 0.4)
     else:
-        h.stamp(17, 16, "54\n33", s).stamp(16, 19, "..mm\nmmm.", FACE)
-        h.stamp(9, 14, "r\nr\nr", {"r": "#b8432e"})
-    h.stamp(8, 4, """
-........aab.........
-.....aaaabbbb.......
-....aaabbbbbbcc.....
-...aaabbbbbbbbccc...
-..aaabbbbbbbbbcccc..
-.aaabbbbbbbbbbbccc..
-.aabbbbccccccbbbcccd
-.aabbcdddddddcbbcccd
-.aabcd.......ddbcccd
-.aabd..........dbccd
-.aabd...........bccd
-.aabd...........bccd
-.aabb...........bccd
-..abb..........bbccd
-..abbb........bbbcd.
-...abbb......bbbccd.
-....bbbb...bbbcccd..
-""", {"a": cloth[2], "b": cloth[1], "c": cloth[0], "d": "#171014"})
-    return merge(c, h)
+        f.add("bone", ellipsoid((0, 35.2, 4.4), (3.0, 3.8, 2.6)), "beard", 0.6).add("bone", capsule((0, 33.6, 5.2), (0, 28.5, 5.8), 1.9, 0.6), "beard", 1.0)
+        cap = ellipsoid((0, 42.0, 1.2), (4.5, 4.0, 4.8))
+        f.add("mantle", lambda p: np.maximum(cap(p), 41.8 - p[:, 1]), "cap", 0.2)
+    r = ramps(skin, coat=DYE["bone"], leg=CLOTH["soot"], boot=CLOTH["leather"], mantle=DYE[dye], stole=DYE[dye], strap=CLOTH["leather"], bone=BONE)
+    return shoot(f, r, skin)
 
 
-# ---------------------------------------------------------------- Cleric
-ROBE = """
-..AABBBBBB..
-.AAABBBBBBC.
-AAABBBBBBBCC
-AAABBBBBBBCC
-AABBBBBBBCCC
-rrrrrqqrrrrr
-AABBBBBBBCCC
-AABBBBBBBCCC
-AABBBBBBBCCC
-AAABBBBBBCCCC
-"""
-
-
-def cleric(stole, skin, hair):
-    cloth = ("#a08a6c", "#dccaa4", "#fbf1d8")
-    c, s, pal, arm = hero(cloth, (stole[0], "#f8e0a0"), ("#4c2b1c", "#7a4a2a"), skin)
-    layer(c, 2, 6, """
-..y.y..
-.yyyyy.
-yyzwzyy
-.ywwwy.
-yyzwzyy
-.yyyyy.
-..ymy..
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-...m...
-""", {"y": "#eeb93c", "z": "#fbe588", "w": "#fffbe6", "m": "#814c2d"})
-    limbs(c, pal, arm, torso=ROBE, pose=("out", "down"))
-    detail(c, 14, 22, "xy....xy\nxy....xy\nxy....xy\nxy....xy\nxy....xy\n........\nxy....xy\nxy....xy\nzz....zz", x=stole[2], y=stole[1], z="#f8e0a0")
-    h = head(s)
-    h.stamp(12, 14, EYE, FACE).stamp(21, 14, EYE, FACE)
-    h.stamp(17, 16, "54\n33", s)
-    h.stamp(10, 17, "bb", s).stamp(24, 17, "bb", s)
-    if hair == "tonsure":
-        h.stamp(8, 8, """
-.....444444443......
-...a4455554443b.....
-..aa4555544443bbb...
-.aaa.........bbbbc..
-.aa.............bc..
-.aa.............bc..
-.aa.............cc..
-..a.............c...
-""", {**s, "a": "#a8672e", "b": "#7d471d", "c": "#553013"})
-        h.stamp(16, 19, "m..m\n.mm.", FACE)
-    elif hair == "veil":
-        h.stamp(7, 6, """
-......aaaaabbbb.......
-....aaaaaaabbbbbb.....
-...aaaaaaaabbbbbbc....
-..aaayyyyyyyyyybbbc...
-..aayy.......yyybbc...
-..aay..........ybbc...
-..aa............bbc...
-..aa............bbc...
-..aa............bbc...
-..aa............bbc...
-..aaa..........bbbc...
-..aaaa........bbbcc...
-.aaaaaa......bbbbccc..
-.aaaaaa.......bbbbcc..
-""", {"a": "#fbf1d8", "b": "#dccaa4", "c": "#a08a6c", "y": stole[1]})
-        h.stamp(16, 19, "mmmm", FACE)
-    else:
-        h.stamp(12, 18, ".aaaaabbbbb.\naaammmmmbbbb\naaaaabbbbbbb\n.aaaabbbbbb.\n..aaabbbbb..\n...aabbbb...", {"a": "#f6f1e6", "b": "#c9c0ae", "m": "#8a4a3a"})
-        h.stamp(12, 12, "aaa\n", {"a": "#f6f1e6"}).stamp(21, 12, "bbb", {"b": "#c9c0ae"})
-        h.stamp(11, 2, """
-......xy......
-.....xxyy.....
-....xxxyyy....
-...xxggyyyy...
-..xxxggyyyyz..
-..xggggggyyz..
-.xxxxggyyyyzz.
-.xxxxggyyyyzz.
-.gggggggggggg.
-""", {"x": stole[2], "y": stole[1], "z": stole[0], "g": "#f8e0a0"})
-    return merge(c, h)
-
-
-CROSS = "..yz..\n..yz..\nyyyyzz\n..yz..\n..yz.."
-CHEVRON = "..yz..\n.yyzz.\nyy..zz\ny....z"
-STAR = "..yy..\nyyyyzz\n.yyzz.\n.y..z."
-BLUE = ("#1d3550", "#2f5f9a", "#5f94cf")
-RED = ("#6d211d", "#b03a2e", "#dc6a4c")
-VIOLET = ("#382350", "#5d3d82", "#8a66b0")
-ALL = {
-    "knight-1": lambda: knight(BLUE, CROSS, ("#7a2a20", "#c8452f", "#ee7a52"), "pale", "visor"),
-    "knight-2": lambda: knight(RED, CHEVRON, ("#8a6f4c", "#eec578", "#fbf1d8"), "tan", "moustache"),
-    "knight-3": lambda: knight(VIOLET, STAR, ("#1d3550", "#4a7fbe", "#8cc0ea"), "dark", "open"),
-    "rogue-1": lambda: rogue(("#20312a", "#365244", "#527563"), "tan", "mask"),
-    "rogue-2": lambda: rogue(("#2a2338", "#453b5c", "#655a82"), "pale", "beard"),
-    "rogue-3": lambda: rogue(("#3a2a22", "#5f4636", "#84654e"), "dark", "plain"),
-    "cleric-1": lambda: cleric(("#8a5a1c", "#d19d2e", "#f0c84a"), "pale", "tonsure"),
-    "cleric-2": lambda: cleric(("#6d211d", "#b03a2e", "#dc6a4c"), "dark", "veil"),
-    "cleric-3": lambda: cleric(("#1d3550", "#2f5f9a", "#5f94cf"), "tan", "mitre"),
-}
-SHADOW = (33, [(8, 28), (8, 28), (10, 26)])
-
+JOBS = [("knight-1", knight, "blue", "bone", "pale", "great"), ("knight-2", knight, "red", "bone", "tan", "bascinet"), ("knight-3", knight, "black", "gilt", "dark", "kettle"),
+        ("rogue-1", rogue, "green", "tan", "mask"), ("rogue-2", rogue, "violet", "pale", "beard"), ("rogue-3", rogue, "black", "dark", "plain"),
+        ("cleric-1", cleric, "ochre", "pale", "tonsure"), ("cleric-2", cleric, "red", "dark", "cowl"), ("cleric-3", cleric, "blue", "tan", "beard")]
 if __name__ == "__main__":
-    os.makedirs(OUTDIR, exist_ok=True)
-    bg = (112, 132, 56, 255)
-    sheet = Image.new("RGBA", (9 * 222, 216 + 70), bg)
-    for i, (name, f) in enumerate(ALL.items()):
-        im = f().image(SHADOW)
-        im.save(os.path.join(OUTDIR, name + ".png"))
-        t = Image.new("RGBA", (36, 36), bg); t.alpha_composite(im)
-        sheet.paste(t.resize((216, 216), Image.NEAREST), (i * 222, 0))
-        half = t.resize((18, 18), Image.BOX)
-        sheet.paste(half.resize((54, 54), Image.NEAREST), (i * 222, 222))
-        sheet.paste(t, (i * 222 + 70, 230)); sheet.paste(half, (i * 222 + 120, 238))
-    sheet.save(os.path.join(OUTDIR, "..", "heroes-sheet.png"))
+    from multiprocessing import Pool
+    os.makedirs(os.path.join(OUT, "heroes"), exist_ok=True)
+    with Pool(9) as p:
+        ims = [r.get() for r in [p.apply_async(f, a) for _, f, *a in JOBS]]
+    for (n, *_), im in zip(JOBS, ims):
+        im.save(os.path.join(OUT, "heroes", n + ".png"))
+    sheet(ims, os.path.join(OUT, "heroes-sheet.png"), k=5)
