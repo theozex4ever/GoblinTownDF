@@ -10,7 +10,7 @@ namespace AThousandGoblinsDeep;
 /// </summary>
 internal static class GoblinSprites
 {
-	public const int GruntLooks = 8;
+	public const int GruntLooks = 5;
 	public const int BruteLooks = 3;
 
 	static readonly Texture2D?[] Grunts = new Texture2D?[GruntLooks];

@@ -42,6 +42,7 @@ public partial class CarryDrawChecks : Node
 			await GruntSpriteCheck();
 			await BruteSpriteCheck();
 			await ResourceSpriteCheck();
+			await NearerInFrontCheck();
 			await RoomSpriteCheck();
 			await CoveredByBodyCheck();
 			await FullTileCheck();
@@ -153,6 +154,31 @@ public partial class CarryDrawChecks : Node
 			dirt.SavePng(System.IO.Path.Combine(captures, "terrain-dirt.png"));
 			stone.SavePng(System.IO.Path.Combine(captures, "terrain-stone.png"));
 		}
+	}
+
+	// A goblin nearer the viewer is drawn over one behind it, whichever has the lower index: a Brute's feet never cover the Grunt below.
+	async System.Threading.Tasks.Task NearerInFrontCheck()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		var grunt = Enumerable.Range(0, s.GoblinCount).First(g => (Role)s.GoblinRole[g] == Role.Grunt);
+		var brute = Enumerable.Range(0, s.GoblinCount).First(g => (Role)s.GoblinRole[g] == Role.Brute);
+		for (var g = 0; g < s.GoblinCount; g++)
+			(s.GoblinX[g], s.GoblinY[g]) = (25, 25);
+		(s.GoblinX[brute], s.GoblinY[brute]) = (6, 6);
+		(s.GoblinX[grunt], s.GoblinY[grunt]) = (6, 7);
+		Require(brute > grunt, "The check needs a Brute drawn after the Grunt by index.");
+		var image = await Render(sim);
+		var shared = 0;
+		for (var x = 2; x < WarrenView.CellSize - 2; x++)
+		for (var y = 0; y < 3; y++)
+			if (ArtSampling.Goblin(s, grunt, x, y) is { A: > 0.99f } hat
+				&& ArtSampling.Drawn(ArtSampling.Load(GoblinSprites.PathOf(s, brute)), WarrenView.BodyRect(s, brute), 6 * WarrenView.CellSize + x, 7 * WarrenView.CellSize + y) is not { A: 0 })
+			{
+				shared++;
+				Require(IsNear(image.GetPixel(6 * WarrenView.CellSize + x, 7 * WarrenView.CellSize + y), hat), "A Brute behind a Grunt covers its hat.");
+			}
+		Require(shared > 0, "The Brute and the Grunt below it share no pixel, so the check proves nothing.");
 	}
 
 	// The shared sprite keeps its palette and transparency and is tinted only for starvation.
@@ -604,7 +630,8 @@ public partial class CarryDrawChecks : Node
 		Require(HasZzz(0), "A sleeping goblin has no \"zzz\".");
 		Require(HasZzz(1), "A goblin asleep and craving Sleep has no \"zzz\".");
 		Require(!HasZzz(2) && !HasZzz(3), "An awake goblin wears \"zzz\".");
-		Require(IsNear(PipAt(0), ArtSampling.Body(s, 0, 14, 4)), "A sleeping goblin with a comfortable meter has a pip.");
+		foreach (var need in new[] { Need.Grub, Need.Grog, Need.Sleep })
+			Require(!IsNear(PipAt(0), WarrenView.NeedColor(need)), $"A sleeping goblin with a comfortable meter has a {need} pip.");
 		Require(IsNear(PipAt(1), WarrenView.NeedColor(Need.Sleep)), "A goblin craving Sleep in its sleep has no Sleep pip over its \"zzz\".");
 		Require(IsNear(PipAt(3), WarrenView.NeedColor(Need.Sleep)), "A goblin craving Sleep has no Sleep pip.");
 		Require(IsNear(PipAt(2), WarrenView.NeedColor(Need.Grub)), "On a three-way tie the pip should be Grub's.");
@@ -929,7 +956,8 @@ public partial class CarryDrawChecks : Node
 		ExpectColor(image, Pip(3).X, Pip(3).Y, WarrenView.MaterialColor(Material.Grub), "A Starving goblin has no Grub pip.");
 		ExpectMaterial(image, CarryRect(s, 3, 0, 1), Material.Dirt, "The pip covered the Starving carrier's item.");
 		Require(IsNear(Body(4), Art(4)), "A fed goblin's sprite should keep its colours.");
-		ExpectColor(image, Pip(4).X, Pip(4).Y, ArtSampling.Body(s, 4, 14, 4), "A fed goblin has a pip.");
+		foreach (var need in new[] { Need.Grub, Need.Grog, Need.Sleep })
+			Require(!IsNear(image.GetPixel(Pip(4).X, Pip(4).Y), WarrenView.NeedColor(need)), $"A fed goblin has a {need} pip.");
 		Require(IsNear(Body(6), Art(6)), "Grog at 0 should not tint the goblin.");
 		ExpectColor(image, Pip(6).X, Pip(6).Y, WarrenView.MaterialColor(Material.Grog), "A goblin with Grog at 0 has no Grog pip.");
 	}

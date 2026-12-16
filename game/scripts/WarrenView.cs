@@ -63,6 +63,8 @@ public partial class WarrenView : Node2D
 	Texture2D _stoneFloor = null!;
 	Texture2D _stoneSolid = null!;
 
+	readonly List<int> _backToFront = [];
+
 	public override void _Ready()
 	{
 		TextureFilter = FilterFor(Scale.X);
@@ -145,8 +147,13 @@ public partial class WarrenView : Node2D
 			DrawRect(rect.Grow(-1), s.IsReachable(tile) ? DesignationColor : UnreachableColor, filled: false, width: 2);
 		}
 
-		// Every body first, then every carried icon, so a goblin standing on a carrier's tile cannot cover its item.
+		// Every body first, then every carried icon, so a goblin standing on a carrier's tile cannot cover its item. Bodies go from the back row
+		// to the front, so one standing nearer is in front.
+		_backToFront.Clear();
 		for (var g = 0; g < s.GoblinCount; g++)
+			_backToFront.Add(g);
+		_backToFront.Sort((a, b) => s.GoblinY[a] != s.GoblinY[b] ? s.GoblinY[a].CompareTo(s.GoblinY[b]) : a.CompareTo(b));
+		foreach (var g in _backToFront)
 		{
 			// The dead leave no corpse. Past here they are Idle and hold nothing, so only the pip and the bar need to ask again.
 			if (s.IsDead(g))

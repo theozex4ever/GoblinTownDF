@@ -2,11 +2,11 @@
 
 The first visual pass uses chunky pixel art, a square overhead map and front-facing Grunts with visible faces. Starting society is rough: ragged clothes, bare feet, timber, rope, clay and straw. The supplied control-room reference depicts the later, more developed society; knowledge blessings remain visual direction rather than a gameplay system.
 
-All map art is drawn at **twice the 18-pixel tile** ([ADR 0007](../../docs/adr/0007-art-at-twice-the-tile.md)): 2× zoom shows it pixel for pixel, 4× doubles it, and the 1× overview is a clean half-size. The second visual pass replaced every map asset. Its Aseprite sources and the generator that drew it are in [`tools/prototypes/art-36/`](../../tools/prototypes/art-36/README.md).
+All map art is drawn at **twice the 18-pixel tile** ([ADR 0007](../../docs/adr/0007-art-at-twice-the-tile.md)): 2× zoom shows it pixel for pixel, 4× doubles it, and the 1× overview is a clean half-size. The third visual pass redrew it after the control-room reference; sources and generators are in [`tools/prototypes/goblin-town/`](../../tools/prototypes/goblin-town/README.md). What that pass left alone (materials, traps) comes from [`tools/prototypes/art-36/`](../../tools/prototypes/art-36/README.md).
 
 | Folder | Source size | Runtime use |
 | --- | --- | --- |
-| `goblins/` | 36×36 Grunts (8 looks), 48×48 Brutes (3 looks) | One static frame per goblin, its look picked by its index; starvation tint and status overlays on top |
+| `goblins/` | 36×36 Grunts (5 looks), 48×48 Brutes (3 looks) | One static frame per goblin, its look picked by its index; starvation tint and status overlays on top |
 | `heroes/` | 36×36, 3 looks per class | Knight, Rogue and Cleric; a Downed Hero's sprite lies on its side, greyed |
 | `traps/` | 36×36 | Armed and spent Spike; the designated and waiting ghosts are made from the armed art at runtime |
 | [terrain/](terrain/README.md) | 288×288 atlases, edge and shadow sheets, 36×36 stairs | Seamless Floor and Solid textures, joined Solid edges, wall shadows, stairs |
@@ -23,7 +23,7 @@ Grub Pit and Fungus Farm fixtures are empty growing beds. Only real spawned Grub
 
 ## Assets and validation
 
-Runtime needs only these local PNGs. New art is authored in Aseprite; keep the `.aseprite` source beside the generator in `tools/prototypes/art-36/sources/`, and export the PNG here. Earlier passes' sources, prompts and rejected trials stay under `tools/prototypes/`, outside the simulation.
+Runtime needs only these local PNGs. New art is authored in Aseprite; keep the `.aseprite` source in `tools/prototypes/goblin-town/sources/`, and export the PNG here. Earlier passes' sources, prompts and rejected trials stay under `tools/prototypes/`, outside the simulation.
 
 After changing PNGs, import them in the Godot .NET editor, or run:
 
