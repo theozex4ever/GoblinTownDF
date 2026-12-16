@@ -1,40 +1,38 @@
 # Third visual pass: Goblin Town
 
-The art that follows the [control-room reference](../sprites/reference-study/control-room-reference.png), which is where the game is heading ([The Ages](../../../docs/design/AGES.md)). Scale and tile are those of [ADR 0007](../../../docs/adr/0007-art-at-twice-the-tile.md).
+Gritty, muted, grown-up art. The [control-room reference](../sprites/reference-study/control-room-reference.png) sets the subject and where the game is heading ([The Ages](../../../docs/design/AGES.md)), not the mood. A cute first attempt was rejected: no round heads, big eyes, flowers or bright fills. Scale and tile are those of [ADR 0007](../../../docs/adr/0007-art-at-twice-the-tile.md).
 
 - `sources/<folder>/<name>.aseprite` is the editable master of each runtime PNG. To change a sprite, edit its source in Aseprite and export the PNG over `game/art/<folder>/<name>.png`.
-- `generator/` holds the Python that drew the first version. Running it again overwrites hand edits. Output goes to `generator/out/`, which is not tracked.
+- `generator/` holds the Python that drew the first version. Running it again overwrites hand edits. Figures go to `generator/out/`, which is not tracked; copy them over `game/art/`.
 
-## Characters
+## Figures
 
-`stamp.py` stamps hand-placed character maps on a canvas and puts one warm outline round each layer. `goblins.py`, `brutes.py` and `heroes.py` hold the maps. All share one build:
+`sculpt.py` builds a body from rounded solids, views it from a raised three-quarter camera, lights it from the top left with a cold rim, and gives every pixel one step of one material's six-step ramp. Limbs get seams and the figure an ink outline. `goblins.py`, `brutes.py` and `heroes.py` hold the bodies; a goblin's face is then placed by hand from a pixel map, because a face that small cannot be left to a renderer. Set `OMP_NUM_THREADS=1`; a full run takes a few minutes.
 
-- The head is half the height and wider than the body. Ears go out sideways on goblins; Heroes have none.
-- Eyes are three pixels by four, dark, set wide, with one glint at the top left. They are what makes a goblin likeable, so leave them alone.
-- The mouth, the teeth and the brows carry the character. Never frown with the eyes.
-- A hat says who it is at 18 pixels. Give every new look its own hat shape and skin ramp.
+- Hunched, head thrust forward, long arms, big bare feet. One ear up, one ear back.
+- Eyes are one lit pixel each, deep under the brow. The nose and the teeth carry the face.
+- Give every new look its own hide, its own thing on its head and its own tool, so that it differs at 18 pixels.
+- A hard-edged shadow under the feet holds it to the ground.
 
 | Look | Who |
 | --- | --- |
-| `grunt-1` | The digger: leather cap, candle stub, one-toothed grin |
-| `grunt-2` | The cheeky one: red headscarf, raised brow, smirk |
-| `grunt-3` | The shy one: wears a whole mushroom, freckles |
-| `grunt-4` | The curious one: scavenged goggles, blue scarf |
-| `grunt-5` | The old-timer: cooking pot, bushy brows, underbite |
-| `brute-1` | Horned helm, bone necklace, club |
-| `brute-2` | Red tuft, patched apron, frying pan |
-| `brute-3` | Straw hat, neckerchief, and the door he was told to mind |
+| `grunt-1` | The digger: slate cowl, pick over the shoulder |
+| `grunt-2` | Torn ear, milky eye, cleaver, a string of bones |
+| `grunt-3` | Head bound in cloth, a satchel of other people's things, a hooked knife |
+| `grunt-4` | The old one: iron kettle helm, beard, staff |
+| `grunt-5` | Half a stolen mail shirt, one pauldron, a short sword |
+| `brute-1` | Iron collar, nailed club |
+| `brute-2` | Stained apron, hook |
+| `brute-3` | Somebody's door for a shield, a spear, one pauldron |
 
-## Palette
+Heroes come in three of each class: Knights by tabard and helm, Rogues by hood and pack, Clerics by stole and staff.
 
-Sampled from the reference, dark to light. Outlines are `#1a110e`, never pure black.
+## Ground and things
 
-- Grass `#1f3819 #31441f #3f5a23 #4d7228 #5f7f2c #7c9638 #9db04a`
-- Path `#56351f #7a4a2a #93683c #b6844e #c99159 #dca161 #ebb878`
-- Rock `#141318 #26242a #37343a #4e474b #6a656e #897f7d #aea59d`
-- Cut stone `#1d1d18 #36342a #4c473d #5f5854 #786e6f #97857e #b8aea4`
-- Timber `#231b19 #4c2b1c #673b24 #814c2d #975e33 #ae6f3b #cd8d51 #dea367`
-- Conifer `#0b1810 #103320 #1a4d35 #256546 #3f794e #6a9a5a`
-- Autumn `#2f292e #553320 #874d24 #ab682e #c67f39 #e2a24e`
-- Lantern `#7a4019 #cd6a1b #ee8b1c #fbc22e #fdfacf`
-- HUD navy `#0c141f #101822 #1d3046 #242d3a #3a4657 #4f7fb0`
+- `gt_ground.py`, `gt_cliffs.py`: terrain atlases and walls.
+- `rooms.py` draws the Rooms, and `wear.py` ages them: one muted ramp per Room, stains, grit.
+- `stock.py` weathers the materials and the Spike.
+- `scenery.py`: the dark wood, the fog, and what lies on the ground.
+- `hud.py`: the iron frames.
+
+Ground stays darker and lower in contrast than the bodies that walk on it.

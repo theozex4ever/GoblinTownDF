@@ -2,7 +2,7 @@
 
 Each connected patch of one Room is drawn as one defined area. `WarrenView.Rooms.cs` lays them down and `RoomSprites` caches the art. Nothing here touches the sim or its RNG: scatter comes from coordinates.
 
-**The art here is a placeholder.** It was drawn for a brighter, cosier look that has since been rejected, and is to be redrawn or regraded. New PNGs with the same names and layout drop in with no code change.
+The art is drawn bright and then weathered: `wear.py` repaints every sheet in one short muted ramp per Room and stains the ground. Redrawn PNGs with the same names and layout drop in with no code change.
 
 Art is at twice the map ([ADR 0007](../../../docs/adr/0007-art-at-twice-the-tile.md)): a tile is 36×36 art pixels, drawn in 18×18. `<name>` is `pile`, `grub-pit`, `fungus-farm`, `brewery` or `sleeping-heap`.
 

@@ -292,16 +292,24 @@ def ground(w, h):
     return im
 
 
-def sheet(ims, path, k=7, foot=13):
+def stand(im, reach=14):
+    """The figure with its weight on the ground: a hard-edged shadow under the feet, falling away from the light."""
+    feet = im.getchannel("A").getbbox()[3] - 1
+    sh = Image.new("RGBA", im.size)
+    for y in range(im.height):
+        for x in range(im.width):
+            d = ((x - im.width / 2 - 1.5) / reach) ** 2 + ((y - (feet - 1.6)) / (reach * 0.25)) ** 2
+            if d < 1:
+                sh.putpixel((x, y), (8, 7, 6, 130 if d < 0.5 else 80))
+    sh.alpha_composite(im)
+    return sh
+
+
+def sheet(ims, path, k=7):
     n, w, h = len(ims), ims[0].width + 2, ims[0].height
     g = ground(n * w, h)
     for i, im in enumerate(ims):
-        sh = Image.new("RGBA", im.size)
-        for y in range(h - 9, h - 1):
-            for x in range(im.width):
-                if ((x - im.width / 2 - 1) / foot) ** 2 + ((y - (h - 5.5)) / 3.6) ** 2 < 1:
-                    sh.putpixel((x, y), (10, 9, 8, 120))
-        g.alpha_composite(sh, (i * w, 0)); g.alpha_composite(im, (i * w, 0))
+        g.alpha_composite(im, (i * w, 0))
     big = g.resize((g.width * k, g.height * k), 0)
     half = g.resize((g.width // 2, g.height // 2), Image.BOX)
     out = Image.new("RGBA", (big.width, big.height + h * 2 + 12), (24, 22, 20, 255))
@@ -314,7 +322,7 @@ if __name__ == "__main__":
     os.makedirs(os.path.join(OUT, "goblins"), exist_ok=True)
     pickd = [ALL[int(a)] for a in sys.argv[1:]] or ALL
     with Pool(6) as p:
-        ims = [r.get() for r in [p.apply_async(f) for f in pickd]]
+        ims = [stand(r.get()) for r in [p.apply_async(f) for f in pickd]]
     for f, im in zip(pickd, ims):
         im.save(os.path.join(OUT, "goblins", f"grunt-{ALL.index(f) + 1}.png"))
     sheet(ims, os.path.join(OUT, "grunts-sheet.png"))

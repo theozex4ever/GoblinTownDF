@@ -113,7 +113,7 @@ if __name__ == "__main__":
     from multiprocessing import Pool
     os.makedirs(os.path.join(OUT, "goblins"), exist_ok=True)
     with Pool(3) as p:
-        ims = [r.get() for r in [p.apply_async(f) for f in BRUTES]]
+        ims = [stand(r.get(), 20) for r in [p.apply_async(f) for f in BRUTES]]
     for i, im in enumerate(ims):
         im.save(os.path.join(OUT, "goblins", f"brute-{i + 1}.png"))
-    sheet(ims, os.path.join(OUT, "brutes-sheet.png"), k=8, foot=19)
+    sheet(ims, os.path.join(OUT, "brutes-sheet.png"), k=8)

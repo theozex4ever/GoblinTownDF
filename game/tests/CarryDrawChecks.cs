@@ -212,9 +212,31 @@ public partial class CarryDrawChecks : Node
 				(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]) = (spots[g % spots.Length].X, spots[g % spots.Length].Y, z);
 				(s.GoblinGrub[g], s.GoblinGrog[g], s.GoblinSleep[g]) = (100, 100, 100);
 			}
+			if (material == Material.Dirt)
+				Furnish(sim, z);
 			(await Render(sim, viewZ: z)).SavePng(System.IO.Path.Combine(captures, $"warren-{name}-1x.png"));
 			(await Render(sim, viewZ: z, zoom: 2)).SavePng(System.IO.Path.Combine(captures, $"warren-{name}-2x.png"));
+			(await Render(sim, viewZ: z, zoom: 4)).SavePng(System.IO.Path.Combine(captures, $"warren-{name}-4x.png"));
 		}
+	}
+
+	// The captured warren lived in: every Room as a joined area, stock on the Pile, goblins at their Jobs and two Heroes at the door.
+	static void Furnish(Simulation sim, int z)
+	{
+		var s = sim.State;
+		sim.RecheckReachability();
+		sim.Apply(new PaintRoom(RoomKind.SleepingHeap, z, 3, 7, 6, 9));
+		sim.Apply(new PaintPile(z, 19, 9, 23, 10));
+		sim.Apply(new PaintRoom(RoomKind.Brewery, z, 25, 9, 28, 10));
+		sim.Apply(new PaintRoom(RoomKind.GrubPit, z, 2, 18, 5, 21));
+		sim.Apply(new PaintRoom(RoomKind.FungusFarm, z, 24, 20, 29, 21));
+		foreach (var (x, y, held, count) in new[] { (19, 9, Material.Stone, 6), (20, 9, Material.Grub, 9), (21, 10, Material.Grog, 4), (23, 9, Material.Dirt, 3), (9, 11, Material.Stone, 1), (14, 16, Material.Dirt, 1) })
+			s.AddItems(s.TileIndex(x, y, z), held, count);
+		(s.GoblinX[0], s.GoblinY[0]) = (8, 9);
+		GoblinTasks.FinishPickUp(s, 3, Material.Dirt);
+		sim.Apply(new SummonHeroes());
+		for (var h = 0; h < s.HeroCount; h++)
+			s.HeroTile[h] = s.TileIndex(14 + h + h / 2, 16, z);
 	}
 
 	// A goblin nearer the viewer is drawn over one behind it, whichever has the lower index: a Brute's head is never hidden by the Grunt behind it.

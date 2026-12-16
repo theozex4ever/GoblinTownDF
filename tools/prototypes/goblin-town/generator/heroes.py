@@ -193,7 +193,7 @@ if __name__ == "__main__":
     from multiprocessing import Pool
     os.makedirs(os.path.join(OUT, "heroes"), exist_ok=True)
     with Pool(9) as p:
-        ims = [r.get() for r in [p.apply_async(f, a) for _, f, *a in JOBS]]
+        ims = [stand(r.get(), 12) for r in [p.apply_async(f, a) for _, f, *a in JOBS]]
     for (n, *_), im in zip(JOBS, ims):
         im.save(os.path.join(OUT, "heroes", n + ".png"))
     sheet(ims, os.path.join(OUT, "heroes-sheet.png"), k=5)
