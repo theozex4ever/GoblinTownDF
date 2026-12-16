@@ -13,7 +13,12 @@ public readonly record struct IncidentReading(EventIconKind Kind, string Caption
 /// One goblin on an inspected tile: its <see cref="Title"/> (stable name and Role), what it is <see cref="Doing"/> in plain words, its meters, its
 /// <see cref="Chaos"/>, whether it is <see cref="Shirking"/>, <see cref="Fighting"/> in any stage of a fight, <see cref="Stealing"/> in any stage of a theft, <see cref="Fleeing"/> a Hero or <see cref="Cornered"/> by one (the map wears a marker for each), a <see cref="Note"/> in the goblin voice, and the <see cref="Incident"/> of its Event icon while that is live.
 /// </summary>
-public readonly record struct GoblinReading(string Title, string Doing, IReadOnlyList<MeterReading> Meters, int Chaos, bool Shirking, string Note, bool Fighting = false, bool Stealing = false, IncidentReading? Incident = null, bool Fleeing = false, bool Cornered = false);
+public readonly record struct GoblinReading(string Title, string Doing, IReadOnlyList<MeterReading> Meters, int Chaos, bool Shirking, string Note, bool Fighting = false, bool Stealing = false, IncidentReading? Incident = null, bool Fleeing = false, bool Cornered = false)
+{
+	/// <summary>The goblin's index and Role, which pick the sprite in its portrait.</summary>
+	public int Goblin { get; init; }
+	public Role Role { get; init; }
+}
 
 /// <summary>
 /// One material's count on an inspected tile. <see cref="Full"/> marks a Pile count at capacity; <see cref="Waiting"/> marks
@@ -119,7 +124,8 @@ public static class Inspector
 		if (s.GoblinHealth[goblin] < HealthRules.MaxOf(role))
 			doing += $". Health {s.GoblinHealth[goblin]} of {HealthRules.MaxOf(role)}";
 		return new GoblinReading($"{GoblinNames.For(goblin)}, {role}", doing, meters, s.GoblinChaos[goblin], shirking, mood, fighting, stealing,
-			Fleeing: task == GoblinTask.Fleeing, Cornered: task == GoblinTask.Cornered);
+			Fleeing: task == GoblinTask.Fleeing, Cornered: task == GoblinTask.Cornered)
+		{ Goblin = goblin, Role = role };
 	}
 
 	/// <summary>A goblin's Task in plain words, naming what it carries or where it is headed.</summary>

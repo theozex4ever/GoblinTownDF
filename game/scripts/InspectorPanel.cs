@@ -28,7 +28,7 @@ public partial class InspectorPanel : VBoxContainer
 	public InspectorPanel()
 	{
 		AddThemeConstantOverride("separation", 6);
-		AddChild(UiTheme.Text("UNDER THE CURSOR", UiTheme.HeaderLabel));
+		AddChild(UiTheme.Heading("UNDER THE CURSOR", "icon-eye"));
 		_title = UiTheme.Text("", UiTheme.TitleLabel);
 		AddChild(_title);
 		_doing = UiTheme.Text("", wrap: true);
@@ -42,7 +42,7 @@ public partial class InspectorPanel : VBoxContainer
 		_heroes.AddThemeConstantOverride("separation", 10);
 		AddChild(_heroes);
 		_goblins = new VBoxContainer();
-		_goblins.AddThemeConstantOverride("separation", 10);
+		_goblins.AddThemeConstantOverride("separation", 6);
 		AddChild(_goblins);
 		_stock = new VBoxContainer();
 		_stock.AddThemeConstantOverride("separation", 2);
@@ -118,7 +118,7 @@ public partial class InspectorPanel : VBoxContainer
 		{
 			_blocks[i].Visible = i < goblins.Count;
 			if (i < goblins.Count)
-				_blocks[i].Show(goblins[i], withNote: goblins.Count == 1);
+				_blocks[i].Show(goblins[i], withNote: goblins.Count == 1, ruled: i > 0);
 		}
 		_goblins.Visible = goblins.Count > 0;
 
@@ -127,8 +127,8 @@ public partial class InspectorPanel : VBoxContainer
 		{
 			foreach (var row in _stock.GetChildren())
 				row.QueueFree();
-			foreach (var line in inspection.Stock)
-				_stock.AddChild(StockRow(line));
+			for (var i = 0; i < inspection.Stock.Count; i++)
+				_stock.AddChild(StockRow(inspection.Stock[i], striped: i % 2 == 0));
 		}
 		_stock.Visible = inspection.Stock.Count > 0;
 
@@ -137,9 +137,11 @@ public partial class InspectorPanel : VBoxContainer
 		_shown = inspection;
 	}
 
-	static HBoxContainer StockRow(StockLine line)
+	static PanelContainer StockRow(StockLine line, bool striped)
 	{
+		var stripe = new PanelContainer { ThemeTypeVariation = striped ? UiTheme.StripeRow : UiTheme.PlainRow, MouseFilter = MouseFilterEnum.Ignore };
 		var row = new HBoxContainer();
+		stripe.AddChild(row);
 		row.AddThemeConstantOverride("separation", 8);
 		row.AddChild(MaterialSprites.Icon(line.Material, line.Waiting));
 		row.AddChild(new Label { Text = line.Material.ToString(), SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -151,8 +153,8 @@ public partial class InspectorPanel : VBoxContainer
 				label.AddThemeColorOverride("font_color", WarrenView.FullCountChipColor);
 			row.AddChild(label);
 		}
-		row.AddChild(new Label { Text = line.Count.ToString(), CustomMinimumSize = new Vector2(30, 0), HorizontalAlignment = HorizontalAlignment.Right });
-		return row;
+		row.AddChild(new Label { Text = line.Count.ToString(), ThemeTypeVariation = UiTheme.BoldLabel, CustomMinimumSize = new Vector2(30, 0), HorizontalAlignment = HorizontalAlignment.Right });
+		return stripe;
 	}
 
 	/// <summary>The words of one Event icon: its symbol beside a caption and a line. Hidden while there is none.</summary>
@@ -187,10 +189,13 @@ public partial class InspectorPanel : VBoxContainer
 		}
 	}
 
-	/// <summary>One goblin of the tile: its name, what it is doing (in the colour of its ring on the map while it wears one), its three Need bars and its Chaos bar.</summary>
+	/// <summary>One goblin of the tile: its portrait, its name, what it is doing (in the colour of its ring on the map while it wears one), its three Need bars and its Chaos bar.</summary>
 	sealed partial class GoblinBlock : VBoxContainer
 	{
-		readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel);
+		// Between one goblin of a crowd and the next.
+		readonly HSeparator _rule = new();
+		readonly Portrait _portrait = new();
+		readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel, wrap: true);
 		readonly Label _doing = UiTheme.Text("", wrap: true);
 		readonly IncidentRow _incident = new();
 		readonly MeterBar[] _bars = new MeterBar[4];
@@ -200,28 +205,30 @@ public partial class InspectorPanel : VBoxContainer
 		public GoblinBlock()
 		{
 			AddThemeConstantOverride("separation", 4);
-			AddChild(_title);
-			AddChild(_doing);
+			AddChild(_rule);
+			AddChild(_portrait.Beside(_title, _doing));
 			AddChild(_incident);
 			var meters = new GridContainer { Columns = 3 };
 			meters.AddThemeConstantOverride("h_separation", 8);
-			meters.AddThemeConstantOverride("v_separation", 6);
+			meters.AddThemeConstantOverride("v_separation", 3);
 			AddChild(meters);
 			string[] names = ["Grub", "Grog", "Sleep", "Chaos"];
 			Need[] needs = [Need.Grub, Need.Grog, Need.Sleep, Need.None];
 			for (var i = 0; i < names.Length; i++)
 			{
-				meters.AddChild(new Label { Text = names[i], CustomMinimumSize = new Vector2(52, 0) });
+				meters.AddChild(new Label { Text = names[i], CustomMinimumSize = new Vector2(46, 0) });
 				_bars[i] = new MeterBar { Need = needs[i], IsChaos = i == 3 };
 				meters.AddChild(_bars[i]);
-				_values[i] = new Label { CustomMinimumSize = new Vector2(30, 0), HorizontalAlignment = HorizontalAlignment.Right };
+				_values[i] = new Label { ThemeTypeVariation = UiTheme.BoldLabel, CustomMinimumSize = new Vector2(28, 0), HorizontalAlignment = HorizontalAlignment.Right };
 				meters.AddChild(_values[i]);
 			}
 			AddChild(_note);
 		}
 
-		public void Show(GoblinReading reading, bool withNote)
+		public void Show(GoblinReading reading, bool withNote, bool ruled)
 		{
+			_rule.Visible = ruled;
+			_portrait.Sprite = reading.Role == Role.Brute ? GoblinSprites.Brute(reading.Goblin) : GoblinSprites.Grunt(reading.Goblin);
 			_title.Text = reading.Title;
 			_doing.Text = reading.Doing;
 			_doing.AddThemeColorOverride("font_color", reading.Shirking ? WarrenView.ShirkColor : reading.Fighting ? WarrenView.FightColor : reading.Stealing ? WarrenView.ThiefColor : reading.Fleeing ? WarrenView.FleeColor : reading.Cornered ? WarrenView.CorneredColor : UiTheme.TextColor);
