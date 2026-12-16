@@ -5,7 +5,7 @@ using Goblins.Sim;
 namespace AThousandGoblinsDeep;
 
 /// <summary>
-/// Ground plants on the Surface: ferns, flowers, mushrooms, grass and pebbles, sparse and in patches. Each stays inside its own tile, is drawn
+/// What lies on the ground on the Surface: dead grass, weeds, twigs, small stones, a few dull toadstools and old bones, sparse and in patches. Each stays inside its own tile, is drawn
 /// right after the terrain so that everything else lies over it, and grows only on ground nothing has been done to. Which plant grows where
 /// comes from coordinates alone. Reads sim state; never writes it.
 /// </summary>
@@ -30,19 +30,26 @@ public partial class WarrenView
 		if (tile % 100 >= (thick ? 42 : 4))
 			return null;
 
+		// Now and then, what is left of somebody.
+		if (tile % 100 < 4 && (tile >> 20) % 9 == 0)
+			return (tile >> 12) % 2 == 0 ? "bones-a" : "bones-b";
+
 		var (common, other) = thick
 			? ((patch >> 8) % 6) switch
 			{
-				0 => ("flowers-white", "grass-a"),
-				1 => ("flowers-gold", "clover"),
-				2 => ("flowers-red", "grass-b"),
-				3 => ("fern-a", "fern-b"),
-				4 => ("mushrooms", "fern-b"),
-				_ => ("grass-a", "grass-b"),
+				0 => ("deadgrass-a", "deadgrass-b"),
+				1 => ("weeds-a", "deadgrass-a"),
+				2 => ("deadgrass-b", "twigs"),
+				3 => ("stones-a", "stones-b"),
+				4 => ("toadstools", "twigs"),
+				_ => ("weeds-b", "weeds-a"),
 			}
-			: ((tile >> 12) % 2 == 0 ? ("grass-b", "pebbles-a") : ("pebbles-b", "grass-a"));
+			: ((tile >> 12) % 2 == 0 ? ("deadgrass-b", "stones-a") : ("stones-b", "deadgrass-a"));
 		return (tile >> 8) % 5 < 3 ? common : other;
 	}
+
+	/// <summary>Whether the plant on the tile at (<paramref name="x"/>, <paramref name="y"/>) grows mirrored, so that a patch does not repeat.</summary>
+	public static bool PlantMirrored(int x, int y) => PlantHash(x, y, 14) % 2 == 0;
 
 	/// <summary>Whether a plant may show on <paramref name="tile"/>: Surface Floor with no Room, Designation, Spike, item or stone on it.</summary>
 	public static bool IsBareGround(SimState s, int tile)
@@ -63,6 +70,7 @@ public partial class WarrenView
 			return;
 		if (!PlantTextures.TryGetValue(art, out var texture))
 			PlantTextures[art] = texture = GD.Load<Texture2D>($"res://art/scenery/{art}.png");
-		DrawTextureRect(texture, rect, tile: false);
+		// A negative width flips the art in place.
+		DrawTextureRect(texture, PlantMirrored(x, y) ? new Rect2(rect.Position, rect.Size * new Vector2(-1, 1)) : rect, tile: false);
 	}
 }

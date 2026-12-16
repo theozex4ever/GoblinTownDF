@@ -29,7 +29,8 @@ public partial class SceneryChecks : Node
 				return;
 			}
 
-			await PlantPixelCheck();
+			await PlantPixelCheck(mirrored: false);
+			await PlantPixelCheck(mirrored: true);
 			await SurroundPixelCheck();
 			foreach (var size in new[] { new Vector2I(1280, 720), new Vector2I(1152, 660) })
 				await MainCheck(size);
@@ -43,11 +44,11 @@ public partial class SceneryChecks : Node
 		}
 	}
 
-	static Vector2I FirstPlanted(SimState s, int skip = 0)
+	static Vector2I FirstPlanted(SimState s, Func<Vector2I, bool>? which = null)
 	{
 		for (var y = 0; y < s.Height; y++)
 		for (var x = 0; x < s.Width; x++)
-			if (WarrenView.PlantAt(x, y) is not null && skip-- == 0)
+			if (WarrenView.PlantAt(x, y) is not null && which?.Invoke(new Vector2I(x, y)) != false)
 				return new Vector2I(x, y);
 		throw new Exception("The map has too few plants.");
 	}
@@ -108,7 +109,7 @@ public partial class SceneryChecks : Node
 		var rocks = MapSurround.Rocks(size);
 		foreach (var prop in forest.Concat(rocks))
 			Require(!map.Grow(-MapSurround.Overlap).Intersects(prop.Rect), $"{prop.Art} at {prop.Rect} stands on the map.");
-		Require(forest.Count(p => p.Art.StartsWith("conifer") || p.Art.StartsWith("leafy") || p.Art == "autumn") > 500, "The forest is thin.");
+		Require(forest.Count(p => p.Art.StartsWith("pine") || p.Art.StartsWith("dead-") || p.Art == "snag") > 500, "The forest is thin.");
 		Require(rocks.Count > 40, "There are few stones in the earth.");
 		// A strip each side, as narrow as the narrowest window shows, has something growing in it.
 		foreach (var strip in new[] { new Rect2(-12, 0, 12, map.Size.Y), new Rect2(map.End.X, 0, 12, map.Size.Y) })
@@ -116,13 +117,15 @@ public partial class SceneryChecks : Node
 	}
 
 	// A bare tile shows its plant; the same tile designated shows only its terrain inside the outline.
-	async Task PlantPixelCheck()
+	async Task PlantPixelCheck(bool mirrored)
 	{
 		var sim = Simulation.NewWorld(seed: 1);
 		var s = sim.State;
 		s.GoblinCount = 0;
-		var cell = FirstPlanted(s);
-		var art = ArtSampling.Load($"res://art/scenery/{WarrenView.PlantAt(cell.X, cell.Y)}.png");
+		var cell = FirstPlanted(s, at => WarrenView.PlantMirrored(at.X, at.Y) == mirrored);
+		using var art = (Image)ArtSampling.Load($"res://art/scenery/{WarrenView.PlantAt(cell.X, cell.Y)}.png").Duplicate();
+		if (WarrenView.PlantMirrored(cell.X, cell.Y))
+			art.FlipX();
 		var rect = new Rect2(cell.X * Cell, cell.Y * Cell, Cell, Cell);
 
 		// Of the pixels inside the Designation outline that the plant's art fills, how many show it, and how many show bare terrain.
