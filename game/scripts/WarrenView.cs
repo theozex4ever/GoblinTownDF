@@ -67,7 +67,11 @@ public partial class WarrenView : Node2D
 	{
 		TextureFilter = FilterFor(Scale.X);
 		LoadTerrain();
+		AddChild(Surround);
 	}
+
+	/// <summary>The country round the map, drawn beneath it. Scenery only.</summary>
+	public MapSurround Surround { get; } = new() { Name = "Surround", ShowBehindParent = true };
 
 	public Simulation? Sim { get; set; }
 	public int ViewZ { get; set; }
@@ -90,6 +94,7 @@ public partial class WarrenView : Node2D
 			return;
 
 		var s = Sim.State;
+		Surround.Show(s, ViewZ);
 		for (var y = 0; y < s.Height; y++)
 		for (var x = 0; x < s.Width; x++)
 		{
@@ -100,6 +105,7 @@ public partial class WarrenView : Node2D
 				DrawRect(rect, OpenAirColor);
 			else
 				DrawTerrain(s, tile, x, y, kind, rect);
+			DrawPlant(s, tile, x, y, rect);
 
 			// Piles show their two best materials, full ones first, with an icon and a count. Loose icons keep their shape
 			// while greyed out for a Haul that cannot reach storage.

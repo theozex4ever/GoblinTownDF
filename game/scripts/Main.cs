@@ -115,9 +115,11 @@ public partial class Main : Node
 		leftColumn.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 		leftColumn.AddChild(new ColourKey());
 
-		var mapArea = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+		// The map area clips the scenery round the map, which runs far past it.
+		var mapArea = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipContents = true };
 		body.AddChild(mapArea);
 		_mapFrame = new Control { Name = "MapFrame", MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = mapSize, Size = mapSize };
+		mapArea.AddChild(MapSurround.Backdrop(_mapFrame, _view));
 		mapArea.AddChild(_mapFrame);
 		_mapFrame.AddChild(_view);
 
@@ -328,8 +330,10 @@ public partial class Main : Node
 	void ClampMapPosition()
 	{
 		var size = new Vector2(_sim.State.Width, _sim.State.Height) * WarrenView.CellSize * _view.Scale;
-		_view.Position = new Vector2(Math.Clamp(_view.Position.X, _mapFrame.Size.X - size.X, 0),
-			Math.Clamp(_view.Position.Y, _mapFrame.Size.Y - size.Y, 0));
+		// A zoomed view may be panned a little past the map's edge, to look at what grows there.
+		var past = _view.Scale.X > 1 ? MapSurround.PanMargin * _view.Scale.X : 0;
+		_view.Position = new Vector2(Math.Clamp(_view.Position.X, _mapFrame.Size.X - size.X - past, past),
+			Math.Clamp(_view.Position.Y, _mapFrame.Size.Y - size.Y - past, past));
 	}
 
 	void ResetMapView()
