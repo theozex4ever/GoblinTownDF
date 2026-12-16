@@ -243,7 +243,7 @@ def wrapped():
 
 
 def kettle():
-    """The old one: a rusted kettle helm, a hanging beard, leaning on a stick that has been used for other things."""
+    """The old one: a black iron kettle helm, a hanging beard, leaning on a stick that has been used for other things."""
     f = goblin(Figure(), ear=(1.1, 1.1), left=(-10.8, 17.0, 8.0), right=(8.4, 12.0, 5.0), gaunt=0.88, head=(0, -1.0), jaw=0.9)
     jerkin(f, "cloth", hem=7.0, ragged=1.8, flare=1.12)
     belt(f, "rope", y=15.4)
@@ -255,7 +255,8 @@ def kettle():
         f.add("hair", capsule((c[0] + x, c[1] - 3.6, c[2] + 5.0), (c[0] + x * 0.8, c[1] - 3.6 - l, c[2] + 4.2), 1.15, 0.3), "beard", 0.7)
     f.add("wood", capsule((-11.4, 0.4, 9.5), (-10.4, 31.0, 7.2), 0.75, 0.95), "tool", 0.1)
     f.add("bone", ellipsoid((-10.3, 32.0, 7.2), (1.9, 2.0, 2.2)), "tool2", 0.1)
-    r = base_ramps("umber", cloth=CLOTH["sack"], rope=CLOTH["leather"])
+    r = base_ramps("umber", cloth=CLOTH["sack"], rope=CLOTH["leather"], rusty=IRON)
+    r["lift"] = {**r["lift"], "rusty": 0.8}
     return face(render(f, r, W, H, **VIEW), f, "umber", skip=3, mouth="slack")
 
 

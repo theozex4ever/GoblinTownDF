@@ -16,6 +16,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "art-36", "generator"))
 from px import T, Rng, grid, hexc, mix, value_noise  # noqa: E402
+import wear  # noqa: E402
 
 OUT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", "game", "art", "rooms"))
 ATLAS = 4 * T
@@ -941,6 +942,10 @@ def main():
     edges = {"pile": pile_edge(), "grub-pit": pit_edge(), "fungus-farm": farm_edge(), "brewery": brewery_edge(),
              "sleeping-heap": heap_edge()}
     props = sheets()
+    for seed, name in enumerate(fills):
+        fills[name] = wear.ground(fills[name], name, 400 + seed * 31)
+        edges[name] = wear.border(edges[name], name)
+        props[name] = [wear.thing(p) for p in props[name]]
     for name in fills:
         save(fills[name], name + "-fill")
         save(edges[name], name + "-edge")

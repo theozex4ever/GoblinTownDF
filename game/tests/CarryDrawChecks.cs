@@ -272,16 +272,19 @@ public partial class CarryDrawChecks : Node
 		for (var look = 0; look < GoblinSprites.GruntLooks; look++)
 		{
 			var art = ArtSampling.Load($"res://art/goblins/grunt-{look + 1}.png");
-			Require(art.GetWidth() == 36 && art.GetHeight() == 36, $"Grunt look {look + 1} is not 36×36.");
+			Require(art.GetWidth() == 40 && art.GetHeight() == 48, $"Grunt look {look + 1} is not 40×48.");
 		}
 	}
 
-	// A Brute is drawn bigger than a Grunt, centred on its tile and spilling a little past it, and its bigger body hides no ring.
+	// Goblins stand on their tile and rise over the one behind: a Grunt by its ears, a Brute, drawn bigger, by its head and shoulders. No body
+	// spills below its tile, and a Brute's hides no ring.
 	async System.Threading.Tasks.Task BruteSpriteCheck()
 	{
 		var sim = Simulation.NewWorld(seed: 1);
 		var s = sim.State;
 		var (grunt, brute) = (0, 5);
+		for (var g = 0; g < s.GoblinCount; g++)
+			(s.GoblinX[g], s.GoblinY[g]) = (25, 25);
 		(s.GoblinX[grunt], s.GoblinY[grunt]) = (4, 4);
 		(s.GoblinX[brute], s.GoblinY[brute]) = (10, 4);
 		for (var g = 0; g < s.GoblinCount; g++)
@@ -296,18 +299,20 @@ public partial class CarryDrawChecks : Node
 		Rect2I Body(int g)
 		{
 			var cell = new Rect2I(s.GoblinX[g] * WarrenView.CellSize, s.GoblinY[g] * WarrenView.CellSize, WarrenView.CellSize, WarrenView.CellSize);
-			var (min, max) = (cell.End + Vector2I.One * 6, cell.Position - Vector2I.One * 6);
-			for (var y = cell.Position.Y - 6; y < cell.End.Y + 6; y++)
-			for (var x = cell.Position.X - 6; x < cell.End.X + 6; x++)
+			const int around = 14;
+			var (min, max) = (cell.End + Vector2I.One * around, cell.Position - Vector2I.One * around);
+			for (var y = cell.Position.Y - around; y < cell.End.Y + around; y++)
+			for (var x = cell.Position.X - around; x < cell.End.X + around; x++)
 				if (!IsNear(image.GetPixel(x, y), bare.GetPixel(x, y)))
 					(min, max) = (min.Min(new Vector2I(x, y)), max.Max(new Vector2I(x, y)));
 			return new Rect2I(min - cell.Position, max - min + Vector2I.One);
 		}
 		var (small, big) = (Body(grunt), Body(brute));
-		Require(new Rect2I(0, 0, WarrenView.CellSize, WarrenView.CellSize).Encloses(small), $"A Grunt {small} is drawn past its tile.");
-		Require(big.Size.X >= small.Size.X + 3 && big.Size.Y >= small.Size.Y + 4, $"A Brute {big} is not drawn visibly bigger than a Grunt {small}.");
-		Require(new Rect2I(-3, -3, WarrenView.CellSize + 6, WarrenView.CellSize + 6).Encloses(big), $"A Brute {big} is drawn far into its neighbours' tiles.");
-		Require(Math.Abs(big.GetCenter().X - WarrenView.CellSize / 2) <= 1 && Math.Abs(big.GetCenter().Y - WarrenView.CellSize / 2) <= 1, $"A Brute {big} is not centred on its tile.");
+		Require(new Rect2I(-1, -5, 20, 23).Encloses(small), $"A Grunt {small} is drawn past its tile by more than its ears.");
+		Require(big.Size.X >= small.Size.X + 3 && big.Size.Y >= small.Size.Y + 2, $"A Brute {big} is not drawn visibly bigger than a Grunt {small}.");
+		Require(new Rect2I(-5, -11, 28, 29).Encloses(big), $"A Brute {big} is drawn far into its neighbours' tiles.");
+		foreach (var body in new[] { small, big })
+			Require(Math.Abs(body.GetCenter().X - WarrenView.CellSize / 2) <= 2 && body.End.Y >= WarrenView.CellSize - 4, $"A body {body} does not stand on the middle of its tile.");
 
 		GoblinTasks.BeginShirk(s, brute, dropTile: -1);
 		var shirking = await Render(sim);

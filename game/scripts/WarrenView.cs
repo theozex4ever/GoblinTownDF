@@ -230,7 +230,8 @@ public partial class WarrenView : Node2D
 			var most = HealthRules.MaxOf((Role)s.GoblinRole[g]);
 			if (s.GoblinZ[g] != ViewZ || s.IsDead(g) || s.GoblinHealth[g] >= most)
 				continue;
-			var bar = HealthBarRect(new Rect2(s.GoblinX[g] * CellSize, s.GoblinY[g] * CellSize, CellSize, CellSize));
+			var rise = (Role)s.GoblinRole[g] == Role.Brute ? BruteRise : 0;
+			var bar = HealthBarRect(new Rect2(s.GoblinX[g] * CellSize, s.GoblinY[g] * CellSize - rise, CellSize, CellSize));
 			DrawRect(bar, HealthBackColor);
 			DrawRect(HealthFillRect(bar, s.GoblinHealth[g], most), HealthColor);
 		}
@@ -276,7 +277,7 @@ public partial class WarrenView : Node2D
 				continue;
 			var dead = s.IsDead(g);
 			if (!dead)
-				bodies.Add(BodyRect(s, g));
+				bodies.Add(FootprintRect(s, g));
 			if (Icons.Of(g) is not { } icon || (dead && icon.Kind != EventIconKind.Death))
 				continue;
 			var tile = s.TileIndex(s.GoblinX[g], s.GoblinY[g], ViewZ);
@@ -331,11 +332,23 @@ public partial class WarrenView : Node2D
 	/// <summary>Preserves the sprite's palette, or tints it while the goblin is Starving.</summary>
 	public static Color BodyColor(SimState s, int goblin) => NeedRules.IsStarving(s.GoblinGrub[goblin]) ? StarvingGoblinColor : Colors.White;
 
-	// A Brute's sprite spills this far past each side of its tile.
+	// How far a Brute's bulk spills past each side of its tile.
 	const int BruteGrow = 3;
+	// How far a Brute's head stands above the place a Grunt's would, which its Health bar clears.
+	const int BruteRise = 4;
 
-	/// <summary>Where a goblin's sprite is drawn: its tile, or a little past it on every side for a Brute.</summary>
+	/// <summary>
+	/// Where a goblin's sprite is drawn. Its feet are on its tile and the rest of it stands up from there, so its ears, and a Brute's head and
+	/// shoulders, reach over the tile behind.
+	/// </summary>
 	public static Rect2 BodyRect(SimState s, int goblin)
+	{
+		var (x, y) = (s.GoblinX[goblin] * CellSize, s.GoblinY[goblin] * CellSize);
+		return (Role)s.GoblinRole[goblin] == Role.Brute ? new Rect2(x - 5, y - 11, 28, 30) : new Rect2(x - 1, y - 5, 20, 24);
+	}
+
+	/// <summary>The ground a goblin takes up, which Event icons keep off: its tile, or a little past it on every side for a Brute.</summary>
+	public static Rect2 FootprintRect(SimState s, int goblin)
 	{
 		var cell = new Rect2(s.GoblinX[goblin] * CellSize, s.GoblinY[goblin] * CellSize, CellSize, CellSize);
 		return (Role)s.GoblinRole[goblin] == Role.Brute ? cell.Grow(BruteGrow) : cell;
