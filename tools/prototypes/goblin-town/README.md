@@ -3,6 +3,7 @@
 Gritty, muted, grown-up art. The [control-room reference](../sprites/reference-study/control-room-reference.png) sets the subject and where the game is heading ([The Ages](../../../docs/design/AGES.md)), not the mood. A cute first attempt was rejected: no round heads, big eyes, flowers or bright fills. Scale and tile are those of [ADR 0007](../../../docs/adr/0007-art-at-twice-the-tile.md).
 
 - `sources/<folder>/<name>.aseprite` is the editable master of each runtime PNG. To change a sprite, edit its source in Aseprite and export the PNG over `game/art/<folder>/<name>.png`.
+- `previews/` shows the result in the game.
 - `generator/` holds the Python that drew the first version. Running it again overwrites hand edits. Figures go to `generator/out/`, which is not tracked; copy them over `game/art/`.
 
 ## Figures
