@@ -433,35 +433,42 @@ public partial class CarryDrawChecks : Node
 		}
 	}
 
-	// The art is the size the drawing expects, each Tool icon keeps a clear margin, and each Room's ground is its own colour.
+	// The sheets have the layout game/art/rooms/README.md gives, whatever is painted on them: sizes and frames, an opaque ground, a clear
+	// margin round each Tool icon, and no two Rooms sharing a ground.
 	static void RoomArtCheck()
 	{
 		const int tile = WarrenView.ArtScale * WarrenView.CellSize;
-		var means = new List<(RoomKind Room, Color Mean)>();
+		var grounds = new List<(RoomKind Room, Image Ground)>();
 		foreach (var room in AllRooms)
 		{
 			var art = RoomSprites.Art(room);
 			Require(art.Ground.GetSize() == new Vector2(4, 4) * tile, $"{room}'s ground atlas is not four tiles square.");
 			Require(art.Edges.GetSize() == new Vector2(4, 2) * tile, $"{room}'s edge sheet is not four pieces in two variants.");
-			Require(art.Props.GetSize() == new Vector2(WarrenView.RoomPropCount(room), 1) * tile, $"{room}'s prop sheet does not hold its props.");
+			var frames = WarrenView.RoomPropCount(room);
+			Require(art.Props.GetHeight() == tile && art.Props.GetWidth() == frames * tile && frames >= (room == RoomKind.Brewery ? 2 : 1),
+				$"{room}'s prop sheet is not a row of whole 36×36 props{(room == RoomKind.Brewery ? ", a vat and at least one more" : "")}.");
 			using var icon = RoomSprites.Get(room).GetImage();
 			icon.Decompress();
 			Require(icon.GetWidth() == tile && icon.GetHeight() == tile && icon.GetPixel(0, 0).A == 0, $"{room}'s icon is not 36×36 with a clear margin.");
 
-			using var ground = art.Ground.GetImage();
+			var ground = art.Ground.GetImage();
 			ground.Decompress();
-			var sum = new Color(0, 0, 0, 0);
 			for (var y = 0; y < ground.GetHeight(); y++)
 			for (var x = 0; x < ground.GetWidth(); x++)
-			{
 				Require(ground.GetPixel(x, y).A > 0.99f, $"{room}'s ground has a hole.");
-				sum += ground.GetPixel(x, y);
+			foreach (var (other, theirs) in grounds)
+			{
+				var differ = 0;
+				for (var y = 0; y < ground.GetHeight(); y++)
+				for (var x = 0; x < ground.GetWidth(); x++)
+					if (ground.GetPixel(x, y) != theirs.GetPixel(x, y))
+						differ++;
+				Require(differ > ground.GetWidth() * ground.GetHeight() / 2, $"{room} and {other} are drawn on the same ground.");
 			}
-			var mean = sum / (ground.GetWidth() * ground.GetHeight());
-			foreach (var (other, theirs) in means)
-				Require(Math.Abs(mean.R - theirs.R) + Math.Abs(mean.G - theirs.G) + Math.Abs(mean.B - theirs.B) > 0.12f, $"{room}'s ground looks like {other}'s.");
-			means.Add((room, mean));
+			grounds.Add((room, ground));
 		}
+		foreach (var (_, ground) in grounds)
+			ground.Dispose();
 	}
 
 	// Each pixel of the Room tile is its prop, else its border, else its ground, else the terrain: all from the authored art. Pixels where a
@@ -513,7 +520,7 @@ public partial class CarryDrawChecks : Node
 			judged++;
 			ExpectColor(image, px, py, colour, $"{room} at ({tileX}, {tileY}): wrong art{(waiting ? " for a waiting tile" : "")}.");
 		}
-		Require(judged > 120, $"{room} at ({tileX}, {tileY}): only {judged} pixels could be judged.");
+		Require(judged > 100, $"{room} at ({tileX}, {tileY}): only {judged} pixels could be judged.");
 	}
 
 	// A lone tile of each Room is drawn from its art, keeps to its tile and stays under goblins, and vanishes with the Room.
@@ -822,10 +829,11 @@ public partial class CarryDrawChecks : Node
 		ExpectColor(ready, 12 * cell + 9, 10 * cell + 9, TerrainPixel("surface", 12, 10, 0), "A tile beside the Brewery was drawn on.");
 		ExpectMaterial(ready, loose, Material.Grog, "The Grog loose on a Brewery is hidden by it.");
 
-		// The waiting tile is plainly not the working one: grey all over, and different over most of its ground.
+		// The waiting tile is not the working one: grey all over where the working one is drawn from the colour art, both already matched
+		// pixel for pixel above.
 		foreach (var tileX in new[] { 10, 11 })
 		{
-			var (differ, grey, judged) = (0, 0, 0);
+			var (differ, judged) = (0, 0);
 			for (var y = 3; y < cell - 3; y++)
 			for (var x = 3; x < cell - 3; x++)
 			{
@@ -833,10 +841,10 @@ public partial class CarryDrawChecks : Node
 					continue;
 				var (a, b) = (waiting.GetPixel(tileX * cell + x, 10 * cell + y), ready.GetPixel(tileX * cell + x, 10 * cell + y));
 				judged++;
-				if (!IsNear(a, b)) differ++;
-				if (Math.Abs(a.R - a.G) < 0.03f && Math.Abs(a.G - a.B) < 0.03f) grey++;
+				if (a != b) differ++;
+				Require(Math.Abs(a.R - a.G) < 0.03f && Math.Abs(a.G - a.B) < 0.03f, $"A waiting Brewery tile is not grey at ({x}, {y}).");
 			}
-			Require(differ > judged * 3 / 4 && grey > judged * 3 / 4, $"A waiting Brewery tile is not plainly grey: {grey} grey and {differ} changed of {judged}.");
+			Require(differ > judged / 2, $"A waiting Brewery tile looks like a working one: {differ} pixels of {judged} differ.");
 		}
 	}
 

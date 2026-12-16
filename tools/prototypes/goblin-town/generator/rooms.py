@@ -609,28 +609,6 @@ CRATE = [
     "..sssssssssssssssss.",
 ]
 
-SIGN = [
-    "..oooooooooooooooooo..",
-    ".oHHHHHHHHHHHHHHHHhho.",
-    "oHhhhhhhhhhhhhhhhhhmmo",
-    "ohhovhhhhhhhhhhhhvohmo",
-    "ohhovFohhooooohhoFvohm",
-    "ohhhoFFoovvvvvooFFohhm",
-    "ohhhhooFFvFFFFFFoohhhm",
-    "ohhhhhhoFooFFooFohhhhm",
-    "ohhhhhhoFLoFFLoFohhhhm",
-    "ohhhhhhoEFFEEFFEohhhhm",
-    "ommmmmmmoEwEwEEommmmmd",
-    "odddddddddoooooddddddk",
-    ".oooooooooohmdooooooo.",
-    ".........ohmdo........",
-    ".........ohmdo........",
-    ".........ohmdo........",
-    "........sohmdoss......",
-    ".......sssoooosssss...",
-    "........sssssssss.....",
-]
-
 PAIL = [
     "....oooooooo......",
     "..oonnnnnnnnoo....",
@@ -904,13 +882,13 @@ PILLOW = [
 
 PILLOWS = [
     "..ooooooooooooo...........",
-    ".orrrrrrrrrrrrRo..........",
-    "orrrrrrrrrrrrRRRo.........",
-    "orrrrrrrrrrrRRRQo.........",
-    "orrrrRRRRRRRRRRQo.........",
-    "orrRRRRRRRRRQQQQo.........",
-    ".oRRQQQQQQQQQQQooooooo....",
-    "oRQooooooooooowwwwwwwWoo..",
+    ".occccccccccccjo..........",
+    "occccccccccccjjjo.........",
+    "occcccccccccjjjJo.........",
+    "occccjjjjjjjjjjJo.........",
+    "occjjjjjjjjjJJJJo.........",
+    ".ojjJJJJJJJJJJJooooooo....",
+    "ojJooooooooooowwwwwwwWoo..",
     ".oo.........owwwwwwwwwWWo.",
     "............owwwwwwwwWWWuo",
     "............owwwWWWWWWWuuo",
@@ -923,16 +901,17 @@ PILLOWS = [
 
 def sheets():
     return {
-        "pile": [prop(CRATE, 12, 14), prop(SIGN, 7, 9)],
+        "pile": [prop(CRATE, 12, 14)],
         "grub-pit": [prop(PAIL, 11, 13), prop(SHOVEL, 9, 8), prop(BONES, 8, 11)],
         "fungus-farm": [prop(CAN, 9, 13), prop(HOE, 11, 10), prop(LANTERN, 13, 8)],
         "brewery": [prop(VAT, 4, 4), prop(BARREL, 9, 8), prop(BOTTLES, 6, 11), prop(SACK, 7, 10)],
         "sleeping-heap": [
-            cloth(FLAT, "R", "r", "Q", "g", "G", 4, 8),
-            cloth(CRUMPLED, "B", "b", "V", "W", "u", 5, 10),
-            cloth(FLAT, "F", "v", "E", "y", "G", 4, 8, flip=True),
+            # Sacking, not dyed cloth.
+            cloth(FLAT, "j", "c", "J", "u", "n", 4, 8),
+            cloth(CRUMPLED, "I", "i", "n", "u", "n", 5, 10),
+            cloth(FLAT, "k", "d", "K", "u", "n", 4, 8, flip=True),
             prop(PILLOW, 7, 12),
-            cloth(CRUMPLED, "R", "r", "Q", "g", "G", 5, 9, flip=True),
+            cloth(CRUMPLED, "u", "W", "n", "j", "J", 5, 9, flip=True),
             prop(PILLOWS, 5, 11),
         ],
     }

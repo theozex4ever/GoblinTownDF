@@ -28,16 +28,8 @@ public partial class WarrenView
 	/// <summary>How far in from a bordered side a Room's ground starts, in art pixels. Past it the terrain shows round the border.</summary>
 	public static int RoomInset(RoomKind room) => room is RoomKind.Pile or RoomKind.Brewery ? 4 : 6;
 
-	/// <summary>How many different props a Room has in its prop sheet.</summary>
-	public static int RoomPropCount(RoomKind room) => room switch
-	{
-		RoomKind.Pile => 2,
-		RoomKind.GrubPit => 3,
-		RoomKind.FungusFarm => 3,
-		RoomKind.Brewery => 4,
-		RoomKind.SleepingHeap => 6,
-		_ => 0,
-	};
+	/// <summary>How many props a Room's sheet holds, one to a tile's width: a redrawn sheet may hold more or fewer.</summary>
+	public static int RoomPropCount(RoomKind room) => RoomSprites.Art(room).Props.GetWidth() / ArtTile;
 
 	/// <summary>Which of the two shapes of its Room's border the tile (x, y) on level z takes.</summary>
 	public static int RoomEdgeVariant(int x, int y, int z) => (int)(RoomHash(x, y, z) % EdgeVariants);
@@ -123,8 +115,10 @@ public partial class WarrenView
 				if (room == RoomKind.Pile ? tile != first : !LeadsItsNeighbours(tile, room))
 					continue;
 				var roll = (int)((RoomHash(tile % width, tile / width, z) >> 8) % 1024);
-				props[tile] = (sbyte)(room != RoomKind.Brewery ? roll % RoomPropCount(room)
-					: tile == first ? 0 : 1 + roll % (RoomPropCount(room) - 1));
+				var frames = RoomPropCount(room);
+				// A Brewery keeps frame 0, the vat, for its first tile and shares out the rest.
+				props[tile] = (sbyte)(room != RoomKind.Brewery ? roll % frames
+					: tile == first || frames == 1 ? 0 : 1 + roll % (frames - 1));
 			}
 		}
 		return props;
