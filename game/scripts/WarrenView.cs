@@ -41,12 +41,11 @@ public partial class WarrenView : Node2D
 	static readonly Color FungusColor = new(0.64f, 0.42f, 0.82f);
 	static readonly Color GrogColor = new(0.18f, 0.72f, 0.74f);
 	public static readonly Color WaitingHaulColor = new(0.55f, 0.55f, 0.55f);
+	// Each Room's colour for its Tool swatch and drag box; the map itself draws Rooms from their art (WarrenView.Rooms.cs).
 	public static readonly Color PileTint = new(0.70f, 0.92f, 0.55f, 0.6f);
 	public static readonly Color GrubPitTint = new(0.82f, 0.60f, 0.28f, 0.6f);
 	public static readonly Color FungusFarmTint = new(0.30f, 0.58f, 0.42f, 0.6f);
 	public static readonly Color BreweryTint = new(0.75f, 0.32f, 0.28f, 0.6f);
-	// A Brewery whose Brews wait, because no Pile in reach has room for Grog.
-	public static readonly Color WaitingBreweryTint = new(0.55f, 0.55f, 0.55f, 0.6f);
 	public static readonly Color SleepingHeapTint = new(0.42f, 0.48f, 0.90f, 0.6f);
 	static readonly Color SleepColor = new(0.45f, 0.52f, 0.95f);
 	// The "zzz" over a sleeping goblin.
@@ -90,6 +89,7 @@ public partial class WarrenView : Node2D
 			return;
 
 		var s = Sim.State;
+		RefreshRooms(s);
 		for (var y = 0; y < s.Height; y++)
 		for (var x = 0; x < s.Width; x++)
 		{
@@ -101,29 +101,19 @@ public partial class WarrenView : Node2D
 			else
 				DrawTerrain(s, tile, x, y, kind, rect);
 
+			// The Room under everything on the tile: see WarrenView.Rooms.cs.
+			DrawRoom(s, tile, x, y, rect);
+
 			// Piles show their two best materials, full ones first, with an icon and a count. Loose icons keep their shape
 			// while greyed out for a Haul that cannot reach storage.
 			if (s.IsPile(tile))
 			{
-				DrawRect(rect, PileTint);
-				DrawTextureRect(RoomSprites.Get(RoomKind.Pile), rect, tile: false);
 				PileCounts.Pick(s, tile, out var first, out var second);
 				DrawPileCount(s, tile, first, 0, rect);
 				DrawPileCount(s, tile, second, 1, rect);
 			}
 			else
 			{
-				if (s.RoomAt(tile) == RoomKind.GrubPit)
-					DrawRect(rect, GrubPitTint);
-				else if (s.RoomAt(tile) == RoomKind.FungusFarm)
-					DrawRect(rect, FungusFarmTint);
-				else if (s.RoomAt(tile) == RoomKind.Brewery)
-					DrawRect(rect, BrewSystem.IsWaiting(s, tile) ? WaitingBreweryTint : BreweryTint);
-				else if (s.RoomAt(tile) == RoomKind.SleepingHeap)
-					DrawRect(rect, SleepingHeapTint);
-				var room = s.RoomAt(tile);
-				if (room != RoomKind.None)
-					DrawTextureRect(RoomSprites.Get(room, waiting: room == RoomKind.Brewery && BrewSystem.IsWaiting(s, tile)), rect, tile: false);
 				// Under anything lying on it.
 				DrawSpike(s, tile, rect);
 				for (var material = Goblins.Sim.Material.Dirt; (int)material <= SimState.CountedMaterials; material++)
@@ -432,7 +422,7 @@ public partial class WarrenView : Node2D
 	public static Rect2 CountChipRect(Vector2 baseline, float textWidth) =>
 		new(baseline.X - 1, baseline.Y - (CountFontSize - 2), textWidth + 2, CountFontSize - 2);
 
-	// No material in the slot draws nothing, so an empty Pile is only its tint.
+	// No material in the slot draws nothing, so an empty Pile is only its yard.
 	void DrawPileCount(SimState s, int tile, Goblins.Sim.Material material, int slot, Rect2 rect)
 	{
 		if (material != Goblins.Sim.Material.None)

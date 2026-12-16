@@ -4,11 +4,15 @@ using Goblins.Sim;
 
 namespace AThousandGoblinsDeep;
 
-/// <summary>Shared artwork for painted Rooms. Fixtures are visual only and do not occupy or block tiles.</summary>
+/// <summary>A Room's art on the map: its wrapping ground atlas, its quarter-tile border sheet and its row of props.</summary>
+internal sealed record RoomArt(Texture2D Ground, Texture2D Edges, Texture2D Props);
+
+/// <summary>Shared artwork for painted Rooms: what the map draws them from, and each one's Tool icon. All of it is visual only and does not occupy or block tiles.</summary>
 internal static class RoomSprites
 {
-	static readonly Texture2D?[] Normal = new Texture2D?[(int)RoomKind.Brewery + 1];
-	static Texture2D? _waitingBrewery;
+	static readonly Texture2D?[] Icons = new Texture2D?[(int)RoomKind.Brewery + 1];
+	static readonly RoomArt?[] Maps = new RoomArt?[(int)RoomKind.Brewery + 1];
+	static RoomArt? _waitingBrewery;
 
 	public static string FileName(RoomKind room) => room switch
 	{
@@ -20,19 +24,27 @@ internal static class RoomSprites
 		_ => throw new ArgumentOutOfRangeException(nameof(room), room, "No sprite for this Room."),
 	};
 
-	public static Texture2D Get(RoomKind room, bool waiting = false)
+	/// <summary>The Room's 36 px Tool icon.</summary>
+	public static Texture2D Get(RoomKind room) => Icons[(int)room] ??= Load(FileName(room));
+
+	/// <summary>What the map draws the Room from. A waiting Brewery takes a grey copy.</summary>
+	public static RoomArt Art(RoomKind room, bool waiting = false)
 	{
 		var file = FileName(room);
-		var normal = Normal[(int)room] ??= GD.Load<Texture2D>($"res://art/rooms/{file}.png");
+		var normal = Maps[(int)room] ??= new RoomArt(Load($"{file}-fill"), Load($"{file}-edge"), Load($"{file}-props"));
 		if (!waiting || room != RoomKind.Brewery)
 			return normal;
-		if (_waitingBrewery == null)
-		{
-			using var image = normal.GetImage();
-			image.AdjustBcs(0.8f, 1, 0);
-			_waitingBrewery = ImageTexture.CreateFromImage(image);
-		}
-		return _waitingBrewery;
+		return _waitingBrewery ??= new RoomArt(Grey(normal.Ground), Grey(normal.Edges), Grey(normal.Props));
+	}
+
+	static Texture2D Load(string name) => GD.Load<Texture2D>($"res://art/rooms/{name}.png");
+
+	static Texture2D Grey(Texture2D texture)
+	{
+		using var image = texture.GetImage();
+		image.Decompress();
+		image.AdjustBcs(0.8f, 1, 0);
+		return ImageTexture.CreateFromImage(image);
 	}
 
 	public static RoomKind ForTool(Tool tool) => tool switch
