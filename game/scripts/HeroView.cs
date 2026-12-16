@@ -13,9 +13,9 @@ public partial class WarrenView
 {
 	public static readonly Color HeroInkColor = new(0.07f, 0.06f, 0.055f);
 	public static readonly Color HealthBarBackColor = new(0.07f, 0.06f, 0.055f);
-	public static readonly Color HealthBarColor = new(0.92f, 0.36f, 0.28f);
+	public static readonly Color HealthBarColor = new(0.82f, 0.32f, 0.24f);
 	/// <summary>The ring and sweat of a fleeing Hero, and the Inspector's Nerve bar.</summary>
-	public static readonly Color RoutedColor = new(0.30f, 0.90f, 1.00f);
+	public static readonly Color RoutedColor = new(0.40f, 0.78f, 0.86f);
 	static readonly Color DownedTint = new(0.45f, 0.43f, 0.42f);
 	// Heroes sharing a tile stand a torso apart, so none hides another's letter; they spill into the tiles beside.
 	const int HeroSpread = 10;
@@ -25,9 +25,9 @@ public partial class WarrenView
 	/// <summary>A Hero class's colour on the map, the colour key and the Inspector.</summary>
 	public static Color HeroColor(HeroClass heroClass) => heroClass switch
 	{
-		HeroClass.Knight => new Color(0.60f, 0.72f, 0.95f),
+		HeroClass.Knight => new Color(0.50f, 0.58f, 0.74f),
 		HeroClass.Rogue => new Color(0.24f, 0.22f, 0.36f),
-		HeroClass.Cleric => new Color(0.97f, 0.91f, 0.66f),
+		HeroClass.Cleric => new Color(0.84f, 0.77f, 0.57f),
 		_ => throw new ArgumentOutOfRangeException(nameof(heroClass), heroClass, "No colour for this Hero class."),
 	};
 
@@ -50,18 +50,16 @@ public partial class WarrenView
 	public static Rect2 HeroBodyRect(int x, int y, int slot, int count, bool downed, int aside = 0)
 	{
 		var origin = HeroOrigin(x, y, slot, count, aside);
-		return downed ? new Rect2(origin + new Vector2(1, 9), new Vector2(11, 8)) : new Rect2(origin + new Vector2(4, 7), new Vector2(10, 10));
+		return downed ? new Rect2(origin + new Vector2(1, 9), new Vector2(11, 8)) : new Rect2(origin + new Vector2(4, 2), new Vector2(10, 13));
 	}
 
 	/// <summary>
-	/// The Health bar of the same Hero, along the top of its tile; Heroes sharing a tile have theirs stacked. Beside a goblin it rides
-	/// higher, clear of the goblin's own, or under the tile on the map's top row.
+	/// The Health bar of the same Hero, over its head, which stands above its tile; Heroes sharing a tile have theirs stacked. On the map's
+	/// top row it is under the tile.
 	/// </summary>
 	public static Rect2 HeroBarRect(int x, int y, int slot, int aside = 0)
 	{
-		var top = aside == 0 ? y * CellSize - 2 - slot * 3
-			: y > 0 ? y * CellSize - 6 - slot * 3
-			: (y + 1) * CellSize + slot * 3;
+		var top = y > 0 ? y * CellSize - 11 - slot * 3 : (y + 1) * CellSize + slot * 3;
 		return new Rect2(x * CellSize + 2 + aside * HeroAside, top, CellSize - 4, 3);
 	}
 
@@ -130,11 +128,15 @@ public partial class WarrenView
 	}
 
 	/// <summary>
-	/// The square a Hero's sprite fills, upright: the tile it stands on, shifted as <see cref="HeroBodyRect"/> is when it shares that tile. A
-	/// Downed Hero's sprite turns on its side about the middle of its lying body.
+	/// The rectangle a Hero's sprite fills, upright: feet on the tile it stands on and head over the one behind, shifted as
+	/// <see cref="HeroBodyRect"/> is when it shares that tile. A Downed Hero's sprite turns on its side about the middle of its lying body.
 	/// </summary>
 	public static Rect2 HeroSpriteRect(int x, int y, int slot, int count, int aside = 0) =>
-		new(HeroOrigin(x, y, slot, count, aside), new Vector2(CellSize, CellSize));
+		new(HeroOrigin(x, y, slot, count, aside) + HeroStand, HeroSize);
+
+	// A Hero's sprite, and where it stands against its tile's corner.
+	static readonly Vector2 HeroSize = new(20, 28);
+	static readonly Vector2 HeroStand = new(-1, -10);
 
 	/// <summary>Where a Downed Hero's head lies: at the right end of its body, where the sprite's top turns to.</summary>
 	public static Vector2 DownedHeadAt(Rect2 lying) => new(lying.End.X + 3, lying.GetCenter().Y);
@@ -149,10 +151,10 @@ public partial class WarrenView
 		}
 
 		// A fallen Hero lies on its side, greyed, head to the right, and is struck through the head so it never reads as one resting.
-		var lying = HeroBodyRect(0, 0, 0, 1, downed: true).Position + sprite.Position;
+		var lying = HeroBodyRect(0, 0, 0, 1, downed: true).Position + sprite.Position - HeroStand;
 		var centre = lying + new Vector2(8, 4);
 		DrawSetTransform(centre, Mathf.Pi / 2, Vector2.One);
-		DrawTextureRect(texture, new Rect2(-CellSize / 2f, -CellSize / 2f, CellSize, CellSize), tile: false, modulate: DownedTint.Lerp(Colors.White, 0.35f));
+		DrawTextureRect(texture, new Rect2(-HeroSize / 2, HeroSize), tile: false, modulate: DownedTint.Lerp(Colors.White, 0.35f));
 		DrawSetTransform(Vector2.Zero, 0, Vector2.One);
 		var head = DownedHeadAt(new Rect2(lying, new Vector2(11, 8)));
 		DrawLine(head + new Vector2(-3, -3), head + new Vector2(3, 3), HealthBarColor, 2);

@@ -75,7 +75,15 @@ public partial class Main : Node
 		root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		AddChild(root);
 
-		var background = new ColorRect { Color = UiTheme.Background, MouseFilter = Control.MouseFilterEnum.Ignore };
+		var background = new TextureRect
+		{
+			StretchMode = TextureRect.StretchModeEnum.Tile,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+		};
+		using (var flagstones = GD.Load<Texture2D>(UiTheme.ArtPath("backdrop")))
+			background.Texture = flagstones;
 		background.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		root.AddChild(background);
 
@@ -89,7 +97,7 @@ public partial class Main : Node
 		column.AddThemeConstantOverride("separation", 8);
 		margin.AddChild(column);
 
-		var topBar = new PanelContainer();
+		var topBar = new PanelContainer { Name = "TopPanel", ThemeTypeVariation = UiTheme.BarPanel };
 		column.AddChild(topBar);
 		_topBar = new TopBar();
 		_topBar.PauseClicked += () => Apply(new SetPaused(!_sim.State.Paused));
@@ -102,11 +110,14 @@ public partial class Main : Node
 		body.AddThemeConstantOverride("separation", 8);
 		column.AddChild(body);
 
-		var left = new PanelContainer { CustomMinimumSize = new Vector2(LeftPanelWidth, 0) };
+		var left = SideColumn(LeftPanelWidth, 6);
 		body.AddChild(left);
+		left.AddChild(TitlePlate());
+		var navigation = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+		left.AddChild(navigation);
 		// The column scrolls rather than pushing the map down when the colour key is unfolded in a short window.
 		var leftScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-		left.AddChild(leftScroll);
+		navigation.AddChild(leftScroll);
 		var leftColumn = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
 		leftScroll.AddChild(leftColumn);
 		_palette = new ToolPalette();
@@ -115,20 +126,29 @@ public partial class Main : Node
 		leftColumn.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 		leftColumn.AddChild(new ColourKey());
 
-		var mapArea = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+		// The map area clips the scenery round the map, which runs far past it.
+		var mapArea = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipContents = true };
 		body.AddChild(mapArea);
+		// The iron sits behind the map's own frame, not in it, so a zoomed map's clipping leaves it alone. At the overview the scenery that meets the
+		// map's edge covers it; zoomed, it frames the window against the still backdrop.
 		_mapFrame = new Control { Name = "MapFrame", MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = mapSize, Size = mapSize };
-		mapArea.AddChild(_mapFrame);
+		var mount = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = mapSize };
+		mapArea.AddChild(mount);
+		mount.AddChild(MapSurround.Backdrop(_mapFrame, _view));
+		var band = new Panel { ThemeTypeVariation = UiTheme.MapFramePanel, MouseFilter = Control.MouseFilterEnum.Ignore };
+		mount.AddChild(band);
+		(band.Position, band.Size) = (Vector2.One * -MapBorder, mapSize + Vector2.One * 2 * MapBorder);
+		mount.AddChild(_mapFrame);
 		_mapFrame.AddChild(_view);
 
-		var right = new PanelContainer { CustomMinimumSize = new Vector2(RightPanelWidth, 0) };
+		var right = SideColumn(RightPanelWidth, 8);
 		body.AddChild(right);
-		var rightColumn = new VBoxContainer();
-		rightColumn.AddThemeConstantOverride("separation", 12);
-		right.AddChild(rightColumn);
+		var warren = new PanelContainer();
+		right.AddChild(warren);
 		_summaryPanel = new SummaryPanel();
-		rightColumn.AddChild(_summaryPanel);
-		rightColumn.AddChild(new HSeparator());
+		warren.AddChild(_summaryPanel);
+		var under = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+		right.AddChild(under);
 		// The Inspector scrolls within the space the Warren summary leaves, so a tile of seven goblins never grows the panel or moves the map.
 		_inspectorScroll = new ScrollContainer
 		{
@@ -137,11 +157,36 @@ public partial class Main : Node
 			SizeFlagsVertical = Control.SizeFlags.ExpandFill,
 			CustomMinimumSize = new Vector2(0, InspectorMinHeight),
 		};
-		rightColumn.AddChild(_inspectorScroll);
+		under.AddChild(_inspectorScroll);
 		_inspector = new InspectorPanel { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 		_inspectorScroll.AddChild(_inspector);
 	}
 
+	// A column of panels, one over another; a new panel is another child.
+	static VBoxContainer SideColumn(int width, int gap)
+	{
+		var side = new VBoxContainer { CustomMinimumSize = new Vector2(width, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+		side.AddThemeConstantOverride("separation", gap);
+		return side;
+	}
+
+	// The game's name, over the Tools.
+	static PanelContainer TitlePlate()
+	{
+		var plate = new PanelContainer { Name = "TitlePlate", ThemeTypeVariation = UiTheme.PlatePanel };
+		var words = new VBoxContainer();
+		words.AddThemeConstantOverride("separation", -4);
+		plate.AddChild(words);
+		foreach (var (text, variation) in new[] { ("A THOUSAND", UiTheme.PlateSmallLabel), ("GOBLINS DEEP", UiTheme.PlateBigLabel) })
+		{
+			var line = UiTheme.Text(text, variation);
+			line.HorizontalAlignment = HorizontalAlignment.Center;
+			words.AddChild(line);
+		}
+		return plate;
+	}
+
+	const int MapBorder = 6;
 	const int InspectorMinHeight = 120;
 
 	const int LeftPanelWidth = 230;
@@ -328,8 +373,10 @@ public partial class Main : Node
 	void ClampMapPosition()
 	{
 		var size = new Vector2(_sim.State.Width, _sim.State.Height) * WarrenView.CellSize * _view.Scale;
-		_view.Position = new Vector2(Math.Clamp(_view.Position.X, _mapFrame.Size.X - size.X, 0),
-			Math.Clamp(_view.Position.Y, _mapFrame.Size.Y - size.Y, 0));
+		// A zoomed view may be panned a little past the map's edge, to look at what grows there.
+		var past = _view.Scale.X > 1 ? MapSurround.PanMargin * _view.Scale.X : 0;
+		_view.Position = new Vector2(Math.Clamp(_view.Position.X, _mapFrame.Size.X - size.X - past, past),
+			Math.Clamp(_view.Position.Y, _mapFrame.Size.Y - size.Y - past, past));
 	}
 
 	void ResetMapView()

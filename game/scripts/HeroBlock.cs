@@ -3,30 +3,28 @@ using Goblins.Sim;
 
 namespace AThousandGoblinsDeep;
 
-/// <summary>One Hero of the inspected tile in the Inspector: class, goal, and Health and Nerve with their bars.</summary>
+/// <summary>One Hero of the inspected tile in the Inspector: portrait, class, goal, and Health and Nerve with their bars.</summary>
 public partial class HeroBlock : VBoxContainer
 {
-	readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel);
+	readonly Portrait _portrait = new();
+	readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel, wrap: true);
 	readonly Label _goal = UiTheme.Text("", wrap: true);
-	readonly Label _health = new();
-	readonly Label _nerve = new();
-	readonly ProgressBar _nerveBar = new() { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 12), MouseFilter = MouseFilterEnum.Ignore, MaxValue = NerveRules.Max };
-	readonly Label _sack = UiTheme.Text("", wrap: true);
-	readonly ProgressBar _bar = new() { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 12), MouseFilter = MouseFilterEnum.Ignore };
+	readonly Label _health = UiTheme.Text("", UiTheme.BoldLabel);
+	readonly Label _nerve = UiTheme.Text("", UiTheme.BoldLabel);
+	readonly Gauge _healthBar = new();
+	readonly Gauge _nerveBar = new();
+	readonly Label _sack = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);
 
 	public HeroBlock()
 	{
 		AddThemeConstantOverride("separation", 4);
-		AddChild(_title);
+		AddChild(_portrait.Beside(_title));
 		AddChild(_goal);
 		AddChild(_health);
-		AddChild(_bar);
+		AddChild(_healthBar);
 		AddChild(_nerve);
 		AddChild(_nerveBar);
 		AddChild(_sack);
-		Fill(_bar, "background", WarrenView.HealthBarBackColor);
-		Fill(_nerveBar, "background", WarrenView.HealthBarBackColor);
-		Fill(_nerveBar, "fill", WarrenView.RoutedColor);
 	}
 
 	/// <summary>What the block reads, as one line each; for checks.</summary>
@@ -40,23 +38,59 @@ public partial class HeroBlock : VBoxContainer
 
 	public void Show(HeroReading reading)
 	{
+		_portrait.Sprite = HeroSprites.Of(reading.Class, reading.Index);
 		_title.Text = reading.Title;
 		_goal.Text = reading.Goal;
 		_health.Text = $"Health {reading.Health} of {reading.MaxHealth}";
-		_bar.MaxValue = reading.MaxHealth;
-		_bar.Value = reading.Health;
+		// Olive while unhurt: a solid red bar would read as trouble. Below full it takes the map bar's red.
+		_healthBar.Set(reading.Health, reading.MaxHealth, reading.Health < reading.MaxHealth ? UiTheme.Subdued(WarrenView.HealthBarColor) : UiTheme.WholeColor);
 		_nerve.Text = $"Nerve {reading.Nerve} of {NerveRules.Max}";
-		_nerveBar.Value = reading.Nerve;
+		_nerveBar.Set(reading.Nerve, NerveRules.Max, UiTheme.Subdued(WarrenView.RoutedColor));
 		_sack.Text = reading.Sack;
 		_sack.Visible = reading.Sack != "";
-		// Green while unhurt: a solid red bar would read as trouble. Below full it takes the map bar's red.
-		Fill(_bar, "fill", reading.Health < reading.MaxHealth ? WarrenView.HealthBarColor : UiTheme.AccentColor);
+	}
+}
+
+/// <summary>The square frame a goblin's or a Hero's own sprite sits in, at its own size, beside its name.</summary>
+public partial class Portrait : PanelContainer
+{
+	// A Brute's sprite is the largest.
+	const int Room = 48;
+
+	readonly TextureRect _picture = new()
+	{
+		TextureFilter = TextureFilterEnum.Nearest,
+		ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+		StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+		CustomMinimumSize = new Vector2(Room, Room),
+		MouseFilter = MouseFilterEnum.Ignore,
+	};
+
+	public Portrait()
+	{
+		ThemeTypeVariation = UiTheme.PortraitPanel;
+		MouseFilter = MouseFilterEnum.Ignore;
+		SizeFlagsVertical = SizeFlags.ShrinkBegin;
+		AddChild(_picture);
 	}
 
-	// The bar keeps its own reference to the box, so the wrapper is disposed at once.
-	static void Fill(ProgressBar bar, string part, Color color)
+	public Texture2D? Sprite
 	{
-		using var box = new StyleBoxFlat { BgColor = color };
-		bar.AddThemeStyleboxOverride(part, box);
+		get => _picture.Texture;
+		set => _picture.Texture = value;
+	}
+
+	/// <summary>A row of this portrait and, to its right, <paramref name="words"/> one under another.</summary>
+	public HBoxContainer Beside(params Control[] words)
+	{
+		var row = new HBoxContainer();
+		row.AddThemeConstantOverride("separation", 8);
+		row.AddChild(this);
+		var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+		column.AddThemeConstantOverride("separation", 1);
+		row.AddChild(column);
+		foreach (var word in words)
+			column.AddChild(word);
+		return row;
 	}
 }

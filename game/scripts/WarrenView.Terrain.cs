@@ -13,8 +13,7 @@ public partial class WarrenView
 	public const int ArtScale = 2;
 	const int ArtTile = CellSize * ArtScale;
 	// Each terrain atlas is this many tiles square and wraps, so neighbouring cells show neighbouring atlas tiles and every seam matches.
-	const int AtlasTiles = 8;
-	const int EdgeVariants = 2;
+	const int AtlasTiles = 16;
 
 	Texture2D _stairs = null!;
 	Texture2D _dirtEdges = null!;
@@ -43,7 +42,19 @@ public partial class WarrenView
 
 	static int Scatter(int x, int y, int z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 0x7FFFFFFF;
 
-	// Past the map's edge is rock: walls run on into it and nothing there casts a shadow inward or opens a face.
+	// Each quarter of a Solid tile picks its own edge variant, so a long cliff does not repeat: any variant joins any other. The bits are
+	// mixed first, or the pick would fall on a checkerboard. The lower left quarter of the second variant holds the dirt face's timber prop,
+	// so it is picked half as often.
+	static int EdgeVariant(int x, int y, int z, int qx, int qy)
+	{
+		var h = Scatter(2 * x + qx, 2 * y + qy, z);
+		h ^= h >> 13;
+		h = (h * 0x5BD1E995) & 0x7FFFFFFF;
+		h ^= h >> 15;
+		return h % 8 < (qx == 0 && qy == 1 ? 2 : 4) ? 1 : 0;
+	}
+
+	// Past the map's edge is rock: walls run on into it and nothing there opens a face. It casts no shadow inward either (see DrawSolidShadows).
 	bool SolidAt(SimState s, int x, int y) =>
 		x < 0 || y < 0 || x >= s.Width || y >= s.Height || s.KindAt(s.TileIndex(x, y, ViewZ)) == TileKind.Solid;
 
@@ -71,7 +82,6 @@ public partial class WarrenView
 	// Each quarter picks its piece from the edge sheet, where the four pieces sit in a row, each holding all four of its quarters.
 	void DrawSolidEdges(SimState s, int x, int y, Rect2 rect, Texture2D sheet)
 	{
-		var variant = Scatter(x, y, ViewZ) % EdgeVariants;
 		const int half = CellSize / 2;
 		const int artHalf = ArtTile / 2;
 		for (var qy = 0; qy < 2; qy++)
@@ -82,7 +92,7 @@ public partial class WarrenView
 			var piece = EdgePiece(SolidAt(s, x + dx, y), SolidAt(s, x, y + dy), SolidAt(s, x + dx, y + dy));
 			if (piece < 0)
 				continue;
-			var source = new Rect2(piece * ArtTile + qx * artHalf, variant * ArtTile + qy * artHalf, artHalf, artHalf);
+			var source = new Rect2(piece * ArtTile + qx * artHalf, EdgeVariant(x, y, ViewZ, qx, qy) * ArtTile + qy * artHalf, artHalf, artHalf);
 			DrawTextureRectRegion(sheet, new Rect2(rect.Position + new Vector2(qx * half, qy * half), half, half), source);
 		}
 	}
@@ -90,13 +100,13 @@ public partial class WarrenView
 	// A wall casts its shadow down and to the right, the light coming from the top left.
 	void DrawSolidShadows(SimState s, int x, int y, Rect2 rect)
 	{
-		var north = SolidAt(s, x, y - 1);
-		var west = SolidAt(s, x - 1, y);
+		var north = y > 0 && SolidAt(s, x, y - 1);
+		var west = x > 0 && SolidAt(s, x - 1, y);
 		if (north)
 			DrawTextureRectRegion(_shadows, rect, new Rect2(0, 0, ArtTile, ArtTile));
 		if (west)
 			DrawTextureRectRegion(_shadows, rect, new Rect2(ArtTile, 0, ArtTile, ArtTile));
-		if (!north && !west && SolidAt(s, x - 1, y - 1))
+		if (!north && !west && x > 0 && y > 0 && SolidAt(s, x - 1, y - 1))
 			DrawTextureRectRegion(_shadows, rect, new Rect2(2 * ArtTile, 0, ArtTile, ArtTile));
 	}
 }

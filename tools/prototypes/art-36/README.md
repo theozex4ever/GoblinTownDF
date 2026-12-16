@@ -1,6 +1,6 @@
 # Second visual pass: art at twice the tile
 
-Every map asset in `game/art/` was redrawn here at twice the 18-pixel tile ([ADR 0007](../../../docs/adr/0007-art-at-twice-the-tile.md)), for readability and polish.
+Every map asset in `game/art/` was redrawn here at twice the 18-pixel tile ([ADR 0007](../../../docs/adr/0007-art-at-twice-the-tile.md)), for readability and polish. The [third pass](../goblin-town/README.md) has since replaced all of it except the drawings behind the materials and the Spike.
 
 - `sources/<folder>/<name>.aseprite` is the editable master of each runtime PNG, in matching folders. To change a sprite, open its source in Aseprite, edit it, and export the PNG over `game/art/<folder>/<name>.png`. Copies live in the shared Aseprite workspace under `goblintowndf/art-36/`.
 - `generator/` holds the Python (numpy and Pillow) that drew the first version of the pass. Re-running it overwrites hand edits, so use it only to start a new family of assets.

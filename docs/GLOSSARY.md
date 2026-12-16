@@ -29,6 +29,7 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Chat bubble | P4's provisional note over a goblin for four incidents (shirk, scuffle, theft pickup, an eaten Haul), with a symbol, the goblin's name and a short line. Replaced in P5 by Event icons, its line moving into the goblin's hover. |
 | Event icon | A small symbol shown briefly over a goblin or Hero when something happens to it: an act of Chaos, a hit, a trap going off, a death. Its words live in the hover, never on the map. Presentation only: it reads sim events and never writes the sim. Avoid: bubble. |
 | Look | One of the cosmetic sprites a goblin or Hero can be drawn in, picked by its index, so it wears the same look all run. Presentation only: it never touches the sim. Avoid: skin (that is a goblin's colour), variant. |
+| Scenery | Trees, rocks and small plants drawn on and around the Surface. Presentation only: it has no rules, blocks nothing and yields nothing, so nothing tall is drawn on a walkable tile. |
 | Authority | The Boss's hold on the warren. It drains over time and is refilled by Shinies, feasts and won fights; low Authority speeds everyone's Chaos and triggers a Brute's challenge. |
 | Grudge | A goblin's remembered grievance against another goblin or faction, earned by being hit, robbed or having a Haul eaten. A goblin's Grudges pick whom it fights or robs when it acts out. |
 | Quirk | A fixed personality trait that bends a goblin's choices. Each goblin has two; one of them sets how it acts out (Sulker, Brawler, Sticky-fingers, Firebug). |
@@ -46,6 +47,10 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Scrap | A planned Material from ore, Raids and dead heroes, turned into weapons, tools and Traps at the Workbench. |
 | Shinies | A planned Material from the Ore Band and Raids. It refills Authority, and holding it raises Anger. Avoid: treasure, gold. |
 | Trophy | A downed hero hauled to a Pile. Trophies calm nearby Chaos and prop up Authority. |
+| Age | A stage of the warren's growth from burrow to town, with its own food, buildings and looks. Planned: see `docs/design/AGES.md`. Avoid: era, tier. |
+| Reckon-Prism | The crystal found by digging that sets off the first Age change. Planned, working name. |
+| Reckon | The Job of carrying an unfamiliar material to a Think-Bench and working out what it is for. Planned. Avoid: research (in code and tickets). |
+| Notion | What a successful Reckon gives the warren: one step towards making something new. Planned. |
 | Grub | The food Material, and the Need it feeds. Comes from a Grub Pit. |
 | Fungus | The Material brewed into Grog. Comes from a Fungus Farm. Not eaten. |
 | Grog | The drink Material, and the Need it feeds. Brewed from Fungus in a Brewery. |
@@ -68,6 +73,7 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Waiting carrier | A goblin holding a unit that no reachable Pile has room for. It stays put, still Carrying. Waiting raises its Chaos in P4, replacing P3's doubled Grog drain, until a Pile has room or it gives the unit up for a drink or a shirk. |
 | Haul | The Job of carrying one loose unit to the nearest reachable Pile tile with room for its material. Without suitable storage, the unit waits on the ground or stays with its carrier until delivery is possible or a Craving makes the carrier drop it. |
 | Room | A painted zone that works once it holds its required item: Sleeping Heap, Grub Pit, Fungus Farm, Brewery, Pile, Workbench, Boss Throne. The Pile needs no item, and no Room does until crafting and building exist. A tile holds one Room, so painting over a different Room skips that tile. |
+| Area | All the tiles of one Room that touch side by side on one level, drawn as one joined shape with a border. Presentation only: every rule still works per tile. Avoid: zone. |
 | AwaitingBed | The Task of a goblin that craves Sleep or has Collapsed and finds no tile in reach without a sleeper. It waits where it stands, checks each tick, restores no Sleep and never displaces a sleeper; a lower Grub or Grog Craving may still take it away. |
 | Sleeping Heap | The Room where goblins sleep. One sleeper to a tile; awake goblins may share it. A sleeper gains 1 point of Sleep per 5 ticks on a Heap and 1 per 10 anywhere else, following the tile under it now, and its Sleep does not drain while it sleeps. Painted on Floor like the Pile; shown as "Heap" on the Tool and in the key hints. |
 | Grub Pit | The Room that produces Grub when Tended. One Tend of a tile takes 20 ticks and yields 3 Grub, the first 200 ticks after the Tend and one more every 200 ticks, each lying loose on the tile to be hauled. Removing the tile, or digging stairs through it, discards the Grub not yet spawned. |

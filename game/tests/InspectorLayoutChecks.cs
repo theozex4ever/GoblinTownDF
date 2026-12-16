@@ -88,6 +88,8 @@ public partial class InspectorLayoutChecks : Node
 			var s = sim.State;
 			sim.Apply(new SetPaused(true));
 
+			await ExpectHudHolds(size, report);
+
 			// Nothing inspected yet: the layout every later frame must keep.
 			Motion(new Vector2(4, 4));
 			await Frames(FramesToSettle);
@@ -166,6 +168,71 @@ public partial class InspectorLayoutChecks : Node
 		}
 	}
 
+	// The HUD round the map: the map whole and at one screen pixel to a map pixel, every word big enough to read, the Tools all on show, and
+	// no panel a pixel wider or taller for unfolding the colour key, nor the map a pixel moved.
+	async Task ExpectHudHolds(Vector2I size, Dictionary<string, object> report)
+	{
+		var sim = _view.Sim!;
+		var mapFrame = (Control)_view.GetParent();
+		var map = mapFrame.GetGlobalRect();
+		var side = sim.State.Width * WarrenView.CellSize;
+		Expect(_view.Scale == Vector2.One && map.Size == new Vector2(side, side), $"The map is {map.Size} at scale {_view.Scale}, not {side} px square at 1×.");
+		Expect(map.Position == map.Position.Round() && new Rect2(Vector2.Zero, size).Encloses(map), $"The map {map} is off whole pixels or off the screen.");
+		report["map"] = RectOf(map);
+
+		var panels = Panels(_main);
+		Expect(panels.Count >= 5, $"Only {panels.Count} panels in the HUD.");
+		foreach (var panel in panels)
+		{
+			var rect = panel.GetGlobalRect();
+			Expect(new Rect2(Vector2.Zero, size).Encloses(rect), $"The panel {panel.Name} {rect} leaves the screen.");
+			Expect(!rect.Intersects(map), $"The panel {panel.Name} {rect} covers the map {map}.");
+			// The columns are a set width, so that nothing written in one moves the map: 230 px left of it, 290 right of it.
+			var column = rect.End.X <= map.Position.X ? 230 : rect.Position.X >= map.End.X ? 290 : 0;
+			Expect(column == 0 || rect.Size.X == column, $"The panel {panel.Name} is {rect.Size.X} px wide, not {column}.");
+		}
+
+		foreach (var label in _main.FindChildren("*", "Label", recursive: true, owned: false).OfType<Label>())
+			Expect(label.GetThemeFontSize("font_size") >= UiTheme.SmallSize, $"\"{label.Text}\" is set in {label.GetThemeFontSize("font_size")} px.");
+
+		var palette = Find<ToolPalette>(_main) ?? throw new InvalidOperationException("No ToolPalette in Main.");
+		var tools = Ancestor<ScrollContainer>(palette)!;
+		Expect(!tools.GetVScrollBar().Visible, "The Tools and their hint do not fit the left column.");
+		foreach (var tool in Enum.GetValues<Tool>().Where(tool => tool != Tool.None))
+		{
+			var row = (Button)_main.FindChild($"Tool{tool}", recursive: true, owned: false);
+			var words = row.GetThemeFont("font").GetStringSize(row.Text, HorizontalAlignment.Left, -1, row.GetThemeFontSize("font_size")).X;
+			// Icon, gaps and keycap take 72 px of a row.
+			Expect(row.Size.X >= words + 72, $"The {tool} row is {row.Size.X} px wide: too narrow for \"{row.Text}\" beside its key.");
+		}
+
+		var rects = panels.Select(panel => panel.GetGlobalRect()).ToList();
+		var origin = _view.GlobalPosition;
+		var key = (Button)_main.FindChild("ColourKeyToggle", recursive: true, owned: false);
+		key.ButtonPressed = true;
+		await Frames(FramesToSettle);
+		Expect(_view.GlobalPosition == origin, $"Unfolding the colour key moved the map from {origin} to {_view.GlobalPosition}.");
+		foreach (var (panel, was) in panels.Zip(rects))
+			Expect(panel.GetGlobalRect() == was, $"Unfolding the colour key changed the panel {panel.Name} from {was} to {panel.GetGlobalRect()}.");
+		Expect(key.GetGlobalRect().Position.Y - tools.GetGlobalRect().Position.Y < key.Size.Y, "The unfolded colour key did not come to the top of its column.");
+		await Capture("0-colour-key");
+		key.ButtonPressed = false;
+		tools.ScrollVertical = 0;
+		await Frames(FramesToSettle);
+	}
+
+	// The HUD's own panels: the outermost PanelContainers, not the ones a panel holds.
+	static List<PanelContainer> Panels(Node node)
+	{
+		var found = new List<PanelContainer>();
+		foreach (var child in node.GetChildren())
+			if (child is PanelContainer panel)
+				found.Add(panel);
+			else
+				found.AddRange(Panels(child));
+		return found;
+	}
+
 	// The scroll area lies inside the right panel and inside the viewport, and the panel is no taller than it was with nothing inspected.
 	void ExpectBounded(ScrollContainer scroll, PanelContainer column, Vector2I size)
 	{
@@ -197,6 +264,7 @@ public partial class InspectorLayoutChecks : Node
 				"Grub", s.GoblinGrub[g].ToString(), "Grog", s.GoblinGrog[g].ToString(), "Sleep", s.GoblinSleep[g].ToString(), "Chaos", s.GoblinChaos[g].ToString(),
 			};
 			Expect(texts.Take(expected.Length).SequenceEqual(expected), $"Entry {g} reads [{string.Join(" | ", texts)}], expected it to begin [{string.Join(" | ", expected)}].");
+			Expect(Find<Portrait>(panel.Entry(g))?.Sprite == GoblinSprites.Of(s, g), $"Entry {g}'s portrait is not goblin {g}'s own sprite.");
 		}
 		var tops = Enumerable.Range(0, Math.Min(panel.EntryCount, Goblins)).Select(g => panel.Entry(g).GetGlobalRect().Position.Y).ToList();
 		Expect(tops.Zip(tops.Skip(1), (a, b) => a < b).All(ok => ok), "The entries are not laid out top to bottom in index order.");

@@ -2,6 +2,10 @@
 
 **Status:** Accepted · 2026-12-14 · Supersedes the GDD's "32×32-pixel tiles and goblin frames" sprite decision. The sim is untouched.
 
+## Amendment · 2026-12-15
+
+The third visual pass keeps the scale, zoom and filtering but not every size below. Figures are now taller than a tile and stand on it: Grunts 40×48, Brutes 56×60, Heroes 40×56 (`WarrenView.BodyRect`, `HeroSpriteRect`). Event icons keep off a goblin's footprint (`FootprintRect`), not its whole sprite, and bodies are drawn back row first. Terrain atlases are 16×16 tiles. Rooms are drawn as joined areas with quarter-tile borders, as Solid terrain is.
+
 ## Context
 
 The map tile is 18 logical pixels and the first art pass was 32×32. Every sprite and texture was squeezed by 0.56 with nearest-neighbour filtering, which drops close to half the art's pixels unevenly. Then the 1280×720 window was stretched by a fraction on larger screens. Detail turned to mush at overview zoom, and wall edges could not line up. Theo asked for art that reads clearly, connects, and looks finished.

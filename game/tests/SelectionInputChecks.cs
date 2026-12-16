@@ -1220,9 +1220,11 @@ public partial class SelectionInputChecks : Node
 			var panAt = bounds.GetCenter();
 			Push(new InputEventMouseButton { ButtonIndex = MouseButton.Middle, Pressed = true, Position = panAt, GlobalPosition = panAt });
 			Push(new InputEventMouseMotion { Position = panAt + Vector2.One * 10000, GlobalPosition = panAt + Vector2.One * 10000, ButtonMask = MouseButtonMask.Middle });
-			Require(view.Position == Vector2.Zero, "Panning past the map's top-left edge exposed empty space.");
+			// A zoomed view pans a set margin past the map's edge, onto the scenery, and no further.
+			var past = Vector2.One * MapSurround.PanMargin * 4;
+			Require(view.Position.DistanceTo(past) < 0.01f, "Panning past the map's top-left edge did not stop at the scenery margin.");
 			Push(new InputEventMouseMotion { Position = panAt - Vector2.One * 10000, GlobalPosition = panAt - Vector2.One * 10000, ButtonMask = MouseButtonMask.Middle });
-			Require(view.Position.DistanceTo(-bounds.Size * 3) < 0.01f, "Panning past the bottom-right edge was not clamped.");
+			Require(view.Position.DistanceTo(-bounds.Size * 3 - past) < 0.01f, "Panning past the bottom-right edge was not clamped.");
 			Push(new InputEventMouseButton { ButtonIndex = MouseButton.Middle, Pressed = false, Position = panAt, GlobalPosition = panAt });
 			Key(main, Godot.Key.Period);
 			Require(view.Scale == Vector2.One * 4, "Changing levels reset the close view.");

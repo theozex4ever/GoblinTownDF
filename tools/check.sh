@@ -31,10 +31,11 @@ echo "== selection input checks"
 echo "== event icon checks"
 "$GODOT" --headless --path "$ROOT/game" res://tests/EventIconChecks.tscn
 
-# Reads rendered pixels, so it opens a window when there is a display and skips itself when there is none.
+# Reads rendered pixels, so it opens a window when there is a display and skips itself when there is none. Windowed checks run without vsync:
+# a desktop that throttles a hidden window would otherwise draw them at about one frame a second.
 echo "== carry draw checks"
 if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-	"$GODOT" --path "$ROOT/game" res://tests/CarryDrawChecks.tscn
+	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/CarryDrawChecks.tscn
 else
 	"$GODOT" --headless --path "$ROOT/game" res://tests/CarryDrawChecks.tscn
 fi
@@ -46,7 +47,7 @@ echo "== inspector layout checks"
 # Health and death as the player sees them: the summary, the Inspector, the Health bar and no sign of the dead. Pixel checks need a display.
 echo "== health checks"
 if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-	"$GODOT" --path "$ROOT/game" res://tests/HealthChecks.tscn
+	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/HealthChecks.tscn
 else
 	"$GODOT" --headless --path "$ROOT/game" res://tests/HealthChecks.tscn
 fi
@@ -54,7 +55,7 @@ fi
 # The Heroes: the summon key, hover, Inspector entries and how the map draws them. Pixels need a display, as above.
 echo "== hero checks"
 if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-	"$GODOT" --path "$ROOT/game" res://tests/HeroChecks.tscn
+	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/HeroChecks.tscn
 else
 	"$GODOT" --headless --path "$ROOT/game" res://tests/HeroChecks.tscn
 fi
@@ -62,7 +63,15 @@ fi
 # Spikes: the Trap Tool, the Inspector's words, the trap icon and how the map draws them. Pixels need a display, as above.
 echo "== spike checks"
 if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-	"$GODOT" --path "$ROOT/game" res://tests/SpikeChecks.tscn
+	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/SpikeChecks.tscn
 else
 	"$GODOT" --headless --path "$ROOT/game" res://tests/SpikeChecks.tscn
+fi
+
+# Scenery: plants only on bare Surface ground, the surround only off the map and off the HUD, the sim untouched. Pixels need a display.
+echo "== scenery checks"
+if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/SceneryChecks.tscn
+else
+	"$GODOT" --headless --path "$ROOT/game" res://tests/SceneryChecks.tscn
 fi

@@ -35,7 +35,7 @@ public static class EventIcons
 	public const int Size = 13;
 
 	/// <summary>The plate every symbol sits on, and the rim round the plate.</summary>
-	public static readonly Color PlateColor = new(0.97f, 0.94f, 0.84f);
+	public static readonly Color PlateColor = new(0.87f, 0.82f, 0.70f);
 	public static readonly Color RimColor = new(0.10f, 0.09f, 0.08f);
 	// The grey of a Haul with nowhere to go, darker for the plate.
 	static readonly Color LostHaulColor = new(0.38f, 0.42f, 0.50f);

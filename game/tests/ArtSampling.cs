@@ -68,14 +68,22 @@ internal static class ArtSampling
 		return starving && colour is { A: > 0.99f } c ? c * WarrenView.StarvingGoblinColor : colour;
 	}
 
-	/// <summary>Whether the render shows Hero <paramref name="hero"/>'s upright sprite in <paramref name="sprite"/>, judged at a point inside its body.</summary>
+	/// <summary>Whether the render shows Hero <paramref name="hero"/>'s upright sprite in <paramref name="sprite"/>: nine in ten of the pixels its art fills have its colours, so a ring or a bar over it does no harm.</summary>
 	public static bool ShowsHero(Image render, HeroClass heroClass, int hero, Rect2 sprite)
 	{
-		var (px, py) = ((int)sprite.Position.X + 9, (int)sprite.Position.Y + 11);
-		var expected = Drawn(Load(HeroSprites.PathOf(heroClass, hero)), sprite, px, py)
-			?? throw new Exception($"{heroClass} {hero}'s body point is at an edge of its art: pick a point the art fills.");
-		var actual = render.GetPixel(px, py);
-		return Math.Abs(actual.R - expected.R) < 0.03f && Math.Abs(actual.G - expected.G) < 0.03f && Math.Abs(actual.B - expected.B) < 0.03f;
+		var art = Load(HeroSprites.PathOf(heroClass, hero));
+		var (filled, shown) = (0, 0);
+		for (var py = (int)sprite.Position.Y; py < (int)sprite.End.Y; py++)
+		for (var px = (int)sprite.Position.X; px < (int)sprite.End.X; px++)
+		{
+			if (Drawn(art, sprite, px, py) is not { A: > 0.99f } expected)
+				continue;
+			filled++;
+			var actual = render.GetPixel(px, py);
+			if (Math.Abs(actual.R - expected.R) < 0.03f && Math.Abs(actual.G - expected.G) < 0.03f && Math.Abs(actual.B - expected.B) < 0.03f)
+				shown++;
+		}
+		return filled > 0 && shown >= filled * 0.9f;
 	}
 
 	/// <summary>As <see cref="Goblin"/>, for a pixel the check knows is inside the body: fails loudly if the art has moved it to an edge.</summary>
