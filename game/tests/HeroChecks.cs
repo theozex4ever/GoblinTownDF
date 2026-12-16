@@ -227,6 +227,8 @@ public partial class HeroChecks : Node
 		panel.Show(Inspector.Inspect(s, s.HeroTile[Knight]));
 		var entry = panel.HeroEntries.Single();
 		Require(entry.Visible && entry.Text.Title == "Knight, Hero" && entry.Text.Health == "Health 18 of 30", $"The Knight's entry reads {entry.Text}.");
+		var portrait = entry.FindChildren("*", "PanelContainer", recursive: true, owned: false).OfType<Portrait>().Single();
+		Require(portrait.Sprite == HeroSprites.Of(HeroClass.Knight, 0), "The Knight's portrait is not the Knight's own sprite.");
 		var labels = panel.GetChildren().OfType<Label>().Where(label => label.Visible).Select(label => label.Text).ToList();
 		Require(!labels.Contains("Knight, Hero") && !labels.Contains(entry.Text.Goal), "The Hero's title or goal is shown twice.");
 

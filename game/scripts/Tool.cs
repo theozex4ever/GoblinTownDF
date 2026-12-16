@@ -49,6 +49,14 @@ public static class ToolInfo
 		_ => Key.None,
 	};
 
+	/// <summary>The HUD art on the Tool's row, or null for a Tool that wears its map art instead: a Room's, or the Spike's.</summary>
+	public static string? IconName(Tool tool) => tool switch
+	{
+		Tool.Dig => "icon-pickaxe",
+		Tool.DigStairs => "icon-stairs",
+		_ => null,
+	};
+
 	/// <summary>The colour the Tool leaves on the map: the Designation outline (a Spike's too), the Stairs, or the Room's tint over Floor.</summary>
 	public static Color Swatch(Tool tool) => tool switch
 	{

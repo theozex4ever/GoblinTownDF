@@ -6,6 +6,9 @@ namespace AThousandGoblinsDeep;
 /// <summary>One Hero on an inspected tile: its class, what it is after in plain words, its Health and its Nerve.</summary>
 public readonly record struct HeroReading(HeroClass Class, string Title, string Goal, int Health, int MaxHealth)
 {
+	/// <summary>The Hero's index, which picks the sprite in its portrait.</summary>
+	public int Index { get; init; }
+
 	/// <summary>Nerve left, of <see cref="NerveRules.Max"/>.</summary>
 	public int Nerve { get; init; }
 
@@ -27,6 +30,7 @@ public static class HeroReadings
 			var heroClass = (HeroClass)s.HeroClass[h];
 			heroes.Add(new HeroReading(heroClass, $"{heroClass}, Hero", GoalWords(s, h), s.HeroHealth[h], HealthRules.MaxOf(heroClass))
 			{
+				Index = h,
 				Nerve = s.HeroNerve[h],
 				Sack = heroClass == HeroClass.Rogue ? SackWords(s, h) : "",
 			});

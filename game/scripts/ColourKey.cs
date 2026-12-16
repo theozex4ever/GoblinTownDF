@@ -11,21 +11,28 @@ public partial class ColourKey : VBoxContainer
 	public ColourKey()
 	{
 		AddThemeConstantOverride("separation", 4);
+		AddChild(new HSeparator());
 		var toggle = new Button
 		{
 			Name = "ColourKeyToggle",
 			Text = "What the colours mean…",
+			ThemeTypeVariation = UiTheme.NavRow,
 			ToggleMode = true,
 			ButtonPressed = false,
-			Flat = true,
 			FocusMode = FocusModeEnum.None,
 			Alignment = HorizontalAlignment.Left,
+			CustomMinimumSize = new Vector2(0, 30),
 		};
 		AddChild(toggle);
 		_rows = new VBoxContainer { Visible = false };
-		_rows.AddThemeConstantOverride("separation", 2);
+		_rows.AddThemeConstantOverride("separation", 3);
 		AddChild(_rows);
-		toggle.Toggled += shown => _rows.Visible = shown;
+		toggle.Toggled += shown =>
+		{
+			_rows.Visible = shown;
+			if (shown)
+				Callable.From(ScrollToTop).CallDeferred();
+		};
 
 		Row("A Grunt. Does the digging, eventually", Sprite(GoblinSprites.Grunt(0)));
 		Row("A Brute. Does the hitting, immediately", Sprite(GoblinSprites.Brute(0)));
@@ -57,6 +64,24 @@ public partial class ColourKey : VBoxContainer
 		Row("Marked, out of reach", WarrenView.UnreachableColor, outline: true);
 	}
 
+	// Unfolded, the key comes to the top of the column it sits in, so as much of it as fits is on show.
+	async void ScrollToTop()
+	{
+		if (!IsInsideTree())
+			return;
+		// The rows have no height until the containers have sorted them.
+		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+		// The HUD may have gone while the frame passed.
+		if (!IsInstanceValid(this) || !IsInsideTree())
+			return;
+		for (var up = GetParent(); up is not null; up = up.GetParent())
+			if (up is ScrollContainer scroll)
+			{
+				scroll.ScrollVertical = Mathf.RoundToInt(GlobalPosition.Y - ((Control)scroll.GetChild(0)).GlobalPosition.Y);
+				return;
+			}
+	}
+
 	// Match the map's loose and carried items, in Material order.
 	void MaterialRow()
 	{
@@ -86,8 +111,13 @@ public partial class ColourKey : VBoxContainer
 	{
 		var row = new HBoxContainer();
 		row.AddThemeConstantOverride("separation", 8);
-		row.AddChild(mark);
-		row.AddChild(UiTheme.Text(text, UiTheme.MutedLabel));
+		// Every mark takes the same room, so the words line up; and the words wrap, so unfolding the key never widens the panel.
+		var slot = new CenterContainer { CustomMinimumSize = new Vector2(WarrenView.CellSize, WarrenView.CellSize), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore };
+		slot.AddChild(mark);
+		row.AddChild(slot);
+		var words = UiTheme.Text(text, UiTheme.MutedLabel, wrap: true);
+		words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		row.AddChild(words);
 		_rows.AddChild(row);
 	}
 }
