@@ -341,7 +341,7 @@ public partial class WarrenView : Node2D
 	// How far a Brute's bulk spills past each side of its tile.
 	const int BruteGrow = 3;
 	// How far a Brute's head stands above the place a Grunt's would, which its Health bar clears.
-	const int BruteRise = 4;
+	const int BruteRise = 5;
 
 	/// <summary>
 	/// Where a goblin's sprite is drawn. Its feet are on its tile and the rest of it stands up from there, so its ears, and a Brute's head and
@@ -350,7 +350,7 @@ public partial class WarrenView : Node2D
 	public static Rect2 BodyRect(SimState s, int goblin)
 	{
 		var (x, y) = (s.GoblinX[goblin] * CellSize, s.GoblinY[goblin] * CellSize);
-		return (Role)s.GoblinRole[goblin] == Role.Brute ? new Rect2(x - 5, y - 11, 28, 30) : new Rect2(x - 1, y - 5, 20, 24);
+		return (Role)s.GoblinRole[goblin] == Role.Brute ? new Rect2(x - 5, y - 12, 28, 30) : new Rect2(x - 1, y - 6, 20, 24);
 	}
 
 	/// <summary>The ground a goblin takes up, which Event icons keep off: its tile, or a little past it on every side for a Brute.</summary>

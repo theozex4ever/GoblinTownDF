@@ -59,7 +59,7 @@ public partial class WarrenView
 	/// </summary>
 	public static Rect2 HeroBarRect(int x, int y, int slot, int aside = 0)
 	{
-		var top = y > 0 ? y * CellSize - 10 - slot * 3 : (y + 1) * CellSize + slot * 3;
+		var top = y > 0 ? y * CellSize - 11 - slot * 3 : (y + 1) * CellSize + slot * 3;
 		return new Rect2(x * CellSize + 2 + aside * HeroAside, top, CellSize - 4, 3);
 	}
 
@@ -136,7 +136,7 @@ public partial class WarrenView
 
 	// A Hero's sprite, and where it stands against its tile's corner.
 	static readonly Vector2 HeroSize = new(20, 28);
-	static readonly Vector2 HeroStand = new(-1, -9);
+	static readonly Vector2 HeroStand = new(-1, -10);
 
 	/// <summary>Where a Downed Hero's head lies: at the right end of its body, where the sprite's top turns to.</summary>
 	public static Vector2 DownedHeadAt(Rect2 lying) => new(lying.End.X + 3, lying.GetCenter().Y);

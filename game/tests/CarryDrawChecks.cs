@@ -217,29 +217,30 @@ public partial class CarryDrawChecks : Node
 		}
 	}
 
-	// A goblin nearer the viewer is drawn over one behind it, whichever has the lower index: a Brute's feet never cover the Grunt below.
+	// A goblin nearer the viewer is drawn over one behind it, whichever has the lower index: a Brute's head is never hidden by the Grunt behind it.
 	async System.Threading.Tasks.Task NearerInFrontCheck()
 	{
 		var sim = Simulation.NewWorld(seed: 1);
 		var s = sim.State;
-		var grunt = Enumerable.Range(0, s.GoblinCount).First(g => (Role)s.GoblinRole[g] == Role.Grunt);
-		var brute = Enumerable.Range(0, s.GoblinCount).First(g => (Role)s.GoblinRole[g] == Role.Brute);
+		// The Brute in front comes first in the goblin list, so drawing by index alone would put the Grunt behind it on top.
+		var (brute, grunt) = (0, 1);
+		(s.GoblinRole[brute], s.GoblinRole[grunt]) = ((byte)Role.Brute, (byte)Role.Grunt);
+		s.GoblinHealth[brute] = (byte)HealthRules.MaxOf(Role.Brute);
 		for (var g = 0; g < s.GoblinCount; g++)
 			(s.GoblinX[g], s.GoblinY[g]) = (25, 25);
-		(s.GoblinX[brute], s.GoblinY[brute]) = (6, 6);
-		(s.GoblinX[grunt], s.GoblinY[grunt]) = (6, 7);
-		Require(brute > grunt, "The check needs a Brute drawn after the Grunt by index.");
+		(s.GoblinX[grunt], s.GoblinY[grunt]) = (6, 6);
+		(s.GoblinX[brute], s.GoblinY[brute]) = (6, 7);
 		var image = await Render(sim);
 		var shared = 0;
-		for (var x = 2; x < WarrenView.CellSize - 2; x++)
-		for (var y = 0; y < 3; y++)
-			if (ArtSampling.Goblin(s, grunt, x, y) is { A: > 0.99f } hat
-				&& ArtSampling.Drawn(ArtSampling.Load(GoblinSprites.PathOf(s, brute)), WarrenView.BodyRect(s, brute), 6 * WarrenView.CellSize + x, 7 * WarrenView.CellSize + y) is not { A: 0 })
+		for (var x = 0; x < WarrenView.CellSize; x++)
+		for (var y = -11; y < 0; y++)
+			if (ArtSampling.Goblin(s, brute, x, y) is { A: > 0.99f } head
+				&& ArtSampling.Goblin(s, grunt, x, y + WarrenView.CellSize) is not { A: 0 })
 			{
 				shared++;
-				Require(IsNear(image.GetPixel(6 * WarrenView.CellSize + x, 7 * WarrenView.CellSize + y), hat), "A Brute behind a Grunt covers its hat.");
+				Require(IsNear(image.GetPixel(6 * WarrenView.CellSize + x, 7 * WarrenView.CellSize + y), head), "A Grunt behind a Brute covers its head.");
 			}
-		Require(shared > 0, "The Brute and the Grunt below it share no pixel, so the check proves nothing.");
+		Require(shared > 10, "The Brute and the Grunt behind it hardly share a pixel, so the check proves nothing.");
 	}
 
 	// The shared sprite keeps its palette and transparency and is tinted only for starvation.
@@ -308,9 +309,9 @@ public partial class CarryDrawChecks : Node
 			return new Rect2I(min - cell.Position, max - min + Vector2I.One);
 		}
 		var (small, big) = (Body(grunt), Body(brute));
-		Require(new Rect2I(-1, -5, 20, 23).Encloses(small), $"A Grunt {small} is drawn past its tile by more than its ears.");
+		Require(new Rect2I(-1, -6, 20, 24).Encloses(small), $"A Grunt {small} is drawn past its tile by more than its ears.");
 		Require(big.Size.X >= small.Size.X + 3 && big.Size.Y >= small.Size.Y + 2, $"A Brute {big} is not drawn visibly bigger than a Grunt {small}.");
-		Require(new Rect2I(-5, -11, 28, 29).Encloses(big), $"A Brute {big} is drawn far into its neighbours' tiles.");
+		Require(new Rect2I(-5, -12, 28, 30).Encloses(big), $"A Brute {big} is drawn far into its neighbours' tiles.");
 		foreach (var body in new[] { small, big })
 			Require(Math.Abs(body.GetCenter().X - WarrenView.CellSize / 2) <= 2 && body.End.Y >= WarrenView.CellSize - 4, $"A body {body} does not stand on the middle of its tile.");
 
@@ -1279,8 +1280,8 @@ public partial class CarryDrawChecks : Node
 		GoblinTasks.FinishPickUp(s, 3, Material.Dirt);
 		var image = await Render(sim);
 
-		Color Body(int g) => image.GetPixel(s.GoblinX[g] * WarrenView.CellSize + 8, s.GoblinY[g] * WarrenView.CellSize + 13);
-		Color Art(int g, bool starving = false) => ArtSampling.Body(s, g, 8, 13, starving);
+		Color Body(int g) => image.GetPixel(s.GoblinX[g] * WarrenView.CellSize + 7, s.GoblinY[g] * WarrenView.CellSize + 13);
+		Color Art(int g, bool starving = false) => ArtSampling.Body(s, g, 7, 13, starving);
 		Vector2I Pip(int g)
 		{
 			var marker = new Rect2(s.GoblinX[g] * WarrenView.CellSize + 3, s.GoblinY[g] * WarrenView.CellSize + 3, WarrenView.CellSize - 6, WarrenView.CellSize - 6);

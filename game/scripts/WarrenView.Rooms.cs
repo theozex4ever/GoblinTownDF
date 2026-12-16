@@ -20,6 +20,8 @@ public partial class WarrenView
 	sbyte[] _roomPieces = [];
 	sbyte[] _roomProps = [];
 	int _roomsZ = -1;
+	// A Room border sheet holds each piece in this many shapes, one to a row.
+	const int RoomEdgeVariants = 2;
 
 	/// <summary>The part of a Room's ground atlas the tile (x, y) on level z shows.</summary>
 	public static Rect2 RoomAtlasRegion(int x, int y, int z) =>
@@ -32,7 +34,7 @@ public partial class WarrenView
 	public static int RoomPropCount(RoomKind room) => RoomSprites.Art(room).Props.GetWidth() / ArtTile;
 
 	/// <summary>Which of the two shapes of its Room's border the tile (x, y) on level z takes.</summary>
-	public static int RoomEdgeVariant(int x, int y, int z) => (int)(RoomHash(x, y, z) % EdgeVariants);
+	public static int RoomEdgeVariant(int x, int y, int z) => (int)(RoomHash(x, y, z) % RoomEdgeVariants);
 
 	/// <summary>
 	/// The edge piece the quarter (quarterX, quarterY) of the tile (x, y) takes in <paramref name="level"/>, one level's Rooms row by row:
