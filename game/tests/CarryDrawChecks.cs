@@ -145,11 +145,20 @@ public partial class CarryDrawChecks : Node
 		Require(FootChange(stone, "stone-solid", 2) > 0.15f, "The Solid stone over a Floor shows no wall face.");
 		Require(FootChange(dirt, "dirt-solid", 1, 4, 4) < 0.03f, "Solid dirt with rock all round grew a wall face.");
 		Require(At(dirt, 10, 10, 9, 0).Luminance < TerrainPixel("dirt-floor", 10, 10, 1, 9, 0).Luminance - 0.02f, "The wall casts no shadow on the Floor below it.");
+		// The map's edge is no wall to the light: no shadow falls inward from it.
+		Require(IsNear(At(surface, 16, 0, 9, 0), TerrainPixel("surface", 16, 0, 0, 9, 0)) && IsNear(At(surface, 0, 16, 0, 9), TerrainPixel("surface", 0, 16, 0, 0, 9)), "The map's edge casts a shadow on the Surface.");
 		Require(SimJson.Serialize(sim) == before, "Drawing terrain changed the sim or its seeded RNG.");
 		foreach (var name in new[] { "surface", "dirt-floor", "dirt-solid", "stone-floor", "stone-solid" })
 		{
 			var atlas = ArtSampling.Load($"res://art/terrain/{name}.png");
-			Require(atlas.GetWidth() == 288 && atlas.GetHeight() == 288, $"The {name} atlas is not eight 36 px tiles square.");
+			Require(atlas.GetWidth() == 576 && atlas.GetHeight() == 576, $"The {name} atlas is not sixteen 36 px tiles square.");
+		}
+		// The atlas wraps after sixteen tiles and no sooner.
+		Require(WarrenView.AtlasRegion(20, 4, 1) == WarrenView.AtlasRegion(4, 4, 1) && WarrenView.AtlasRegion(12, 4, 1) != WarrenView.AtlasRegion(4, 4, 1), "The atlas does not wrap every sixteen tiles.");
+		foreach (var name in new[] { "dirt-solid-edges", "stone-solid-edges" })
+		{
+			var sheet = ArtSampling.Load($"res://art/terrain/{name}.png");
+			Require(sheet.GetWidth() == 144 && sheet.GetHeight() == 72, $"The {name} sheet is not four pieces by two variants.");
 		}
 		var captures = OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR");
 		if (captures != "")
@@ -158,6 +167,53 @@ public partial class CarryDrawChecks : Node
 			surface.SavePng(System.IO.Path.Combine(captures, "terrain-surface.png"));
 			dirt.SavePng(System.IO.Path.Combine(captures, "terrain-dirt.png"));
 			stone.SavePng(System.IO.Path.Combine(captures, "terrain-stone.png"));
+			await WarrenCaptures(captures);
+		}
+	}
+
+	// A dug warren as the player sees it, for looking at: corridors one and two wide, rooms, pillars, walls meeting only diagonally and
+	// stairs, with goblins standing about. Saved at 1× and at 2× for dirt and for stone.
+	async System.Threading.Tasks.Task WarrenCaptures(string captures)
+	{
+		string[] plan =
+		{
+			"################################",
+			"###.......####..................",
+			"###.......####.################.",
+			"###...#...####.####...........#.",
+			"###.......#####.###...........#.",
+			"###.......######.##..#..#..#..#.",
+			"###..>...........##...........#.",
+			"#######.##########...........##.",
+			"#######.##########..##..##...##.",
+			"####....##########..##..##..###.",
+			"####.#..............#...........",
+			"####.#..###.####.###############",
+			"##.....####.###.#.####...####...",
+			"##.....####..##.##.##.>...##....",
+			"##..#..####....####....#......#.",
+			"##.....#####..#####.............",
+		};
+		foreach (var (name, z, material) in new[] { ("dirt", 1, Material.Dirt), ("stone", 2, Material.Stone) })
+		{
+			var sim = Simulation.NewWorld(seed: 1);
+			var s = sim.State;
+			for (var y = 0; y < s.Height; y++)
+			for (var x = 0; x < s.Width; x++)
+			{
+				var mark = y >= 6 && y - 6 < plan.Length ? plan[y - 6][x] : '#';
+				var tile = s.TileIndex(x, y, z);
+				s.TileKinds[tile] = (byte)(mark == '#' ? TileKind.Solid : mark == '>' ? TileKind.Stairs : TileKind.Floor);
+				s.TileMaterials[tile] = (byte)material;
+			}
+			(int X, int Y)[] spots = { (4, 8), (7, 12), (12, 16), (21, 10), (26, 12), (8, 16), (3, 19) };
+			for (var g = 0; g < s.GoblinCount; g++)
+			{
+				(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]) = (spots[g % spots.Length].X, spots[g % spots.Length].Y, z);
+				(s.GoblinGrub[g], s.GoblinGrog[g], s.GoblinSleep[g]) = (100, 100, 100);
+			}
+			(await Render(sim, viewZ: z)).SavePng(System.IO.Path.Combine(captures, $"warren-{name}-1x.png"));
+			(await Render(sim, viewZ: z, zoom: 2)).SavePng(System.IO.Path.Combine(captures, $"warren-{name}-2x.png"));
 		}
 	}
 
@@ -1352,11 +1408,11 @@ public partial class CarryDrawChecks : Node
 		Require(opaque > 0, $"{material} has no visible opaque pixels at {rect.Size}.");
 	}
 
-	async System.Threading.Tasks.Task<Image> Render(Simulation sim, int viewZ = 0, EventIconBoard? icons = null)
+	async System.Threading.Tasks.Task<Image> Render(Simulation sim, int viewZ = 0, EventIconBoard? icons = null, int zoom = 1)
 	{
-		var size = new Vector2I(sim.State.Width * WarrenView.CellSize, sim.State.Height * WarrenView.CellSize);
+		var size = new Vector2I(sim.State.Width * WarrenView.CellSize, sim.State.Height * WarrenView.CellSize) * zoom;
 		var viewport = new SubViewport { Size = size, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
-		viewport.AddChild(new WarrenView { Sim = sim, ViewZ = viewZ, Icons = icons });
+		viewport.AddChild(new WarrenView { Sim = sim, ViewZ = viewZ, Icons = icons, Scale = Vector2.One * zoom });
 		AddChild(viewport);
 		await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
 		var image = viewport.GetTexture().GetImage();
