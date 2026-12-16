@@ -66,3 +66,11 @@ if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
 else
 	"$GODOT" --headless --path "$ROOT/game" res://tests/SpikeChecks.tscn
 fi
+
+# Scenery: plants only on bare Surface ground, the surround only off the map and off the HUD, the sim untouched. Pixels need a display.
+echo "== scenery checks"
+if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+	"$GODOT" --path "$ROOT/game" res://tests/SceneryChecks.tscn
+else
+	"$GODOT" --headless --path "$ROOT/game" res://tests/SceneryChecks.tscn
+fi

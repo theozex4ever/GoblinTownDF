@@ -12,6 +12,7 @@ All map art is drawn at **twice the 18-pixel tile** ([ADR 0007](../../docs/adr/0
 | [terrain/](terrain/README.md) | 288×288 atlases, edge and shadow sheets, 36×36 stairs | Seamless Floor and Solid textures, joined Solid edges, wall shadows, stairs |
 | [materials/](materials/README.md) | 18×18 | Loose and carried resources, Pile rows, Warren summary and Inspector |
 | [rooms/](rooms/README.md) | 36×36 | One fixture per painted Room tile, and the matching Tool icon |
+| [scenery/](scenery/README.md) | 16×12 to 70×84; plants 36×36 | Trees, bushes, boulders and deadwood round the map; ground plants on it |
 
 ## Display and cues
 
@@ -20,6 +21,10 @@ The logical tile is 18 pixels. The map filters bilinearly at 1×, which halves t
 `WarrenView` draws terrain (atlas, Solid edges, wall shadows, stairs), Room tints and fixtures, Spikes, resource items or Pile counts, then goblins and their carried resources/status marks, then Heroes. Designation, hover and Event icon overlays retain their existing purposes. Piles retain full-first ordering, two counts and capacity highlights, with dark count backing over the rack artwork.
 
 Grub Pit and Fungus Farm fixtures are empty growing beds. Only real spawned Grub or Fungus appears as yield; hauling and consumption remove those resource sprites. There is no decorative crop or fake progress indicator. Waiting loose items keep their shape but turn grey. A waiting Brewery greys its vat as well as its tint. Extremely crowded one- and two-pixel carried slots use material colours, because a sprite cannot be read at that size.
+
+## Scenery
+
+Scenery is presentation only and never says anything about the rules. Nothing tall stands on a map tile: trees and cliffs live outside the map, drawn by `MapSurround` beneath it, with a dark line where the playable map ends. On the Surface the surround is forest and rock outcrops; underground it is the level's own earth or stone, in shadow from the first pixel and black further out. Ground plants (`WarrenView.Scenery.cs`) grow only on bare Surface Floor, and vanish under a Room, a Designation, a Spike, a loose item or Stairs. What grows where comes from coordinates. The surround redraws when the viewed level changes, not every frame. A zoomed view can be panned two tiles past the map's edge, and a dimmed copy of the surround frames the map's window.
 
 ## Assets and validation
 
