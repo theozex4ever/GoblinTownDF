@@ -34,7 +34,7 @@ internal static class MaterialSprites
 		TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
 		ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 		StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-		CustomMinimumSize = new Vector2(16, 16),
+		CustomMinimumSize = new Vector2(18, 18),
 		MouseFilter = Control.MouseFilterEnum.Ignore,
 	};
 }

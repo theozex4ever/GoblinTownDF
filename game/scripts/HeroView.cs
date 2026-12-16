@@ -5,7 +5,7 @@ using Goblins.Sim;
 namespace AThousandGoblinsDeep;
 
 /// <summary>
-/// The Heroes on the map: a placeholder figure with a class letter for each, a Health bar over any below full Health, a
+/// The Heroes on the map: a sprite for each, in one of its class's looks, a Health bar over any below full Health, a
 /// Downed one laid flat and greyed, and a fleeing one ringed and sweating. A Hero on a goblin's tile stands aside from it. A Hero one level off is a faint square, as a goblin
 /// is. Reads sim state; never writes it.
 /// </summary>
@@ -17,7 +17,6 @@ public partial class WarrenView
 	/// <summary>The ring and sweat of a fleeing Hero, and the Inspector's Nerve bar.</summary>
 	public static readonly Color RoutedColor = new(0.30f, 0.90f, 1.00f);
 	static readonly Color DownedTint = new(0.45f, 0.43f, 0.42f);
-	const int HeroFontSize = 9;
 	// Heroes sharing a tile stand a torso apart, so none hides another's letter; they spill into the tiles beside.
 	const int HeroSpread = 10;
 	// How far a Hero steps off a goblin's tile: past the goblin's face, craving pip and Health bar.
@@ -102,7 +101,7 @@ public partial class WarrenView
 
 			var aside = HeroAsideAt(s, tile);
 			var body = HeroBodyRect(x, y, slot, count, state == HeroState.Downed, aside);
-			DrawHero(heroClass, body, state == HeroState.Downed);
+			DrawHero(heroClass, h, HeroSpriteRect(x, y, slot, count, aside), state == HeroState.Downed);
 			if (HeroSystem.IsRouted(s, h))
 				DrawRouted(body);
 			var max = HealthRules.MaxOf(heroClass);
@@ -130,23 +129,32 @@ public partial class WarrenView
 		}
 	}
 
-	void DrawHero(HeroClass heroClass, Rect2 body, bool downed)
+	/// <summary>
+	/// The square a Hero's sprite fills, upright: the tile it stands on, shifted as <see cref="HeroBodyRect"/> is when it shares that tile. A
+	/// Downed Hero's sprite turns on its side about the middle of its lying body.
+	/// </summary>
+	public static Rect2 HeroSpriteRect(int x, int y, int slot, int count, int aside = 0) =>
+		new(HeroOrigin(x, y, slot, count, aside), new Vector2(CellSize, CellSize));
+
+	/// <summary>Where a Downed Hero's head lies: at the right end of its body, where the sprite's top turns to.</summary>
+	public static Vector2 DownedHeadAt(Rect2 lying) => new(lying.End.X + 3, lying.GetCenter().Y);
+
+	void DrawHero(HeroClass heroClass, int hero, Rect2 sprite, bool downed)
 	{
-		var colour = downed ? HeroColor(heroClass).Lerp(DownedTint, 0.5f) : HeroColor(heroClass);
-		var head = downed ? new Vector2(body.End.X + 3, body.GetCenter().Y) : new Vector2(body.GetCenter().X, body.Position.Y - 3);
-		DrawCircle(head, 4, HeroInkColor);
-		DrawCircle(head, 3, colour);
-		DrawRect(body.Grow(1), HeroInkColor);
-		DrawRect(body, colour);
-
-		var letter = heroClass.ToString()[..1];
-		var width = ThemeDB.FallbackFont.GetStringSize(letter, HorizontalAlignment.Left, -1, HeroFontSize).X;
-		var ink = heroClass == HeroClass.Rogue ? Colors.White : HeroInkColor;
-		DrawString(ThemeDB.FallbackFont, new Vector2(body.GetCenter().X - width / 2, body.End.Y - 1), letter, HorizontalAlignment.Left, -1, HeroFontSize, ink);
-
-		// A fallen Hero is struck through the head, so it never reads as one merely lying about.
+		var texture = HeroSprites.Of(heroClass, hero);
 		if (!downed)
+		{
+			DrawTextureRect(texture, sprite, tile: false);
 			return;
+		}
+
+		// A fallen Hero lies on its side, greyed, head to the right, and is struck through the head so it never reads as one resting.
+		var lying = HeroBodyRect(0, 0, 0, 1, downed: true).Position + sprite.Position;
+		var centre = lying + new Vector2(8, 4);
+		DrawSetTransform(centre, Mathf.Pi / 2, Vector2.One);
+		DrawTextureRect(texture, new Rect2(-CellSize / 2f, -CellSize / 2f, CellSize, CellSize), tile: false, modulate: DownedTint.Lerp(Colors.White, 0.35f));
+		DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+		var head = DownedHeadAt(new Rect2(lying, new Vector2(11, 8)));
 		DrawLine(head + new Vector2(-3, -3), head + new Vector2(3, 3), HealthBarColor, 2);
 		DrawLine(head + new Vector2(3, -3), head + new Vector2(-3, 3), HealthBarColor, 2);
 	}

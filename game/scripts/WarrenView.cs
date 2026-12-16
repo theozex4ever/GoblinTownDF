@@ -12,10 +12,7 @@ public partial class WarrenView : Node2D
 
 	public static readonly Color FloorColor = new(0.62f, 0.62f, 0.64f);
 	static readonly Color StoneColor = new(0.36f, 0.40f, 0.48f);
-	static readonly Color GridColor = new(0f, 0f, 0f, 0.05f);
 	public static readonly Color OpenAirColor = new(0.07f, 0.06f, 0.055f);
-	static readonly Color DirtEdgeColor = new(0.60f, 0.40f, 0.24f);
-	static readonly Color StoneEdgeColor = new(0.48f, 0.50f, 0.56f);
 	public static readonly Color StairsColor = new(0.76f, 0.56f, 0.30f);
 	public static readonly Color DesignationColor = new(1f, 0.85f, 0.2f);
 	public static readonly Color UnreachableColor = new(0.55f, 0.55f, 0.55f);
@@ -60,7 +57,6 @@ public partial class WarrenView : Node2D
 	static readonly Color FullCountTextColor = new(0.12f, 0.10f, 0.06f);
 	public const int CountFontSize = 8;
 	public const int CarriedSize = 6;
-	Texture2D _gruntSprite = null!;
 	Texture2D _surface = null!;
 	Texture2D _dirtFloor = null!;
 	Texture2D _dirtSolid = null!;
@@ -69,13 +65,8 @@ public partial class WarrenView : Node2D
 
 	public override void _Ready()
 	{
-		TextureFilter = TextureFilterEnum.Nearest;
-		_gruntSprite = GD.Load<Texture2D>("res://art/goblins/grunt-idle.png");
-		_surface = GD.Load<Texture2D>("res://art/terrain/surface.png");
-		_dirtFloor = GD.Load<Texture2D>("res://art/terrain/dirt-floor.png");
-		_dirtSolid = GD.Load<Texture2D>("res://art/terrain/dirt-solid.png");
-		_stoneFloor = GD.Load<Texture2D>("res://art/terrain/stone-floor.png");
-		_stoneSolid = GD.Load<Texture2D>("res://art/terrain/stone-solid.png");
+		TextureFilter = FilterFor(Scale.X);
+		LoadTerrain();
 	}
 
 	public Simulation? Sim { get; set; }
@@ -108,29 +99,7 @@ public partial class WarrenView : Node2D
 			if (kind == TileKind.OpenAir)
 				DrawRect(rect, OpenAirColor);
 			else
-			{
-				var stone = s.MaterialAt(tile) == Goblins.Sim.Material.Stone;
-				var texture = kind == TileKind.Solid ? (stone ? _stoneSolid : _dirtSolid)
-					: stone ? _stoneFloor : ViewZ == 0 ? _surface : _dirtFloor;
-				// Cosmetic orientation comes from coordinates, so drawing never advances the simulation's RNG.
-				DrawTextureRect(texture, rect, tile: false, transpose: kind == TileKind.Solid && ((x + y + ViewZ) & 1) != 0);
-				if (kind == TileKind.Solid)
-					DrawSolidEdges(s, tile, x, y, rect, stone ? StoneEdgeColor : DirtEdgeColor);
-			}
-			DrawRect(rect, GridColor, filled: false);
-
-			// Stairs get rungs on every level they link, so both ends read as stairs.
-			if (kind == TileKind.Stairs)
-			{
-				DrawRect(rect.Grow(-3), OpenAirColor);
-				DrawLine(rect.Position + new Vector2(4, 3), rect.Position + new Vector2(4, CellSize - 3), StairsColor, 1);
-				DrawLine(rect.Position + new Vector2(CellSize - 4, 3), rect.Position + new Vector2(CellSize - 4, CellSize - 3), StairsColor, 1);
-				for (var rung = 1; rung <= 3; rung++)
-				{
-					var ry = rect.Position.Y + rung * CellSize / 4f;
-					DrawLine(new Vector2(rect.Position.X + 3, ry), new Vector2(rect.End.X - 3, ry), StairsColor, 2);
-				}
-			}
+				DrawTerrain(s, tile, x, y, kind, rect);
 
 			// Piles show their two best materials, full ones first, with an icon and a count. Loose icons keep their shape
 			// while greyed out for a Haul that cannot reach storage.
@@ -185,7 +154,7 @@ public partial class WarrenView : Node2D
 			var dz = s.GoblinZ[g] - ViewZ;
 			// The body first, so a ring stays visible round a Brute, whose body reaches past the ring.
 			if (dz == 0)
-				DrawTextureRect(_gruntSprite, BodyRect(s, g), tile: false, modulate: BodyColor(s, g));
+				DrawTextureRect(GoblinSprites.Of(s, g), BodyRect(s, g), tile: false, modulate: BodyColor(s, g));
 			else if (Math.Abs(dz) == 1)
 				DrawRect(MarkerRect(s, g, dz), FaintGoblinColor);
 			if (dz == 0 && (GoblinTask)s.GoblinTask[g] == GoblinTask.Shirking)
@@ -289,20 +258,6 @@ public partial class WarrenView : Node2D
 			DrawTextureRect(EventIcons.TextureOf(icon.Kind), rect, tile: false);
 	}
 
-	// Only exposed faces get a lip; adjoining Solid tiles stay one continuous mass.
-	void DrawSolidEdges(SimState s, int tile, int x, int y, Rect2 rect, Color color)
-	{
-		var edge = rect.Grow(-1);
-		if (x > 0 && s.KindAt(tile - 1) != TileKind.Solid)
-			DrawLine(edge.Position, new Vector2(edge.Position.X, edge.End.Y), color, 2);
-		if (x + 1 < s.Width && s.KindAt(tile + 1) != TileKind.Solid)
-			DrawLine(new Vector2(edge.End.X, edge.Position.Y), edge.End, color, 2);
-		if (y > 0 && s.KindAt(tile - s.Width) != TileKind.Solid)
-			DrawLine(edge.Position, new Vector2(edge.End.X, edge.Position.Y), color, 2);
-		if (y + 1 < s.Height && s.KindAt(tile + s.Width) != TileKind.Solid)
-			DrawLine(new Vector2(edge.Position.X, edge.End.Y), edge.End, color, 2);
-	}
-
 	/// <summary>
 	/// Each live Event icon whose goblin is on the viewed level, with the square it is drawn in. Goblins sharing a tile have their icons in a
 	/// row, in goblin order, beside their tile where that runs along no other goblin's or Hero's body and leaves each icon nearest that tile, else
@@ -383,7 +338,7 @@ public partial class WarrenView : Node2D
 	const int BruteGrow = 3;
 
 	/// <summary>Where a goblin's sprite is drawn: its tile, or a little past it on every side for a Brute.</summary>
-	static Rect2 BodyRect(SimState s, int goblin)
+	public static Rect2 BodyRect(SimState s, int goblin)
 	{
 		var cell = new Rect2(s.GoblinX[goblin] * CellSize, s.GoblinY[goblin] * CellSize, CellSize, CellSize);
 		return (Role)s.GoblinRole[goblin] == Role.Brute ? cell.Grow(BruteGrow) : cell;

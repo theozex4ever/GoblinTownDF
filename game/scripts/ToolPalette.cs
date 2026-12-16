@@ -50,8 +50,8 @@ public partial class ToolPalette : VBoxContainer
 			{
 				button.Icon = tool == Tool.Trap ? SpikeSprites.Armed : RoomSprites.Get(room);
 				button.ExpandIcon = true;
-				button.AddThemeConstantOverride("icon_max_width", 16);
-				button.TextureFilter = TextureFilterEnum.Nearest;
+				button.AddThemeConstantOverride("icon_max_width", WarrenView.CellSize);
+				button.TextureFilter = TextureFilterEnum.Linear;
 			}
 			else
 				UiTheme.SetSwatchIcon(button, ToolInfo.Swatch(tool));

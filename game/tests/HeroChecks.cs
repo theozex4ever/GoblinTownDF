@@ -414,11 +414,12 @@ public partial class HeroChecks : Node
 		var image = await Render(sim);
 		Require(SimJson.Serialize(sim) == before, "Drawing Heroes changed the sim.");
 
-		// A patch of each torso left of its letter.
-		bool Painted(Image shot, Rect2 rect, Color color) => IsNear(shot.GetPixel((int)rect.Position.X + 1, (int)rect.Position.Y + 1), color);
-		Require(Painted(image, WarrenView.HeroBodyRect(4, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Knight)), "The Knight is not drawn in its colour.");
-		Require(Painted(image, WarrenView.HeroBodyRect(8, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Rogue)), "The Rogue is not drawn in its colour.");
-		Require(!Painted(image, WarrenView.HeroBodyRect(12, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Cleric)), "A Downed Cleric still stands.");
+		// Each Hero's sprite, in the look its index picks; a Downed one no longer stands.
+		bool Shows(Image shot, HeroClass heroClass, int hero, int tileX, int aside = 0) =>
+			ArtSampling.ShowsHero(shot, heroClass, hero, WarrenView.HeroSpriteRect(tileX, 4, 0, 1, aside));
+		Require(Shows(image, HeroClass.Knight, Knight, 4), "The Knight is not drawn.");
+		Require(Shows(image, HeroClass.Rogue, Rogue, 8), "The Rogue is not drawn.");
+		Require(!Shows(image, HeroClass.Cleric, Cleric, 12), "A Downed Cleric still stands.");
 
 		// The bar: none at full Health, part filled below it, empty when Downed.
 		bool Bar(Image shot, int tileX, int px, Color color)
@@ -441,7 +442,7 @@ public partial class HeroChecks : Node
 		s.HeroTile[Knight] = knight;
 		var middle = new Vector2I(4 * WarrenView.CellSize + 9, 4 * WarrenView.CellSize + 9);
 		Require(IsNear(shared.GetPixelv(middle), alone.GetPixelv(middle)), "A Hero on a goblin's tile hides the goblin.");
-		Require(Painted(shared, WarrenView.HeroBodyRect(4, 4, 0, 1, false, aside: 1), WarrenView.HeroColor(HeroClass.Knight)), "The Knight beside a goblin is not drawn.");
+		Require(Shows(shared, HeroClass.Knight, Knight, 4, aside: 1), "The Knight beside a goblin is not drawn.");
 		if (OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR") is { Length: > 0 } dir)
 		{
 			System.IO.Directory.CreateDirectory(dir);
@@ -457,7 +458,7 @@ public partial class HeroChecks : Node
 		s.HeroNerve[Knight] = 0;
 		var fleeing = await Render(sim);
 		Require(Ringed(fleeing), "A fleeing Hero looks like any other.");
-		Require(Painted(fleeing, WarrenView.HeroBodyRect(4, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Knight)), "A fleeing Knight lost its colour.");
+		Require(Shows(fleeing, HeroClass.Knight, Knight, 4), "A fleeing Knight is not drawn as itself.");
 		if (OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR") is { Length: > 0 } captureDir)
 		{
 			System.IO.Directory.CreateDirectory(captureDir);
@@ -467,7 +468,7 @@ public partial class HeroChecks : Node
 		// A Hero that has left the map is not drawn.
 		s.HeroState[Knight] = (byte)HeroState.Gone;
 		var after = await Render(sim);
-		Require(!Painted(after, WarrenView.HeroBodyRect(4, 4, 0, 1, false), WarrenView.HeroColor(HeroClass.Knight)), "A Hero that left is still drawn.");
+		Require(!Shows(after, HeroClass.Knight, Knight, 4), "A Hero that left is still drawn.");
 
 		var captures = OS.GetEnvironment("GOBLINTOWN_CAPTURE_DIR");
 		if (captures != "")
