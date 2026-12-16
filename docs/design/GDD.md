@@ -20,6 +20,8 @@ A top-down, z-level colony sim where you run a goblin warren: dig down, steal wh
 
 **Not in scope:** item quality tiers, detailed body-part combat, nobles and mandates, world-gen history, trade caravans, magic systems. The list stays closed through 1.0, not only until P6 passes.
 
+**Where it is going: [the Ages](AGES.md).** Theo set the long-term direction on 2026-12-15: the warren grows into the town in the control-room reference. Goblins dig until they find a crystal that gives them unspeakable knowledge; from then on they learn, Age by Age, to cook, to fell wood, to build above ground and, much later, to cross water by boat. This document describes the first Age, the Burrow, and its lines on resources, wood, water and technology hold for that Age. The proposal is in [AGES.md](AGES.md) and the decision in [ADR 0008](../adr/0008-the-warren-grows-into-a-town.md). Nothing of it is built or ticketed yet.
+
 **Design rule: success makes trouble.** Every fix the player makes sets up the next problem. A full larder breeds Litters, a growing warren drains the Boss's Authority, refilling it takes Shinies from Raids, and Raids raise Anger, which brings heroes. No pressure in the game can be solved for good. This rule answers the P4 playtest, where a provisioned warren went quiet (see [The road to 1.0](#the-road-to-10)).
 
 **A run** is one warren, from embark to its end. It is endless, with two ways to end:
@@ -55,7 +57,7 @@ One generated embark map, 64×64 tiles and 10 z-levels, viewed top-down one laye
 
 **Depth is the risk dial.** The best Shinies lie deeper, behind each Band's hazard, so the player chooses when to take more risk. A flood fills tiles until they drain; it is a tile state, not a fluid simulation.
 
-**Key tiles:** solid (undug, made of a material), floor, open air, stairs, door, trap. There are no ramps or water tiles. "Wall" means only a wall goblins build.
+**Key tiles:** solid (undug, made of a material), floor, open air, stairs, door, trap. There are no ramps or water tiles (still water comes with [a later Age](AGES.md)). "Wall" means only a wall goblins build.
 
 **Digging** is the main verb. The player designates an area and Grunts dig it out tile by tile. Every dug tile drops its material as a hauling job.
 
@@ -74,7 +76,7 @@ Six resources, no quality tiers, and no chain longer than two steps. Items are c
 | Shinies | Ore band, raids | Refilling the Boss's Authority, bribes | Authority keeps draining |
 | Trophies | Downed heroes, hauled to a Pile | Calm nearby Chaos, prop up Authority, bragging | Fewer morale boosts |
 
-Wood is not a separate resource: building needs one material, and Stone is it. Holding Shinies raises Anger, so hoarding them is neither safe nor pointless: they are bait for heroes and the only steady way to keep the Boss in charge.
+Wood is not a separate resource in the Burrow: building needs one material, and Stone is it. It becomes one in [a later Age](AGES.md). Holding Shinies raises Anger, so hoarding them is neither safe nor pointless: they are bait for heroes and the only steady way to keep the Boss in charge.
 
 **Piles, not stockpiles.** Goblins dump things on the nearest pile. Tidiness is not a sorting minigame. Rats and disease from messy piles are on [the shelf](#the-shelf): Litters already supply the pressure they were meant to add.
 
@@ -380,6 +382,8 @@ The plan comes from a research pass on 2026-12-12. It looked at Dwarf Fortress; 
 | **A5 — Deeper, and an ending** | L | The generated 64×64×10 map, one hazard per Band, the Deep Thing, the Fall, the Chronicle | Did I want a second run with a new warren? |
 | **Beta** | M | A save menu, about 80 goblins (chunks, hierarchical paths), a few animation frames, sound, settings | — |
 
+**The Ages and this table.** [The Ages](AGES.md) came after this plan. The recommendation is to play their smallest slice (the crystal, the first Age change, one cooked food) straight after the go/no-go, then shape A1–A5 around the result. That order is not decided.
+
 Food and drink balance is left alone until A1: Litters are meant to eat the surplus. If a full warren makes P5 too dull to test, a cheap Litter rule can come forward.
 
 ### The shelf
@@ -396,7 +400,7 @@ Ideas that are fun but wait until a fun check shows the warren needs them:
 ### Rejected
 
 - **A fourth Need,** such as Bloodlust or Loot-lust. Authority decay does the job with no new meter.
-- **Laws, policy books, tech trees, or a choice of storytellers.** These are parallel control systems: they break designations-only and the solo budget.
+- **Laws, policy books, tech trees, or a choice of storytellers.** These are parallel control systems: they break designations-only and the solo budget. Goblins will learn technology in [the Ages](AGES.md), but through Jobs and materials in the warren, not a tree on a screen.
 - **Converting heroes, possession, trap upgrade trees.** Each is a whole system for a small gain.
 - **Fixed-clock waves.** Threats come from what the player did.
 - **Fluid simulation, ghosts, vampires, necromancers.** These are out of scope, or magic.
@@ -455,4 +459,10 @@ The biggest risk for a solo colony sim is scope, not tech. The prototype is deli
 - [ ] Terrain follow-up: improve the connections between dug walls; explicitly deferred to a later terrain pass.
 - [x] Visual reference: the supplied Goblin Town control room establishes warm, detailed fantasy pixel art, with earthy stone and timber, rich foliage and amber lighting. Pay particular attention to its goblins: rounded yellow-green faces, broad sideways ears, compact bodies and small work outfits. Correct distorted anatomy rather than reproducing it. The reference is saved in `tools/prototypes/sprites/reference-study/control-room-reference.png`.
 - [x] Second visual pass, requested by Theo for readability and polish: every map asset is redrawn at **twice the tile**, 36×36 (the Brute 48×48, materials 18×18), so 2× zoom shows the art pixel for pixel, 4× doubles it, and 1× is a clean half-size (bilinear at exactly half). Zoom steps become 1×, 2× and 4×, and the window scales by whole numbers. Floors and Solid tops come from seamless 8×8-tile atlases; Solid tiles join by quarter-tile edges, with a lit lip where open ground lies north, west or east, a wall face where it lies south, and a soft shadow cast on the Floor below and to the east. Grunts have eight looks and Brutes three (skin, clothes, headgear, weapon); each Hero class has three (skin, hair, colours, heraldry). A goblin or Hero keeps the look its index picks. The art is authored in Aseprite; sources and the generator that drew the first pass are in `tools/prototypes/art-36/`. See [ADR 0007](../adr/0007-art-at-twice-the-tile.md). This supersedes the 32×32 sprite and tile size above; the 18-pixel tile, the sim and every rule are unchanged.
-- [x] Long-term visual progression: the control-room reference depicts a **mid-to-late-game society**. Starting goblins are rough versions of those inhabitants. With time, blessings of knowledge let them develop a society on top of the chaos; their clothing, tools and surroundings should express that growth while retaining their goblin identity. The first reference-led starting Grunt wears a ragged tunic and rope belt, with bare feet. The source and gameplay rules of knowledge blessings remain open; this direction does not add a progression or magic system to the grey-box prototype.
+- [x] Long-term visual progression: the control-room reference depicts a **mid-to-late-game society**. Starting goblins are rough versions of those inhabitants. With time, blessings of knowledge let them develop a society on top of the chaos; their clothing, tools and surroundings should express that growth while retaining their goblin identity. The first reference-led starting Grunt wears a ragged tunic and rope belt, with bare feet. The source and gameplay rules of knowledge blessings are proposed in [the Ages](AGES.md); this direction does not add a progression or magic system to the prototype.
+- [x] Third visual pass, requested by Theo on 2026-12-15: the control-room reference now sets the style of everything, not only the goblins.
+  - **Goblins are likeable.** Round heads, wide ears, tall bright eyes, a small mouth, stubby limbs; cute, but not too cute, so each keeps a snaggle tooth, a smirk or a scowl. There are five Grunt looks, so the five starting Grunts all differ: a digger with a candle on his cap, one in a red headscarf, one wearing a mushroom, one with scavenged goggles, and an old-timer in a cooking pot. The three Brutes share the faces on bodies twice the size. Heroes keep their classes' colours on the same proportions.
+  - **A Room is one area.** Painted tiles of the same Room join into one yard, pit, bed or floor with a border round the whole of it and a few props placed irregularly. This replaces the first building pass's fixture on every tile, which repeated. Pile counts stay on each tile.
+  - **Scenery** surrounds the Surface with forest and dresses its grass with small plants. It is presentation only and never misleads: nothing tall stands on a walkable tile, and trees cannot be felled until Wood exists.
+  - **The HUD** gets its first polish in the reference's manner: navy framed panels, parchment signs, icon rows, portraits. It is a base to grow from, not the final interface.
+  - Sources and generators are in `tools/prototypes/goblin-town/`. The art scale, tile and zoom of the second pass are unchanged.
