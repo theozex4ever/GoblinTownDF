@@ -40,6 +40,10 @@ else
 	"$GODOT" --headless --path "$ROOT/game" res://tests/CarryDrawChecks.tscn
 fi
 
+# A recorded run played back through the real Main, and the seed and replay arguments.
+echo "== replay checks"
+"$GODOT" --headless --path "$ROOT/game" res://tests/ReplayChecks.tscn
+
 # Lays the real Main scene out at fixed viewport sizes and drives it with viewport input events; geometry needs no renderer.
 echo "== inspector layout checks"
 "$GODOT" --headless --path "$ROOT/game" res://tests/InspectorLayoutChecks.tscn

@@ -13,6 +13,7 @@ The prototype exists to answer **is it fun?** This skill turns a playtest into a
 2. Record each check as **observed / failed / not seen**, with brief evidence or reproduction notes. Unexercised behaviours are **not seen**. Checklist results supplement the subjective fun questions.
 3. Ask Theo the five questions from `docs/design/GDD.md` → *Fun tests*, one at a time. Record each answer as **yes / no / unsure** plus his own words.
 4. Ask for the one moment he'd tell a friend about. No moment is a valid answer and a strong signal; record the specific incident when there is one.
+   The game records each run (`README.md`, Record and replay a run). Put the run log's file name and seed in the playtest file, and replay it (`-- --replay=last`) to check an observation nobody is sure of.
 5. Write `docs/playtests/YYYY-MM-DD-P<n>.md` using `docs/playtests/TEMPLATE.md`, replacing its sample checklist rows with the checks prepared for this run.
 6. Give the verdict. Apply the milestone's acceptance rules first; for P4, both questions 2 and 3 must be yes before advancing to P5, otherwise **Tune**. Use these general rules where the milestone does not override them:
    - **Go**: 3+ clear yes.

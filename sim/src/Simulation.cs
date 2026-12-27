@@ -128,7 +128,19 @@ public sealed class Simulation
 	// Godot cannot hurt a goblin outside the command log.
 	internal bool DamageGoblin(int goblin, int damage, DeathCause cause) => _jobs.DamageGoblin(State, goblin, damage, cause, _events);
 
+	/// <summary>Raised after every Command the sim has taken, at the <see cref="SimState.Tick"/> it was taken on. A <see cref="RunLog"/> listens here, so no Command can miss it.</summary>
+	public event Action<Command>? CommandApplied;
+
+	/// <summary>Runs before each tick, for a <see cref="RunReplay"/> to apply what the run applied there, however many ticks a frame holds.</summary>
+	internal Action? BeforeTick { get; set; }
+
 	public void Apply(Command command)
+	{
+		Take(command);
+		CommandApplied?.Invoke(command);
+	}
+
+	void Take(Command command)
 	{
 		switch (command)
 		{
@@ -229,8 +241,9 @@ public sealed class Simulation
 	//  5. The outnumbered Nerve drain, so this tick's dead outnumber nobody. A Hero it breaks sets off on the next Hero step.
 	//  6. The arrival, last, so a Party that comes on its own starts where a summoned one does: standing on its edge, its first
 	//     Hits and healing count on the next tick. It counts the stores as this tick's Jobs, Looting and Hits left them.
-	void Step()
+	internal void Step()
 	{
+		BeforeTick?.Invoke();
 		State.Tick++;
 		NeedsSystem.Drain(State);
 		HealthSystem.Heal(State);
