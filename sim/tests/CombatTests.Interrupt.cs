@@ -39,7 +39,7 @@ public partial class CombatTests
 		AssertLetGo(s, 0);
 		Assert.Equal(10, s.GoblinSleep[0]);
 		HeroSystem.Damage(s, Knight, 100);
-		RunTicks(sim, 1);
+		RunTicks(sim, FleeRules.BreathTicks + 1);
 		Assert.Equal(GoblinTask.Sleeping, TaskOf(s, 0));
 	}
 
@@ -60,7 +60,7 @@ public partial class CombatTests
 		Assert.Equal(progress, s.DigProgress[job]);
 		Assert.NotEqual(DesignationKind.None, s.DesignationAt(job));
 		HeroSystem.Damage(s, Knight, 100);
-		RunTicks(sim, 1);
+		RunTicks(sim, FleeRules.BreathTicks + 1);
 		Assert.Equal(job, s.GoblinJobTile[0]);
 	}
 

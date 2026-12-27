@@ -34,7 +34,7 @@ namespace Goblins.Sim;
 /// The claimed Spike tile is its Job tile from start to end.
 /// A Hit ends any Task through <see cref="Interrupt"/>, and the goblin looks again on its next turn.
 /// A Grunt with a Hero near, or hit by one, leaves any Task for Fleeing and keeps whatever it carries (<see cref="BeginFlee"/>). It is Cornered while no step
-/// would get it farther off, and <see cref="StopFleeing"/> sends it back to Carrying, if its hands are full, or Idle.
+/// would get it farther off. Once safe it catches its breath, and <see cref="StopFleeing"/> sends it back to Carrying, if its hands are full, or Idle.
 /// A Brute with a Hero to go after leaves any Task for Attacking, naming that Hero in <see cref="SimState.GoblinHeroTarget"/>, and a Hit does not end it.
 /// Death is the last transition: <see cref="Die"/> leaves a goblin Idle and holding nothing for the rest of the run.
 /// A new Task is added here and nowhere else. Movement along a path stays in <see cref="JobSystem"/>,
@@ -482,17 +482,37 @@ public static class GoblinTasks
 	{
 		RequireFleeing(s, g);
 		s.GoblinStepTicks[g] = 0;
+		s.GoblinWorkTicks[g] = 0;
 		s.GoblinTask[g] = (byte)GoblinTask.Cornered;
 	}
 
-	/// <summary>Cornered → Fleeing, or Fleeing still: there is a step that gets the goblin farther off.</summary>
+	/// <summary>Cornered → Fleeing, or Fleeing still: there is a step that gets the goblin farther off. A breath it had begun to catch is lost.</summary>
 	public static void RunAgain(SimState s, int g)
 	{
 		RequireFleeing(s, g);
+		s.GoblinWorkTicks[g] = 0;
 		s.GoblinTask[g] = (byte)GoblinTask.Fleeing;
 	}
 
-	/// <summary>Fleeing or Cornered → Carrying, for a goblin with a unit in hand, or else Idle: no Hero is near any more.</summary>
+	/// <summary>
+	/// Cornered → Fleeing, or Fleeing still: no Hero is near, and the goblin stands one more tick of its <see cref="FleeRules.BreathTicks"/>, counted in
+	/// <see cref="SimState.GoblinWorkTicks"/>. False once it has stood them all, and may <see cref="StopFleeing"/>.
+	/// </summary>
+	public static bool CatchBreath(SimState s, int g)
+	{
+		RequireFleeing(s, g);
+		if (s.GoblinWorkTicks[g] >= FleeRules.BreathTicks)
+			return false;
+		s.GoblinTask[g] = (byte)GoblinTask.Fleeing;
+		s.GoblinStepTicks[g] = 0;
+		s.GoblinWorkTicks[g]++;
+		return true;
+	}
+
+	/// <summary>Whether a goblin has got away from a Hero and stands catching its breath.</summary>
+	public static bool IsCatchingBreath(SimState s, int g) => (GoblinTask)s.GoblinTask[g] == GoblinTask.Fleeing && s.GoblinWorkTicks[g] > 0;
+
+	/// <summary>Fleeing or Cornered → Carrying, for a goblin with a unit in hand, or else Idle: no Hero is near any more, and it has its breath back.</summary>
 	public static void StopFleeing(SimState s, int g)
 	{
 		RequireFleeing(s, g);
@@ -1035,9 +1055,9 @@ public static class GoblinTasks
 			// A fleeing goblin keeps whatever it had in hand, if anything.
 			if (!carrying && !IsFleeTask(task) && carry != Material.None)
 				return $"Goblin {g} is {task} but carries {carry}.";
-			if (s.GoblinWorkTicks[g] >= (IsConsumingTask(task) || task == GoblinTask.Scoffing ? NeedRules.EatTicks : task == GoblinTask.Tending ? ProductionRules.TendTicks : task == GoblinTask.Sleeping ? NeedRules.FloorRecoveryTicks : task == GoblinTask.Brewing ? ProductionRules.BrewTicks : task == GoblinTask.Shirking ? ChaosRules.ShirkTicks : task == GoblinTask.SettingSpike ? SpikeRules.SetTicks : HaulActionTicks))
+			if (s.GoblinWorkTicks[g] >= (IsConsumingTask(task) || task == GoblinTask.Scoffing ? NeedRules.EatTicks : task == GoblinTask.Tending ? ProductionRules.TendTicks : task == GoblinTask.Sleeping ? NeedRules.FloorRecoveryTicks : task == GoblinTask.Brewing ? ProductionRules.BrewTicks : task == GoblinTask.Shirking ? ChaosRules.ShirkTicks : task == GoblinTask.SettingSpike ? SpikeRules.SetTicks : task == GoblinTask.Fleeing ? FleeRules.BreathTicks + 1 : HaulActionTicks))
 				return $"Goblin {g} has work ticks {s.GoblinWorkTicks[g]}.";
-			if (s.GoblinWorkTicks[g] != 0 && task is not (GoblinTask.PickingUp or GoblinTask.Dropping or GoblinTask.Eating or GoblinTask.Drinking or GoblinTask.Tending or GoblinTask.Sleeping or GoblinTask.Taking or GoblinTask.Brewing or GoblinTask.Shirking or GoblinTask.Pilfering or GoblinTask.Scoffing or GoblinTask.TakingStone or GoblinTask.SettingSpike))
+			if (s.GoblinWorkTicks[g] != 0 && task is not (GoblinTask.PickingUp or GoblinTask.Dropping or GoblinTask.Eating or GoblinTask.Drinking or GoblinTask.Tending or GoblinTask.Sleeping or GoblinTask.Taking or GoblinTask.Brewing or GoblinTask.Shirking or GoblinTask.Pilfering or GoblinTask.Scoffing or GoblinTask.TakingStone or GoblinTask.SettingSpike or GoblinTask.Fleeing))
 				return $"Goblin {g} is {task} but has work ticks {s.GoblinWorkTicks[g]}.";
 
 			if (FindFightViolation(s, g, task) is { } fightViolation)

@@ -9,7 +9,7 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Litter | Two or three goblins born together when stored Grub well exceeds the population. |
 | Role | A goblin's job class: Grunt, Brute, Sneak, Tinkerer, Boss. |
 | Grunt | The everyday Role: digs, hauls, tends and brews. A Grunt flees from Heroes and fights only when cornered. |
-| Fleeing | A Grunt running from a Hero within 5 tiles on its level, until none is within 8. "Within" counts orthogonal steps, walls not counted. It drops its Job, keeps what it carries, and each step takes the neighbouring tile that gets it farthest from the nearest Hero. |
+| Fleeing | A Grunt running from a Hero within 5 tiles on its level, until none has been within 8 for 50 ticks, which it spends catching its breath. "Within" counts orthogonal steps, walls not counted. It drops its Job, keeps what it carries, and each step takes the neighbouring tile that gets it farthest from the nearest Hero. |
 | Cornered | A fleeing Grunt with no step that gets it farther from the nearest Hero: it stays put and Hits a Hero in reach for 1. |
 | Brute | The fighting Role. In peacetime a Brute takes the same Jobs as a Grunt; while a Hero is in the warren it drops them and goes after the nearest Hero. |
 | Health | A fighter's hit points, goblin or Hero. Hits take it down by fixed amounts; a goblin with no enemy beside it slowly gets it back. Avoid: HP, hit points (in code and tickets). |
