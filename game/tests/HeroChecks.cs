@@ -24,6 +24,7 @@ public partial class HeroChecks : Node
 			await ArrivalCheck(new Vector2I(1152, 660));
 			HoverCheck();
 			PanelCheck();
+			IncidentHoverCheck();
 			SackCheck();
 			BruteTargetCheck();
 			NerveCheck();
@@ -212,6 +213,29 @@ public partial class HeroChecks : Node
 			(s.GoblinX[0], s.GoblinY[0]) = (x, y);
 			Move(main, view, x, y);
 			Require(main.Inspection.Goblins.Count == 1 && main.Inspection.Heroes.Count == 2, "A goblin and Heroes on one tile are not all read.");
+		});
+	}
+
+	// What happens to a Hero shows in its hover, through Main: the live icon's words under the Hero's own, gone when the icon is.
+	void IncidentHoverCheck()
+	{
+		WithPausedMain((main, view, sim) =>
+		{
+			var s = sim.State;
+			Key(main, Godot.Key.I);
+			var (x, y) = (s.HeroTile[Cleric] % s.Width, s.HeroTile[Cleric] / s.Width);
+			Move(main, view, x, y);
+			Require(main.Inspection.Heroes.Single().Incident is null, "A Hero reads as wearing an icon before anything happened to it.");
+
+			main.Icons.Observe([new HeroHealed(Healer: Cleric, Healed: Cleric, Amount: 3)], s);
+			Move(main, view, x, y);
+			var words = main.Inspection.Heroes.Single().Incident;
+			Require(words is { Kind: EventIconKind.HeroHealed, Caption: "The Cleric, mended by itself" } && words.Value.Line.Length > 0, $"The Cleric's hover reads {words}.");
+
+			// The icon is gone after three seconds, and the Hero's hover with it.
+			main.Icons.Advance(EventIconBoard.LifetimeSeconds);
+			Move(main, view, x, y);
+			Require(main.Inspection.Heroes.Single().Incident is null, "A Hero's words outlived its icon.");
 		});
 	}
 

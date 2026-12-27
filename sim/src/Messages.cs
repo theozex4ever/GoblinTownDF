@@ -119,3 +119,30 @@ public sealed record ScuffleStarted(int Instigator, int Victim) : SimEvent;
 
 /// <summary>A thief took its unit of Grub or Grog off a Pile: the goblin and the supply it now carries. A transient fact for the view; nothing is logged.</summary>
 public sealed record TheftPickedUp(int Goblin, Material Supply) : SimEvent;
+
+/// <summary>
+/// The Arrival warning showed: a Party is coming, and will arrive on tick <paramref name="ArrivalTick"/>, whatever the stores do meanwhile. A summoned Party gives
+/// none. A transient fact for the view and, from P6, for Legends; nothing is logged.
+/// </summary>
+public sealed record ArrivalWarned(long ArrivalTick) : SimEvent;
+
+/// <summary>The Party stands on its <paramref name="Edge"/> of z0, summoned or drawn by the stores. Comes before any <see cref="HeroSpiked"/> from landing on a Spike. A transient fact for the view; nothing is logged.</summary>
+public sealed record PartyArrived(MapEdge Edge) : SimEvent;
+
+/// <summary>A goblin hit a Hero: the Hero and the goblin, by their own indices. A Hit that Downs the Hero is followed by <see cref="HeroDowned"/>. The goblin's own Hit on a Hero is this; a Hero's on a goblin is <see cref="GoblinHit"/>. A transient fact for the view; nothing is logged.</summary>
+public sealed record HeroHit(int Hero, int Goblin) : SimEvent;
+
+/// <summary>A Hero's Health reached 0, from a Hit or a Spike, and it is Downed where it stands. Said once per Hero. A transient fact for the view; nothing is logged.</summary>
+public sealed record HeroDowned(int Hero) : SimEvent;
+
+/// <summary>A Hero's Nerve reached 0 while it was still up: it is Routed and sets off home alone. Said once per Hero. A transient fact for the view; nothing is logged.</summary>
+public sealed record HeroRouted(int Hero) : SimEvent;
+
+/// <summary>A standing Cleric healed a Hero (itself, possibly) for <paramref name="Amount"/> Health: the Health given, not the most it could give. A transient fact for the view; nothing is logged.</summary>
+public sealed record HeroHealed(int Healer, int Healed, int Amount) : SimEvent;
+
+/// <summary>The Rogue took one unit of <paramref name="Supply"/> off a Pile into its Sack. A transient fact for the view; nothing is logged.</summary>
+public sealed record HeroLooted(int Hero, Material Supply) : SimEvent;
+
+/// <summary>A Hero reached its Entry edge and is off the map for good: whether it was <paramref name="Routed"/>, and the Grog and Grub its Sack held. A Downed Hero never leaves. A transient fact for the view; nothing is logged.</summary>
+public sealed record HeroLeft(int Hero, bool Routed, int Grog, int Grub) : SimEvent;

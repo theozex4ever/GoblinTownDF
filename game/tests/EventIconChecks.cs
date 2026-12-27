@@ -49,6 +49,12 @@ public partial class EventIconChecks : Node
 			HitsAndDeathsMakeIcons();
 			DeathIconShowsWhereTheGoblinFell();
 			SummonedKnightKillsThroughMain();
+			HeroIncidentsMakeIcons();
+			HeroIconsDoNotStack();
+			HeroIconsAreLaidBesideTheFigure();
+			HeroIconsWithCompany();
+			HeroHoverShowsTheLine();
+			HeroIncidentsThroughMain();
 			await MainExpiresAfterEngineStall();
 			GD.Print($"Event icon checks passed ({_scenarios} scenarios).");
 			GetTree().Quit();

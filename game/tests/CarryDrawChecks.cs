@@ -37,7 +37,7 @@ public partial class CarryDrawChecks : Node
 
 			if (DisplayServer.GetName() == "headless")
 			{
-				GD.Print("Carry draw checks: layout checks passed; the 23 pixel scenarios were SKIPPED, not passed: no renderer under --headless.");
+				GD.Print("Carry draw checks: layout checks passed; the 24 pixel scenarios were SKIPPED, not passed: no renderer under --headless.");
 				GetTree().Quit();
 				return;
 			}
@@ -66,7 +66,8 @@ public partial class CarryDrawChecks : Node
 			await EventIconPileUpCheck();
 			await EventIconKeepsCuesCheck();
 			await EventIconOffLevelCheck();
-			GD.Print("Carry draw checks passed (layout, colours, count order, 23 pixel scenarios).");
+			await HeroEventIconCheck();
+			GD.Print("Carry draw checks passed (layout, colours, count order, 24 pixel scenarios).");
 			GetTree().Quit();
 		}
 		catch (Exception error)
@@ -1182,7 +1183,8 @@ public partial class CarryDrawChecks : Node
 	{
 		// (10,10) is in the open: the starting cluster hems goblin 0 in, which puts its icon on its own body.
 		var spots = new[] { (10, 10), (0, 0), (31, 0), (0, 31), (31, 31), (15, 0), (15, 31), (0, 15), (31, 15) };
-		foreach (var kind in Enum.GetValues<EventIconKind>())
+		// The Heroes' own are over a Hero: see HeroEventIconCheck.
+		foreach (var kind in Enum.GetValues<EventIconKind>().Where(kind => !EventIcons.IsHeroKind(kind)))
 		foreach (var (x, y) in spots)
 		{
 			var sim = Simulation.NewWorld(seed: 1);

@@ -14,6 +14,7 @@ public partial class HeroBlock : VBoxContainer
 	readonly Gauge _healthBar = new();
 	readonly Gauge _nerveBar = new();
 	readonly Label _sack = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);
+	readonly InspectorPanel.IncidentRow _incident = new() { Name = "HeroIncident" };
 
 	public HeroBlock()
 	{
@@ -25,6 +26,7 @@ public partial class HeroBlock : VBoxContainer
 		AddChild(_nerve);
 		AddChild(_nerveBar);
 		AddChild(_sack);
+		AddChild(_incident);
 	}
 
 	/// <summary>What the block reads, as one line each; for checks.</summary>
@@ -36,8 +38,12 @@ public partial class HeroBlock : VBoxContainer
 	/// <summary>The sack line, empty while the block shows none; for checks.</summary>
 	public string Sack => _sack.Visible ? _sack.Text : "";
 
+	/// <summary>The caption of the Event icon's words the block shows, or empty while it shows none; for checks.</summary>
+	public string Incident => _incident.Visible ? _incident.Caption : "";
+
 	public void Show(HeroReading reading)
 	{
+		_incident.Show(reading.Incident);
 		_portrait.Sprite = HeroSprites.Of(reading.Class, reading.Index);
 		_title.Text = reading.Title;
 		_goal.Text = reading.Goal;

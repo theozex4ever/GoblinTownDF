@@ -64,7 +64,10 @@ public sealed class HeroSystem
 				Summon(s, events);
 		}
 		else if (s.Tick >= HeroRules.WarningDeadline || StoredLarder(s) >= HeroRules.LureUnits)
+		{
 			s.PartyWarningTick = s.Tick;
+			events.Add(new ArrivalWarned(s.Tick + HeroRules.WarningTicks));
+		}
 	}
 
 	// Units of Grub plus Grog on every Pile tile.
@@ -122,6 +125,8 @@ public sealed class HeroSystem
 			s.HeroTile[h] = s.TileIndex(x, y, 0);
 		}
 
+		events.Add(new PartyArrived(s.PartyEdge));
+
 		// Sprung once the whole Party stands there, so that a Cleric steadies whoever lands on a Spike.
 		for (var h = 0; h < s.HeroCount; h++)
 			Enter(s, h, s.HeroTile[h]);
@@ -130,14 +135,16 @@ public sealed class HeroSystem
 	/// <summary>
 	/// Takes <paramref name="damage"/> off a Hero's Health, which goes no lower than 0. At 0 the Hero is Downed: it stays
 	/// where it fell and does nothing more, and a sack it holds spills on its next <see cref="Step"/>. A Hero that has left the map cannot be hurt.
-	/// The blow that Downs a Hero drains the others' Nerve, whatever dealt it.
+	/// The blow that Downs a Hero drains the others' Nerve, whatever dealt it. The facts go to <paramref name="events"/> as they happen: <see cref="HeroDowned"/> for this Hero,
+	/// then <see cref="HeroRouted"/> for each ally the fall breaks. With none, they go unsaid and the outcome is the same.
 	/// Goblins die instead, by their own rule, <see cref="JobSystem.DamageGoblin"/>. Both kinds' maxima are in <see cref="HealthRules"/>.
 	/// </summary>
-	public static void Damage(SimState s, int hero, int damage)
+	public static void Damage(SimState s, int hero, int damage, List<SimEvent>? events = null)
 	{
 		ArgumentOutOfRangeException.ThrowIfNegative(damage);
 		if ((HeroState)s.HeroState[hero] == HeroState.Gone)
 			return;
+		events ??= [];
 		var stood = s.HeroHealth[hero] > 0;
 		s.HeroHealth[hero] = (byte)Math.Max(0, s.HeroHealth[hero] - damage);
 		if (s.HeroHealth[hero] == 0)
@@ -145,7 +152,10 @@ public sealed class HeroSystem
 			s.HeroState[hero] = (byte)HeroState.Downed;
 			s.HeroLootTicks[hero] = 0;
 			if (stood)
-				NerveSystem.AllyDowned(s, hero);
+			{
+				events.Add(new HeroDowned(hero));
+				NerveSystem.AllyDowned(s, hero, events);
+			}
 		}
 	}
 
@@ -251,7 +261,10 @@ public sealed class HeroSystem
 			}
 
 			if ((HeroState)s.HeroState[h] == HeroState.Leaving && IsOnEdge(s, s.HeroTile[h], s.PartyEdge))
+			{
+				_events.Add(new HeroLeft(h, IsRouted(s, h), s.HeroSackGrog[h], s.HeroSackGrub[h]));
 				s.HeroState[h] = (byte)HeroState.Gone;
+			}
 		}
 		return changed;
 	}
@@ -263,8 +276,8 @@ public sealed class HeroSystem
 		if (!SpikeRules.Spring(s, tile))
 			return;
 		_events.Add(new HeroSpiked(hero, tile));
-		Damage(s, hero, SpikeRules.Damage);
-		NerveSystem.Drain(s, hero, NerveRules.SpikeDrain);
+		Damage(s, hero, SpikeRules.Damage, _events);
+		NerveSystem.Drain(s, hero, NerveRules.SpikeDrain, _events);
 	}
 
 	// ---- Looting
@@ -296,6 +309,7 @@ public sealed class HeroSystem
 		changed |= !s.PileHasRoom(tile, taken);
 		s.RemoveItems(tile, taken, 1);
 		(taken == Material.Grog ? s.HeroSackGrog : s.HeroSackGrub)[rogue]++;
+		_events.Add(new HeroLooted(rogue, taken));
 		if (s.SackTotal(rogue) >= HeroRules.SackCapacity)
 			for (var h = 0; h < s.HeroCount; h++)
 				if (IsUp(s, h))

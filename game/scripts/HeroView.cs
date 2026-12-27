@@ -68,6 +68,38 @@ public partial class WarrenView
 		x * CellSize + (aside == 0 ? (int)((slot - (count - 1) / 2f) * HeroSpread) : aside * (HeroAside + slot * HeroSpread)),
 		y * CellSize);
 
+	// Which of the Heroes still on the map on its tile a Hero is, in index order, and how many there are.
+	static (int Slot, int Count) SharingTile(SimState s, int hero)
+	{
+		var (slot, count) = (0, 0);
+		for (var other = 0; other < s.HeroCount; other++)
+			if (s.HeroTile[other] == s.HeroTile[hero] && (HeroState)s.HeroState[other] != HeroState.Gone)
+			{
+				count++;
+				if (other < hero)
+					slot++;
+			}
+		return (slot, count);
+	}
+
+	/// <summary>
+	/// Everything of a Hero on the map: its sprite, upright or lying on its side, and its Health bar, hurt or not. An Event icon over the Hero sits
+	/// beside this, so that it covers neither the figure nor the bar.
+	/// </summary>
+	public static Rect2 HeroFigureRect(SimState s, int hero)
+	{
+		var tile = s.HeroTile[hero];
+		var (x, y) = (tile % s.Width, tile / s.Width % s.Height);
+		var (slot, count) = SharingTile(s, hero);
+		var aside = HeroAsideAt(s, tile);
+		var bar = HeroBarRect(x, y, slot, aside);
+		if ((HeroState)s.HeroState[hero] != HeroState.Downed)
+			return HeroSpriteRect(x, y, slot, count, aside).Merge(bar);
+		// A Downed Hero's sprite turns about the middle of its lying body, so its bounding box is the sprite's turned on its side.
+		var centre = HeroBodyRect(x, y, slot, count, downed: true, aside).Position + new Vector2(8, 4);
+		return new Rect2(centre - new Vector2(HeroSize.Y, HeroSize.X) / 2, new Vector2(HeroSize.Y, HeroSize.X)).Merge(bar);
+	}
+
 	void DrawHeroes(SimState s)
 	{
 		var layer = s.Width * s.Height;
@@ -87,16 +119,7 @@ public partial class WarrenView
 				continue;
 			}
 
-			var slot = 0;
-			var count = 0;
-			for (var other = 0; other < s.HeroCount; other++)
-				if (s.HeroTile[other] == tile && (HeroState)s.HeroState[other] != HeroState.Gone)
-				{
-					count++;
-					if (other < h)
-						slot++;
-				}
-
+			var (slot, count) = SharingTile(s, h);
 			var aside = HeroAsideAt(s, tile);
 			var body = HeroBodyRect(x, y, slot, count, state == HeroState.Downed, aside);
 			DrawHero(heroClass, h, HeroSpriteRect(x, y, slot, count, aside), state == HeroState.Downed);

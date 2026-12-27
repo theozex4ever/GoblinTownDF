@@ -253,8 +253,8 @@ public sealed class Simulation
 		if (_heroes.Step(State))
 			RecheckReachability();
 		CombatSystem.Step(State, _jobs, _events);
-		ClericSystem.Heal(State);
-		NerveSystem.Step(State);
+		ClericSystem.Heal(State, _events);
+		NerveSystem.Step(State, _events);
 		_heroes.Lure(State, _events);
 	}
 }

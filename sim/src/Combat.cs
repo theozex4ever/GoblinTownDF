@@ -75,7 +75,8 @@ public static class CombatSystem
 			if (enemy < 0)
 				continue;
 			s.GoblinHitTicks[g] = HealthRules.HitTicks;
-			HeroSystem.Damage(s, enemy, hit);
+			events.Add(new HeroHit(enemy, g));
+			HeroSystem.Damage(s, enemy, hit, events);
 		}
 	}
 }

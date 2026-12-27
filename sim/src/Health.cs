@@ -61,8 +61,9 @@ public static class ClericSystem
 	/// <summary>
 	/// Runs once per tick, after the Hits. Every <see cref="HealthRules.ClericHealTicks"/>th tick a standing Cleric heals the Hero still up,
 	/// itself included, that is missing the most Health within reach, ties to the lowest index. A beat with nobody hurt is not saved up.
+	/// Each heal is told to <paramref name="events"/> as <see cref="HeroHealed"/>.
 	/// </summary>
-	public static void Heal(SimState s)
+	public static void Heal(SimState s, List<SimEvent> events)
 	{
 		for (var cleric = 0; cleric < s.HeroCount; cleric++)
 		{
@@ -80,7 +81,11 @@ public static class ClericSystem
 					(target, worst) = (h, missing);
 			}
 			if (target >= 0)
-				s.HeroHealth[target] += (byte)Math.Min(HealthRules.ClericHeal, worst);
+			{
+				var given = Math.Min(HealthRules.ClericHeal, worst);
+				s.HeroHealth[target] += (byte)given;
+				events.Add(new HeroHealed(cleric, target, given));
+			}
 		}
 	}
 }
