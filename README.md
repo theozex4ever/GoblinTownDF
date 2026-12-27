@@ -15,6 +15,7 @@ The planned core loop is **dig → haul loot to piles → feed and grog the gobl
 - **Manage goblin chaos.** Grub, Grog, and Sleep keep goblins working. Unmet needs and grudges lead to shirking, fights, theft, and fires. The Boss holds things together for as long as their authority lasts.
 - **Be the dungeon.** Heroes arrive looking for shinies and the Boss. Meet them with traps, chokepoints, and Brutes.
 - **Leave a legend.** Deaths, raids, invasions, and disasters become a chronicle of the warren, complete with grand claims and undermining footnotes.
+- **Grow through the Ages.** Planned: a crystal found by digging teaches goblins to cook, build and, in time, run real machines. They start as monsters and end as clever, armoured townsfolk ([The Ages](docs/design/AGES.md)).
 
 Goblins are earnest underdogs who take absurd traditions seriously. Failure should have consequences—and leave you with a story worth sharing.
 
