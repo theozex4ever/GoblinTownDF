@@ -26,7 +26,7 @@ Each prototype milestone runs as one **tracer bullet**: thin, end to end, playab
 2. **Ticket.** Break the milestone with `to-tickets` into GitHub issues. Each ticket names its GDD section and its done-condition.
 3. **Build.** `tdd` for everything in `sim/`: the test goes red, then green. `prototype` for throwaway feel experiments, kept in `tools/prototypes/` and never imported by `sim/`.
 4. **Run.** Launch the game through the Godot MCP server and read the console. Done means it runs with zero errors, not that it compiles.
-5. **Review.** `code-review` against the GDD and `sim-architecture` before each merge.
+5. **Review.** `code-review` against the GDD and `sim-architecture` before each merge. Every leftover the work or its review turned up becomes a GitHub issue before the PR merges: a note in a PR comment is lost.
 6. **Playtest.** After each milestone, load `fun-check` and log the result in `docs/playtests/`. A failed fun check pauses new features until the cause is understood.
 
 ## Text and tone
