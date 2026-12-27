@@ -29,20 +29,23 @@ public class PartyArrivalTests
 		return tile;
 	}
 
-	/// <summary>Stores 60 units across two Piles.</summary>
+	/// <summary>Stores 150 units across three Piles.</summary>
 	static void Provision(Simulation sim)
 	{
-		Pile(sim, 4, 4, grub: 30, grog: 1);
-		Pile(sim, 5, 4, grub: 29);
+		Pile(sim, 4, 4, grub: 30, grog: 30);
+		Pile(sim, 5, 4, grub: 30, grog: 30);
+		Pile(sim, 6, 4, grub: 30);
 	}
 
 	static string Save(Simulation sim) => SimJson.Serialize(sim);
 
 	[Fact]
-	public void The_warning_shows_the_first_tick_stored_Grub_plus_Grog_reaches_60()
+	public void The_warning_shows_the_first_tick_stored_Grub_plus_Grog_reaches_150()
 	{
 		var sim = Still();
 		var s = sim.State;
+		Pile(sim, 5, 4, grub: 30, grog: 30);
+		Pile(sim, 6, 4, grub: 30);
 		var pile = Pile(sim, 4, 4, grub: 30, grog: 29);
 		// Loose units are not stored, and neither is anything but Grub and Grog.
 		s.AddItems(s.TileIndex(8, 8, 0), Material.Grub, 100);
@@ -333,6 +336,9 @@ public class PartyArrivalTests
 			var s = sim.State;
 			s.AddItems(s.TileIndex(18, 14, 0), Material.Grub, 45);
 			s.AddItems(s.TileIndex(18, 18, 0), Material.Grog, 45);
+			// Most of it is in store already: this is about the last of the hauling.
+			Pile(sim, 6, 4, grub: 30, grog: 30);
+			Pile(sim, 7, 4, grub: 30);
 			sim.Apply(new PaintPile(0, 13, 13, 17, 14));
 			RunTicks(sim, 2_000);
 			return (Save(sim), s.PartyWarningTick, s.PartyArrivalTick);

@@ -10,13 +10,13 @@ public partial class HealthTests
 	// ---- Damage
 
 	[Fact]
-	public void A_Grunt_starts_with_10_Health_and_a_Brute_with_20()
+	public void A_Grunt_starts_with_10_Health_and_a_Brute_with_30()
 	{
 		var s = Simulation.NewWorld(seed: 1).State;
 
 		var health = Enumerable.Range(0, s.GoblinCount).Select(g => (int)s.GoblinHealth[g]);
 
-		Assert.Equal([10, 10, 10, 10, 10, 20, 20], health);
+		Assert.Equal([10, 10, 10, 10, 10, 30, 30], health);
 	}
 
 	[Fact]
@@ -34,7 +34,7 @@ public partial class HealthTests
 	[Theory]
 	[InlineData(0, 10)] // a Grunt, to exactly 0
 	[InlineData(0, 25)] // past it
-	[InlineData(5, 20)] // a Brute
+	[InlineData(5, 30)] // a Brute
 	public void Damage_that_takes_Health_to_0_reports_the_goblin_Downed_and_it_dies(int goblin, int damage)
 	{
 		var sim = Simulation.NewWorld(seed: 1);

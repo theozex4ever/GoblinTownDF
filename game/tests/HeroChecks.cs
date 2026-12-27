@@ -84,9 +84,10 @@ public partial class HeroChecks : Node
 			// The warren as a player would have it: Grub and Grog stored on Piles. No goblins, so nothing is eaten on the way.
 			s.GoblinCount = 0;
 			Array.Clear(s.TileItems);
-			sim.Apply(new PaintPile(0, 4, 4, 5, 4));
-			s.AddItems(s.TileIndex(4, 4, 0), Goblins.Sim.Material.Grub, 30);
-			s.AddItems(s.TileIndex(5, 4, 0), Goblins.Sim.Material.Grog, 30);
+			const int full = HeroRules.LureUnits / SimState.PileCapacity;
+			sim.Apply(new PaintPile(0, 4, 4, 3 + full, 4));
+			for (var i = 0; i < full; i++)
+				s.AddItems(s.TileIndex(4 + i, 4, 0), i % 2 == 0 ? Goblins.Sim.Material.Grub : Goblins.Sim.Material.Grog, SimState.PileCapacity);
 			sim.RecheckReachability();
 			Key(main, Godot.Key.Key4);
 			await Settle();

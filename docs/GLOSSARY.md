@@ -85,12 +85,12 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Invasion | Enemies entering the warren from the map edge or surface. |
 | Hero | An invader with a name, an epithet and one goal set by its class: Knight, Rogue, Cleric or Bard. Heroes have Health and Nerve but no Needs, Chaos, Role or Jobs, and live in their own arrays, indexed like goblins. Avoid: adventurer. |
 | Party | The Heroes that arrive together in one Invasion. P5 has one party per run: a Knight, a Rogue and a Cleric. |
-| Arrival warning | The line that tells the player the Party is coming: it shows the first tick stored Grub plus Grog reaches 60, or at tick 11,400, and commits the arrival 600 ticks later. A summoned Party gets none. |
+| Arrival warning | The line that tells the player the Party is coming: it shows the first tick stored Grub plus Grog reaches 150, or at tick 11,400, and commits the arrival 600 ticks later. A summoned Party gets none. |
 | Sack | What the Rogue fills at a Pile: up to 10 units of Grog and Grub, which are no longer in stock. It leaves the map with the Rogue, or spills as Loose items if the Rogue is Downed. |
 | Entry edge | The side of z0, picked by the seed, that a Party arrives from and leaves by. |
 | Hero state | What a Hero is doing about the warren: **Visiting** (after its goal), **Leaving** (walking back to the Entry edge), **Downed**, or **Gone** (off the map for good). |
 | Summon heroes | The `SummonHeroes` Command: brings the run's one Party at once, for playtests. |
-| Nerve | A Hero's courage, 100 on arrival and never restored. It drains by 40 when an ally is Downed, by 30 when the Hero steps on a Spike, and by 1 every 2 ticks while it is Outnumbered; a Standing Cleric within 5 tiles halves all three. At 0 the Hero is Routed. |
+| Nerve | A Hero's courage, 100 on arrival and never restored. It drains by 100 when an ally is Downed, by 30 when the Hero steps on a Spike, and by 1 every 2 ticks while it is Outnumbered; a Standing Cleric within 5 tiles halves all three. At 0 the Hero is Routed. |
 | Outnumbered | Said of a Hero with more living goblins than Heroes still up (itself included) within 3 tiles on its level, by Manhattan distance. |
 | Standing Cleric | A Cleric that is up and has Nerve left: not Downed, Gone or Routed. It heals and steadies. |
 | Routed | A Hero whose Nerve is 0, while still on the map: it flees, **Leaving** alone, with whatever its Sack holds. |

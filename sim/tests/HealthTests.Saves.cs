@@ -74,7 +74,7 @@ public partial class HealthTests
 
 	[Theory]
 	[InlineData(0, 11, 0)] // past a Grunt's 10
-	[InlineData(5, 21, 0)] // past a Brute's 20
+	[InlineData(5, 31, 0)] // past a Brute's 30
 	[InlineData(0, 0, 0)] // Downed but not dead
 	[InlineData(0, 5, 1)] // dead with Health left
 	[InlineData(0, 0, 2)] // no such flag
