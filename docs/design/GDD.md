@@ -423,7 +423,7 @@ Keep the simulation separate from Godot. The sim is plain code that runs on fixe
 - **Pathfinding:** breadth-first search on the uniform-cost 3D grid, behind `IPathfinder`. Hierarchical paths between chunks remain a future scale target.
 - **Jobs:** one job list (dig, haul, tend, brew) that idle goblins claim. Needs override jobs when low. Build Jobs remain planned.
 - **Saves:** serialise the sim core to JSON from day one. It also makes bugs reproducible.
-- **Determinism:** seeded random number generator in the sim, so a seed plus a command log replays a run.
+- **Determinism:** seeded random number generator in the sim, so a seed plus a command log replays a run. The game writes that log itself and can show it again ([README](../../README.md#record-and-replay-a-run)).
 
 ## Risks, scope, and open questions
 

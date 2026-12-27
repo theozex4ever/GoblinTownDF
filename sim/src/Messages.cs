@@ -1,6 +1,20 @@
+using System.Text.Json.Serialization;
+
 namespace Goblins.Sim;
 
-/// <summary>An input from Godot to the sim.</summary>
+/// <summary>An input from Godot to the sim. Each kind is named here for <see cref="RunLog"/>, which writes it by that name.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "Command")]
+[JsonDerivedType(typeof(SetPaused), "SetPaused")]
+[JsonDerivedType(typeof(SetSpeed), "SetSpeed")]
+[JsonDerivedType(typeof(Designate), "Designate")]
+[JsonDerivedType(typeof(CancelDesignation), "CancelDesignation")]
+[JsonDerivedType(typeof(PaintRoom), "PaintRoom")]
+[JsonDerivedType(typeof(RemoveRoom), "RemoveRoom")]
+[JsonDerivedType(typeof(PaintPile), "PaintPile")]
+[JsonDerivedType(typeof(RemovePile), "RemovePile")]
+[JsonDerivedType(typeof(DesignateSpikes), "DesignateSpikes")]
+[JsonDerivedType(typeof(RemoveSpikes), "RemoveSpikes")]
+[JsonDerivedType(typeof(SummonHeroes), "SummonHeroes")]
 public abstract record Command;
 
 public sealed record SetPaused(bool Paused) : Command;

@@ -35,12 +35,17 @@ public partial class Main : Node
 	ulong _iconTimeUsec;
 	// The tool stays picked until Escape or its own key puts it away.
 	Tool _tool = Tool.None;
+	// The game's own command line, after `--`. A check that wants a seed or a replay sets it.
+	internal string[] Arguments { get; init; } = OS.GetCmdlineUserArgs();
+	// Writes this run down; null in a replay and in the checks, which are no playtests.
+	RunRecorder? _recorder;
+	// The recorded run being shown, until it ends.
+	RunReplay? _replay;
 
 	public override void _Ready()
 	{
-		var seed = (int)Time.GetUnixTimeFromSystem();
-		_sim = Simulation.NewWorld(seed);
-		GD.Print($"A Thousand Goblins Deep: boot ok (seed {seed})");
+		if (!StartRun())
+			return;
 
 		var s = _sim.State;
 		_view = new WarrenView { Sim = _sim, Icons = _icons };
@@ -58,7 +63,63 @@ public partial class Main : Node
 		_iconTimeUsec = IconClock();
 	}
 
-	public override void _ExitTree() => GetViewport().SizeChanged -= OnViewportResized;
+	// A new run, or the recorded one asked for. False, with the reason on the console, when what was asked for cannot be had.
+	bool StartRun()
+	{
+		try
+		{
+			if (RunFile.Argument(Arguments, "replay") is { } name)
+			{
+				_replay = new RunReplay(RunFile.Load(name));
+				_sim = _replay.Sim;
+				GD.Print($"A Thousand Goblins Deep: replaying seed {_sim.State.Seed} to tick {_replay.EndTick}. Orders wait until it ends; speed, pause and the view are yours.");
+				return true;
+			}
+			var seed = RunFile.Seed(Arguments);
+			_sim = Simulation.NewWorld(seed);
+			// Only the game itself: the checks put a Main inside their own scene.
+			if (GetTree().CurrentScene == this)
+				_recorder = new RunRecorder(_sim, RunFile.Writer(seed));
+			GD.Print($"A Thousand Goblins Deep: boot ok (seed {seed})");
+			return true;
+		}
+		catch (Exception error) when (error is FormatException or System.IO.IOException or UnauthorizedAccessException)
+		{
+			GD.PushError(error.Message);
+			SetProcess(false);
+			SetProcessInput(false);
+			SetProcessUnhandledInput(false);
+			SetProcessUnhandledKeyInput(false);
+			GetTree().Quit(1);
+			return false;
+		}
+	}
+
+	/// <summary>Whether a recorded run is still being shown, and so gives the orders.</summary>
+	public bool Replaying => _replay is not null;
+
+	// After the ticks of a frame. A replay that has shown everything hands the warren over, paused.
+	void FollowRun()
+	{
+		_recorder?.Update();
+		if (_replay is null)
+			return;
+		_replay.Feed();
+		if (!_replay.Done)
+			return;
+		GD.Print(_replay.DivergedAt < 0
+			? $"The replay ended on tick {_sim.State.Tick}, the same run throughout. The warren is yours."
+			: $"The replay ended on tick {_sim.State.Tick}, but was no longer the same run by tick {_replay.DivergedAt}: the rules have changed since it was recorded.");
+		_replay = null;
+		Apply(new SetPaused(true));
+	}
+
+	public override void _ExitTree()
+	{
+		_recorder?.Finish();
+		if (_view is not null)
+			GetViewport().SizeChanged -= OnViewportResized;
+	}
 
 	// A resize can rescale the viewport, so the pointer's position in it changes without any motion.
 	void OnViewportResized() => Hover(GetViewport().GetMousePosition());
@@ -196,7 +257,9 @@ public partial class Main : Node
 	{
 		if (_view.GlobalPosition != _hoverOrigin)
 			Hover(_pointer);
-		if (_sim.Advance(delta) > 0)
+		var ticks = _sim.Advance(delta);
+		FollowRun();
+		if (ticks > 0)
 		{
 			_view.QueueRedraw();
 			UpdateHover();
@@ -448,7 +511,7 @@ public partial class Main : Node
 			Tool.Trap => new DesignateSpikes(_viewZ, from.X, from.Y, to.X, to.Y),
 			_ => throw new InvalidOperationException("A selection needs a tool."),
 		};
-		_sim.Apply(command);
+		Order(command);
 		_view.QueueRedraw();
 		UpdateHover();
 	}
@@ -461,7 +524,7 @@ public partial class Main : Node
 			? new RemoveRoom(RoomOf(_tool), _viewZ, from.X, from.Y, to.X, to.Y)
 			: _tool == Tool.Trap ? new RemoveSpikes(_viewZ, from.X, from.Y, to.X, to.Y)
 			: new CancelDesignation(_viewZ, from.X, from.Y, to.X, to.Y);
-		_sim.Apply(command);
+		Order(command);
 		_view.QueueRedraw();
 		UpdateHover();
 	}
@@ -538,10 +601,17 @@ public partial class Main : Node
 	{
 		// Settle time on the old side of a pause transition, including input between frames.
 		var iconsChanged = AgeIcons();
-		_sim.Apply(command);
+		Order(command);
 		SyncHud();
 		if (iconsChanged)
 			ShowIcons();
+	}
+
+	// The one way the player's Commands reach the sim. A replay gives its own orders, and one more would make it another run; its speed is the watcher's.
+	void Order(Command command)
+	{
+		if (_replay is null || command is SetSpeed or SetPaused)
+			_sim.Apply(command);
 	}
 
 	bool AgeIcons()

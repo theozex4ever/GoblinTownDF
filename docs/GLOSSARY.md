@@ -100,6 +100,7 @@ One meaning per term. Use these words in code, tests, tickets, and commits. Add 
 | Legend | A Chronicle entry written from a notable event that is salient enough to keep. Less notable events stay in the plain event log. |
 | Chronicle | A run's Legends, read as one book and written out when the run ends. |
 | Run | One warren, from embark to its end in the Fall or the Deep. |
+| Run log | A run written down as it is played: its seed, every Command with its Tick, and a fingerprint of the state now and then. Replaying it gives the same run on the same rules. Avoid: save, recording. |
 | Fall | The end of a run when fewer than three goblins remain. Avoid: collapse (a goblin's Collapse is falling asleep), game over. |
 | Tick | One fixed sim step; 10 per second at normal speed. |
 | Speed | How many ticks run per second of real time: 1×, 2× or 4×. Never changes the tick length. |

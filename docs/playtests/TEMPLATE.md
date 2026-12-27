@@ -1,6 +1,6 @@
 # Playtest: P<n> — YYYY-MM-DD
 
-**Build:** commit hash · **Seed:** · **Length played:**
+**Build:** commit hash · **Seed:** · **Run log:** file name in `user://runs` · **Length played:**
 
 ## Behaviour checklist
 

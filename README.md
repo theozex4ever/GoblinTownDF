@@ -131,6 +131,18 @@ godot-mono --path game
 
 You can also open `game/project.godot` in the Godot .NET editor and build and run it there.
 
+### Record and replay a run
+
+The game writes every run down as it is played: the seed and each order you gave, in `user://runs` (on Linux `~/.local/share/godot/app_userdata/A Thousand Goblins Deep/runs`). The console prints the file's name. The same rules always play a run back exactly.
+
+```bash
+godot-mono --path game -- --seed=123        # start from a chosen seed
+godot-mono --path game -- --replay=last     # watch the newest recorded run again
+godot-mono --path game -- --replay=FILE     # watch any recorded run
+```
+
+A replay gives its own orders; speed, pause and the view stay yours. When it ends the warren is paused and handed to you. If the rules have changed since the run was recorded, the console says from which tick it was no longer the same run.
+
 ### Controls
 
 | Key | Action |
