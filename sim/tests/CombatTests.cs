@@ -38,6 +38,14 @@ public partial class CombatTests
 				s.HeroTile[h] = At(s, x, y);
 			else
 				HeroSystem.Damage(s, h, 100);
+		Steady(s, heroes);
+	}
+
+	// Clearing the field Downs allies, which would break whoever is left before the test begins.
+	static void Steady(SimState s, params int[] heroes)
+	{
+		foreach (var h in heroes)
+			(s.HeroNerve[h], s.HeroState[h]) = (NerveRules.Max, (byte)HeroState.Visiting);
 	}
 
 	[Fact]

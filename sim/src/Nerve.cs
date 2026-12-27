@@ -9,7 +9,7 @@ public static class NerveRules
 	/// <summary>The Nerve every Hero arrives with. It only ever goes down.</summary>
 	public const int Max = 100;
 	/// <summary>Nerve each other Hero loses when an ally is Downed.</summary>
-	public const int AllyDownedDrain = 40;
+	public const int AllyDownedDrain = 100;
 	/// <summary>Nerve a Hero loses for stepping on a Spike.</summary>
 	public const int SpikeDrain = 30;
 	/// <summary>Nerve an outnumbered Hero loses every <see cref="OutnumberedTicks"/> ticks.</summary>

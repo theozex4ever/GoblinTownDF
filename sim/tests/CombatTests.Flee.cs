@@ -102,6 +102,30 @@ public partial class CombatTests
 	}
 
 	[Fact]
+	public void Grunts_fleeing_from_one_tile_take_different_steps_away()
+	{
+		var sim = Field((10, 10), (10, 10), (10, 10));
+		Arrive(sim, 13, 10, Cleric);
+
+		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
+
+		// The first runs straight away, the next two to the sides, which gain as many steps.
+		Assert.Equal([(9, 10), (10, 9), (10, 11)], Enumerable.Range(0, 3).Select(g => Pos(sim.State, g)));
+	}
+
+	[Fact]
+	public void Grunts_with_one_way_out_share_it()
+	{
+		var sim = Field((10, 10), (10, 10));
+		Wall(sim, (10, 9), (10, 11), (9, 9), (9, 11));
+		Arrive(sim, 13, 10, Cleric);
+
+		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
+
+		Assert.Equal([(9, 10), (9, 10)], Enumerable.Range(0, 2).Select(g => Pos(sim.State, g)));
+	}
+
+	[Fact]
 	public void It_is_the_nearest_Hero_that_a_step_has_to_get_away_from()
 	{
 		var sim = Field((10, 10));
