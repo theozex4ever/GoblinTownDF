@@ -34,27 +34,28 @@ public static class NerveSystem
 	/// Runs once per tick, after the Hits, on where everyone ends the tick: each outnumbered Hero still up loses
 	/// <see cref="NerveRules.OutnumberedDrain"/> on every <see cref="NerveRules.OutnumberedTicks"/>th tick, or on every other one of those
 	/// near a standing Cleric. The beat is the tick counter's, so no timer is kept: half of 1 Nerve is a beat twice as long, never a fraction.
+	/// A Hero it breaks is told to <paramref name="events"/> as <see cref="HeroRouted"/>.
 	/// </summary>
-	public static void Step(SimState s)
+	public static void Step(SimState s, List<SimEvent> events)
 	{
 		for (var h = 0; h < s.HeroCount; h++)
 		{
 			var every = IsSteadied(s, h) ? 2 * NerveRules.OutnumberedTicks : NerveRules.OutnumberedTicks;
 			if (s.Tick % every == 0 && HeroSystem.IsUp(s, h) && IsOutnumbered(s, h))
-				Lose(s, h, NerveRules.OutnumberedDrain);
+				Lose(s, h, NerveRules.OutnumberedDrain, events);
 		}
 	}
 
 	/// <summary>A one-off drain of a Hero's Nerve, halved near a standing Cleric.</summary>
-	internal static void Drain(SimState s, int hero, int amount) =>
-		Lose(s, hero, IsSteadied(s, hero) ? NerveRules.Halved(amount) : amount);
+	internal static void Drain(SimState s, int hero, int amount, List<SimEvent> events) =>
+		Lose(s, hero, IsSteadied(s, hero) ? NerveRules.Halved(amount) : amount, events);
 
 	/// <summary>Drains every other Hero for the one just Downed.</summary>
-	internal static void AllyDowned(SimState s, int downed)
+	internal static void AllyDowned(SimState s, int downed, List<SimEvent> events)
 	{
 		for (var h = 0; h < s.HeroCount; h++)
 			if (h != downed)
-				Drain(s, h, NerveRules.AllyDownedDrain);
+				Drain(s, h, NerveRules.AllyDownedDrain, events);
 	}
 
 	/// <summary>Whether a standing Cleric is close enough to halve the Hero's drains. A Cleric is close to itself.</summary>
@@ -82,12 +83,15 @@ public static class NerveSystem
 	}
 
 	// The one way Nerve goes down. A Hero that is Downed, Gone or already broken has none left to lose.
-	static void Lose(SimState s, int hero, int amount)
+	static void Lose(SimState s, int hero, int amount, List<SimEvent> events)
 	{
 		if (!HeroSystem.IsUp(s, hero) || s.HeroNerve[hero] == 0)
 			return;
 		s.HeroNerve[hero] = (byte)Math.Max(0, s.HeroNerve[hero] - amount);
 		if (s.HeroNerve[hero] == 0)
+		{
+			events.Add(new HeroRouted(hero));
 			HeroSystem.SendHome(s, hero);
+		}
 	}
 }

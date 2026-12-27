@@ -32,6 +32,8 @@ public partial class CombatTests
 
 		Assert.Equal(SimJson.Serialize(sim), SimJson.Serialize(restored));
 		Assert.Equal(sim.State.HeroHitTicks, restored.State.HeroHitTicks);
+		// A save holds no events: those of the run so far, the arrival among them, are not owed to the restored sim.
+		sim.DrainEvents();
 		for (var tick = 0; tick < 400; tick++)
 		{
 			RunTicks(sim, 1);

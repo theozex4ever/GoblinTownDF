@@ -165,6 +165,7 @@ public partial class CombatTests
 		var s = sim.State;
 		s.GoblinHealth[0] = 5;
 		Arrive(sim, 11, 10, Knight, Rogue, Cleric);
+		sim.DrainEvents();
 
 		RunTicks(sim, 1);
 
