@@ -4,24 +4,27 @@ using Goblins.Sim;
 namespace AThousandGoblinsDeep;
 
 /// <summary>
-/// One Need meter as a framed bar in its Need's colour, with a tick at the Craving threshold; the bar turns red below it. With <see cref="IsChaos"/> it
-/// is a Chaos meter instead: its own colour, a tick where a goblin may begin acting out, and red from there up.
+/// One Need meter as ten pips in its Need's colour, with a mark at the Craving threshold; the lit pips turn red below it. With <see cref="IsChaos"/>
+/// it is a Chaos meter instead: its own colour, a mark where a goblin may begin acting out, and red from there up.
 /// </summary>
 public partial class MeterBar : Control
 {
-	/// <summary>How tall a framed bar stands.</summary>
-	public const int BarHeight = 14;
+	const int Pips = 10;
+	static readonly Vector2 Pip = new(13, 16);
+	const int Step = 15;
 
 	public Need Need { get; set; }
 	public bool IsChaos { get; set; }
 	public int Value { get; private set; }
 
-	public MeterBar()
+	public MeterBar() => Prepare(this);
+
+	/// <summary>Gives <paramref name="bar"/> the room ten pips take.</summary>
+	public static void Prepare(Control bar)
 	{
-		CustomMinimumSize = new Vector2(0, BarHeight);
-		SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		SizeFlagsVertical = SizeFlags.ShrinkCenter;
-		MouseFilter = MouseFilterEnum.Ignore;
+		bar.CustomMinimumSize = new Vector2(Pips * Step, Pip.Y + 2);
+		bar.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+		bar.MouseFilter = MouseFilterEnum.Ignore;
 	}
 
 	public void SetValue(int value)
@@ -38,41 +41,38 @@ public partial class MeterBar : Control
 		var color = IsChaos
 			? Value >= ChaosRules.ActingOutThreshold ? UiTheme.WarningColor : UiTheme.ChaosColor
 			: NeedRules.IsCraving(Value) ? UiTheme.WarningColor : UiTheme.Subdued(WarrenView.NeedColor(Need));
-		DrawFramed(this, Size, Value / (float)max, color);
-		var x = Mathf.Round(2 + (Size.X - 4) * (IsChaos ? ChaosRules.ActingOutThreshold : NeedRules.CravingThreshold) / max);
-		DrawRect(new Rect2(x - 1, 0, 3, Size.Y), UiTheme.OutlineColor);
-		DrawRect(new Rect2(x, 0, 1, Size.Y), UiTheme.ThresholdColor);
+		DrawPips(this, Value / (float)max, color);
+		var x = Mathf.Round((IsChaos ? ChaosRules.ActingOutThreshold : NeedRules.CravingThreshold) * Pips / (float)max * Step) - 2;
+		DrawRect(new Rect2(x, 0, 2, Pip.Y + 2), UiTheme.ThresholdColor);
 	}
 
-	/// <summary>A bar <paramref name="fill"/> full in <paramref name="color"/>, in a dark frame, shaded along its bottom edge.</summary>
-	public static void DrawFramed(CanvasItem canvas, Vector2 size, float fill, Color color)
+	/// <summary>Ten pips, <paramref name="fill"/> of them lit in <paramref name="color"/>. Any at all lights one, and the last lit is cut to what is left of it.</summary>
+	public static void DrawPips(CanvasItem canvas, float fill, Color color)
 	{
-		canvas.DrawRect(new Rect2(Vector2.Zero, size), UiTheme.OutlineColor);
-		canvas.DrawRect(new Rect2(1, 1, size.X - 2, size.Y - 2), UiTheme.TrackLipColor);
-		canvas.DrawRect(new Rect2(1, 1, size.X - 3, size.Y - 3), UiTheme.TrackColor);
-		var width = Mathf.Round((size.X - 4) * Mathf.Clamp(fill, 0f, 1f));
-		if (width <= 0)
-			return;
-		var height = size.Y - 4;
-		canvas.DrawRect(new Rect2(2, 2, width, height), color);
-		canvas.DrawRect(new Rect2(2, 2, width, 1), color.Lightened(0.15f));
-		canvas.DrawRect(new Rect2(2, size.Y - 4, width, 2), color.Darkened(0.3f));
+		for (var i = 0; i < Pips; i++)
+		{
+			var at = new Vector2(i * Step, 1);
+			canvas.DrawRect(new Rect2(at, Pip), UiTheme.OutlineColor);
+			var inside = new Rect2(at + Vector2.One * 2, Pip - Vector2.One * 4);
+			canvas.DrawRect(inside, UiTheme.EmptyColor);
+			var lit = Mathf.Clamp(fill * Pips - i, 0f, 1f);
+			if (lit <= 0)
+				continue;
+			// In whole steps of three, so a pip that is going looks bitten and not blurred.
+			var width = Mathf.Max(3, Mathf.Round(inside.Size.X * lit / 3) * 3);
+			canvas.DrawRect(new Rect2(inside.Position, width, inside.Size.Y), color.Darkened(0.12f));
+			canvas.DrawRect(new Rect2(inside.Position, width, 4), color.Lightened(0.22f));
+		}
 	}
 }
 
-/// <summary>A framed bar of any share and colour, for what is not a Need: a Hero's Health and Nerve.</summary>
+/// <summary>Ten pips of any share and colour, for what is not a Need: a Hero's Health and Nerve.</summary>
 public partial class Gauge : Control
 {
 	float _fill;
 	Color _color;
 
-	public Gauge()
-	{
-		CustomMinimumSize = new Vector2(0, MeterBar.BarHeight);
-		SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		SizeFlagsVertical = SizeFlags.ShrinkCenter;
-		MouseFilter = MouseFilterEnum.Ignore;
-	}
+	public Gauge() => MeterBar.Prepare(this);
 
 	public void Set(int value, int max, Color color)
 	{
@@ -83,5 +83,5 @@ public partial class Gauge : Control
 		QueueRedraw();
 	}
 
-	public override void _Draw() => MeterBar.DrawFramed(this, Size, _fill, _color);
+	public override void _Draw() => MeterBar.DrawPips(this, _fill, _color);
 }

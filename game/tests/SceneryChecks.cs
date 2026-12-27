@@ -219,20 +219,17 @@ public partial class SceneryChecks : Node
 			await Frames(4);
 
 			var mapFrame = (Control)view.GetParent();
-			// The frame and the still backdrop share a mount, centred in the map area.
-			var mount = (Control)mapFrame.GetParent();
-			var mapArea = (Control)mount.GetParent();
-			var backdrop = mount.GetChildren().OfType<MapSurround>().Single();
-			Require(mapArea.ClipContents, "The map area does not clip the scenery.");
+			// The country round the map reaches past every edge of the window, so none of the dark behind it shows.
+			var country = new Rect2(view.GlobalPosition, new Vector2(s.Width, s.Height) * Cell).GrowIndividual(MapSurround.ReachX, MapSurround.ReachY, MapSurround.ReachX, MapSurround.ReachY);
+			Require(country.Encloses(mapFrame.GetGlobalRect()), $"The scenery {country} does not fill the window {mapFrame.GetGlobalRect()}.");
 			Require(SimJson.Serialize(sim) == before, "Drawing the scenery changed the sim.");
 			await Capture(viewport, size, "1-surface-1x");
-			await HudClear(viewport, mapArea, view, backdrop, size);
+			await HudClear(viewport, main, size);
 
 			Wheel(viewport, true, view.ToGlobal(new Vector2(16.5f, 16.5f) * Cell));
 			await Frames(3);
-			Require(backdrop.Visible && mapFrame.ClipContents, "A zoomed map has no scenery round its window.");
 			await Capture(viewport, size, "2-surface-2x");
-			await HudClear(viewport, mapArea, view, backdrop, size);
+			await HudClear(viewport, main, size);
 			Pan(viewport, mapFrame.GetGlobalRect().GetCenter(), Vector2.One * 4000);
 			await Frames(3);
 			await Capture(viewport, size, "3-surface-2x-corner");
@@ -246,7 +243,6 @@ public partial class SceneryChecks : Node
 
 			Key(viewport, Godot.Key.Home);
 			await Frames(3);
-			Require(!backdrop.Visible && !mapFrame.ClipContents, "The overview kept the zoomed view's scenery.");
 			var drawn = redraws;
 			sim.Apply(new SetPaused(false));
 			await Frames(20);
@@ -282,33 +278,30 @@ public partial class SceneryChecks : Node
 		}
 	}
 
-	// With the scenery taken away, no pixel outside the map area changes: it covers no panel.
-	async Task HudClear(SubViewport viewport, Control mapArea, WarrenView view, MapSurround backdrop, Vector2I size)
+	// With the scenery taken away, the window changes and no solid piece of the HUD does: the scenery covers none of them.
+	async Task HudClear(SubViewport viewport, Main main, Vector2I size)
 	{
+		var surround = main.View.Surround;
 		await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
 		using var with = viewport.GetTexture().GetImage();
-		var shown = backdrop.Visible;
-		view.Surround.Visible = false;
-		backdrop.Visible = false;
-		backdrop.SetProcess(false);
+		surround.Visible = false;
 		await Frames(2);
 		await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
 		using var without = viewport.GetTexture().GetImage();
-		view.Surround.Visible = true;
-		backdrop.Visible = shown;
-		backdrop.SetProcess(true);
+		surround.Visible = true;
 		await Frames(2);
 
-		var area = mapArea.GetGlobalRect();
+		var solid = main.Hud.Pieces.Where(piece => piece.Name.ToString() is "InspectorBoard" or "Time" or "Overview").Select(piece => piece.GetGlobalRect()).ToList();
+		Require(solid.Count == 3, "The HUD's solid pieces were not found.");
 		var differ = 0;
 		for (var y = 0; y < size.Y; y++)
 		for (var x = 0; x < size.X; x++)
 			if (with.GetPixel(x, y) != without.GetPixel(x, y))
 			{
 				differ++;
-				Require(area.HasPoint(new Vector2(x + 0.5f, y + 0.5f)), $"The scenery covers the HUD at ({x}, {y}) of {size}.");
+				Require(!solid.Any(rect => rect.HasPoint(new Vector2(x + 0.5f, y + 0.5f))), $"The scenery covers the HUD at ({x}, {y}) of {size}.");
 			}
-		Require(differ > 2000, $"The scenery changed only {differ} pixels of the map area at {size}.");
+		Require(differ > 2000, $"The scenery changed only {differ} pixels at {size}.");
 	}
 
 	async Task Capture(SubViewport viewport, Vector2I size, string name)

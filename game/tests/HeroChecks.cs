@@ -68,7 +68,7 @@ public partial class HeroChecks : Node
 	}
 
 	// A provisioned warren draws the Party with no summon key: the warning line, then the banner and Speed 1×, with the clock
-	// running and the view left alone. Both lines fit the top bar beside the pause cue, which keeps its height.
+	// running and the view left alone. Both lines fit the hanging sign, over the pause cue.
 	async Task ArrivalCheck(Vector2I size)
 	{
 		var viewport = new SubViewport { Size = size };
@@ -93,27 +93,29 @@ public partial class HeroChecks : Node
 			Key(main, Godot.Key.Key4);
 			await Settle();
 
-			var level = main.DepthText;
+			var level = main.Hud.DepthText;
 			var origin = view.GlobalPosition;
 			var (position, scale) = (view.Position, view.Scale);
-			var barHeight = TopBarRect(main).Size.Y;
-			Require(main.NewsText == "", $"A new warren already has news: '{main.NewsText}'.");
+			var others = main.Hud.Pieces.Where(piece => piece.Visible).ToList();
+			Require(main.Hud.NewsBanner.Text == "", $"A new warren already has news: '{main.Hud.NewsBanner.Text}'.");
 
 			// One tick at 4×: the warning.
 			main._Process(0.025);
 			await Settle();
-			Require(main.NewsText == TopBar.WarningLine && s.HeroCount == 0, $"The first tick of a full larder reads '{main.NewsText}'.");
+			Require(main.Hud.NewsBanner.Text == NewsSign.WarningLine && s.HeroCount == 0, $"The first tick of a full larder reads '{main.Hud.NewsBanner.Text}'.");
 			Require(s.Speed == 4, "The warning slowed the game.");
-			Fits(main.NewsBanner, TopBar.WarningLine, size);
+			Fits(main.Hud.NewsBanner, NewsSign.WarningLine, size);
 			await Capture(viewport, $"warning-{size.X}");
 
 			// Paused, the warning and the pause cue are both whole.
 			Key(main, Godot.Key.Space);
 			await Settle();
-			Require(main.NewsText == TopBar.WarningLine && main.PausedText == TopBar.PausedLine, "Pausing hid the warning or the pause cue.");
-			Fits(main.NewsBanner, TopBar.WarningLine, size);
-			Fits(main.PausedBanner, TopBar.PausedLine, size);
-			Require(TopBarRect(main).Size.Y == barHeight && view.GlobalPosition == origin, "Two cues grew the top bar and moved the map.");
+			Require(main.Hud.NewsBanner.Text == NewsSign.WarningLine && main.Hud.PausedBanner.Text == NewsSign.PausedLine, "Pausing hid the warning or the pause cue.");
+			Fits(main.Hud.NewsBanner, NewsSign.WarningLine, size);
+			Fits(main.Hud.PausedBanner, NewsSign.PausedLine, size);
+			var sign = main.Hud.NewsBanner.GetParent().GetParent<Control>().GetGlobalRect();
+			Require(sign.Position.Y >= 0 && sign.End.Y == NewsSign.Foot && view.GlobalPosition == origin, $"With two lines the sign hangs at {sign}, not from the top of the screen to {NewsSign.Foot}, or the map moved.");
+			Require(others.All(piece => !piece.GetGlobalRect().Intersects(sign)), $"The sign {sign} covers another piece of the HUD.");
 			Key(main, Godot.Key.Space);
 
 			// Up to the last tick before arrival, the warning holds even with the larder emptied.
@@ -121,29 +123,29 @@ public partial class HeroChecks : Node
 			sim.RecheckReachability();
 			for (var tick = 0; tick < HeroRules.WarningTicks - 1; tick++)
 				main._Process(0.025);
-			Require(main.NewsText == TopBar.WarningLine && s.HeroCount == 0 && s.Speed == 4, $"One tick early, the top bar reads '{main.NewsText}'.");
+			Require(main.Hud.NewsBanner.Text == NewsSign.WarningLine && s.HeroCount == 0 && s.Speed == 4, $"One tick early, the sign reads '{main.Hud.NewsBanner.Text}'.");
 			main._Process(0.025);
 			await Settle();
-			Require(s.HeroCount == 3 && main.NewsText == TopBar.ArrivalLine, $"The Party's arrival reads '{main.NewsText}'.");
+			Require(s.HeroCount == 3 && main.Hud.NewsBanner.Text == NewsSign.ArrivalLine, $"The Party's arrival reads '{main.Hud.NewsBanner.Text}'.");
 			Require(s.Speed == 1 && !s.Paused, $"On arrival the game is at {s.Speed}×, paused {s.Paused}.");
 			var speeds = main.FindChildren("Speed?", nameof(Button), recursive: true, owned: false).Cast<Button>().ToList();
-			Require(speeds.Count == 3 && speeds.Single(button => button.ButtonPressed).Name == "Speed1", "The top bar does not show Speed 1×.");
-			Require(main.DepthText == level && view.GlobalPosition == origin && view.Position == position && view.Scale == scale, "The arrival moved the view.");
-			Fits(main.NewsBanner, TopBar.ArrivalLine, size);
+			Require(speeds.Count == 3 && speeds.Single(button => button.ButtonPressed).Name == "Speed1", "The time plate does not show Speed 1×.");
+			Require(main.Hud.DepthText == level && view.GlobalPosition == origin && view.Position == position && view.Scale == scale, "The arrival moved the view.");
+			Fits(main.Hud.NewsBanner, NewsSign.ArrivalLine, size);
 			await Capture(viewport, $"arrival-{size.X}");
 
 			// A save taken now shows the banner again, and no second Party comes.
 			var loaded = SimJson.Deserialize(SimJson.Serialize(sim));
-			var bar = new TopBar();
-			bar.Sync(loaded.State, 0);
-			Require(bar.NewsText == TopBar.ArrivalLine, "A loaded save lost the arrival banner.");
-			bar.Free();
+			var hung = new NewsSign();
+			hung.Show(loaded.State);
+			Require(hung.News.Text == NewsSign.ArrivalLine, "A loaded save lost the arrival line.");
+			hung.Free();
 
 			// The banner goes once no Hero is up.
 			for (var h = 0; h < s.HeroCount; h++)
 				HeroSystem.Damage(s, h, 100);
 			Key(main, Godot.Key.Space);
-			Require(main.NewsText == "" && main.PausedText == TopBar.PausedLine, $"With every Hero Downed the top bar still reads '{main.NewsText}'.");
+			Require(main.Hud.NewsBanner.Text == "" && main.Hud.PausedBanner.Text == NewsSign.PausedLine, $"With every Hero Downed the sign still reads '{main.Hud.NewsBanner.Text}'.");
 		}
 		finally
 		{
@@ -151,8 +153,6 @@ public partial class HeroChecks : Node
 			viewport.Free();
 		}
 	}
-
-	static Rect2 TopBarRect(Main main) => ((Control)main.NewsBanner.GetParent().GetParent()).GetGlobalRect();
 
 	static void Fits(Label label, string line, Vector2I size)
 	{
@@ -252,7 +252,7 @@ public partial class HeroChecks : Node
 		panel.Show(Inspector.Inspect(s, s.HeroTile[Knight]));
 		var entry = panel.HeroEntries.Single();
 		Require(entry.Visible && entry.Text.Title == "Knight, Hero" && entry.Text.Health == "Health 18 of 30", $"The Knight's entry reads {entry.Text}.");
-		var portrait = entry.FindChildren("*", "PanelContainer", recursive: true, owned: false).OfType<Portrait>().Single();
+		var portrait = entry.FindChildren("*", "VBoxContainer", recursive: true, owned: false).OfType<Portrait>().Single();
 		Require(portrait.Sprite == HeroSprites.Of(HeroClass.Knight, 0), "The Knight's portrait is not the Knight's own sprite.");
 		var labels = panel.GetChildren().OfType<Label>().Where(label => label.Visible).Select(label => label.Text).ToList();
 		Require(!labels.Contains("Knight, Hero") && !labels.Contains(entry.Text.Goal), "The Hero's title or goal is shown twice.");

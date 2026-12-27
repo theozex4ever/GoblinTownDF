@@ -6,8 +6,8 @@ using Goblins.Sim;
 namespace AThousandGoblinsDeep;
 
 /// <summary>
-/// Draws an <see cref="Inspection"/>: for a tile with goblins, one block per goblin in index order (name, what it is doing, the words of its
-/// live Event icon, Need and Chaos bars); otherwise a title, what the tile is doing, and stock rows. Heroes on the tile get a
+/// Draws an <see cref="Inspection"/>: for a tile with goblins, one block per goblin in index order (name, what it is doing, Need and Chaos
+/// meters, the words of its live Event icon); otherwise a title, what the tile is doing, and stock rows. Heroes on the tile get a
 /// <see cref="HeroBlock"/> each, above any goblins. A goblin that has just fallen there gets the words of its death icon, above them all.
 /// </summary>
 public partial class InspectorPanel : VBoxContainer
@@ -28,8 +28,7 @@ public partial class InspectorPanel : VBoxContainer
 
 	public InspectorPanel()
 	{
-		AddThemeConstantOverride("separation", 6);
-		AddChild(UiTheme.Heading("UNDER THE CURSOR", "icon-eye"));
+		AddThemeConstantOverride("separation", 4);
 		_title = UiTheme.Text("", UiTheme.TitleLabel);
 		AddChild(_title);
 		_doing = UiTheme.Text("", wrap: true);
@@ -161,7 +160,7 @@ public partial class InspectorPanel : VBoxContainer
 				label.AddThemeColorOverride("font_color", WarrenView.FullCountChipColor);
 			row.AddChild(label);
 		}
-		row.AddChild(new Label { Text = line.Count.ToString(), ThemeTypeVariation = UiTheme.BoldLabel, CustomMinimumSize = new Vector2(30, 0), HorizontalAlignment = HorizontalAlignment.Right });
+		row.AddChild(new Label { Text = line.Count.ToString(), CustomMinimumSize = new Vector2(34, 0), HorizontalAlignment = HorizontalAlignment.Right });
 		return stripe;
 	}
 
@@ -197,13 +196,16 @@ public partial class InspectorPanel : VBoxContainer
 		}
 	}
 
-	/// <summary>One goblin of the tile: its portrait, its name, what it is doing (in the colour of its ring on the map while it wears one), its three Need bars and its Chaos bar.</summary>
+	/// <summary>
+	/// One goblin of the tile: its portrait over its Role, its name, what it is doing (in the colour of its ring on the map while it wears one), its
+	/// three Need meters and its Chaos.
+	/// </summary>
 	sealed partial class GoblinBlock : VBoxContainer
 	{
 		// Between one goblin of a crowd and the next.
 		readonly HSeparator _rule = new();
 		readonly Portrait _portrait = new();
-		readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel, wrap: true);
+		readonly Label _name = UiTheme.Text("", UiTheme.NameLabel, wrap: true);
 		readonly Label _doing = UiTheme.Text("", wrap: true);
 		readonly IncidentRow _incident = new();
 		readonly MeterBar[] _bars = new MeterBar[4];
@@ -212,34 +214,48 @@ public partial class InspectorPanel : VBoxContainer
 
 		public GoblinBlock()
 		{
-			AddThemeConstantOverride("separation", 4);
+			AddThemeConstantOverride("separation", 2);
 			AddChild(_rule);
-			AddChild(_portrait.Beside(_title, _doing));
-			AddChild(_incident);
-			var meters = new GridContainer { Columns = 3 };
-			meters.AddThemeConstantOverride("h_separation", 8);
-			meters.AddThemeConstantOverride("v_separation", 3);
-			AddChild(meters);
-			string[] names = ["Grub", "Grog", "Sleep", "Chaos"];
-			Need[] needs = [Need.Grub, Need.Grog, Need.Sleep, Need.None];
-			for (var i = 0; i < names.Length; i++)
+			var meters = new VBoxContainer();
+			meters.AddThemeConstantOverride("separation", 1);
+			// Whose meter it is, in a picture and, on the pointer, in a word.
+			(string Name, Need Need, Control Mark)[] kinds =
+			[
+				("Grub", Need.Grub, MaterialSprites.Icon(Goblins.Sim.Material.Grub)), ("Grog", Need.Grog, MaterialSprites.Icon(Goblins.Sim.Material.Grog)),
+				("Sleep", Need.Sleep, Snore()), ("Chaos", Need.None, UiTheme.Picture("icon-skull")),
+			];
+			for (var i = 0; i < kinds.Length; i++)
 			{
-				meters.AddChild(new Label { Text = names[i], CustomMinimumSize = new Vector2(46, 0) });
-				_bars[i] = new MeterBar { Need = needs[i], IsChaos = i == 3 };
-				meters.AddChild(_bars[i]);
-				_values[i] = new Label { ThemeTypeVariation = UiTheme.BoldLabel, CustomMinimumSize = new Vector2(28, 0), HorizontalAlignment = HorizontalAlignment.Right };
-				meters.AddChild(_values[i]);
+				var row = new HBoxContainer { TooltipText = kinds[i].Name };
+				row.AddThemeConstantOverride("separation", 6);
+				meters.AddChild(row);
+				kinds[i].Mark.CustomMinimumSize = new Vector2(18, 18);
+				row.AddChild(kinds[i].Mark);
+				_bars[i] = new MeterBar { Need = kinds[i].Need, IsChaos = i == 3 };
+				row.AddChild(_bars[i]);
+				_values[i] = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right };
+				row.AddChild(_values[i]);
 			}
+			AddChild(_portrait.Beside(_name, _doing, meters));
+			AddChild(_incident);
 			AddChild(_note);
+		}
+
+		static Label Snore()
+		{
+			var snore = UiTheme.Text("Zz");
+			snore.AddThemeColorOverride("font_color", UiTheme.SleepColor);
+			return snore;
 		}
 
 		public void Show(GoblinReading reading, bool withNote, bool ruled)
 		{
 			_rule.Visible = ruled;
-			_portrait.Sprite = reading.Role == Role.Brute ? GoblinSprites.Brute(reading.Goblin) : GoblinSprites.Grunt(reading.Goblin);
-			_title.Text = reading.Title;
+			_portrait.Show(reading.Role == Role.Brute ? GoblinSprites.Brute(reading.Goblin) : GoblinSprites.Grunt(reading.Goblin), reading.Role.ToString());
+			_name.Text = GoblinNames.For(reading.Goblin);
 			_doing.Text = reading.Doing;
-			_doing.AddThemeColorOverride("font_color", reading.Shirking ? WarrenView.ShirkColor : reading.Fighting ? WarrenView.FightColor : reading.Stealing ? WarrenView.ThiefColor : reading.Fleeing ? WarrenView.FleeColor : reading.Cornered ? WarrenView.CorneredColor : UiTheme.TextColor);
+			_doing.AddThemeColorOverride("font_color", reading.Shirking ? WarrenView.ShirkColor.Lightened(0.25f) : reading.Fighting ? WarrenView.FightColor.Lightened(0.15f)
+				: reading.Stealing ? WarrenView.ThiefColor.Lightened(0.4f) : reading.Fleeing ? WarrenView.FleeColor : reading.Cornered ? WarrenView.CorneredColor : UiTheme.TextColor);
 			_incident.Show(reading.Incident);
 			for (var i = 0; i < _bars.Length; i++)
 			{

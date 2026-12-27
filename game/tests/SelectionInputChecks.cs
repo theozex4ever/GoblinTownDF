@@ -464,7 +464,7 @@ public partial class SelectionInputChecks : Node
 				ExpectInspection(main, "Floor", "");
 				// Off the map there is nothing to inspect.
 				Move(main, view, 4, 4);
-				Move(main, view, -1, 4);
+				Move(main, view, s.Width, 4);
 				ExpectInspection(main, "", "");
 				// The Inspector follows the count as the Pile fills, and the level when it changes.
 				Move(main, view, 5, 4);
@@ -786,17 +786,17 @@ public partial class SelectionInputChecks : Node
 				Require(GoblinTasks.FindViolation(s) is null, "A Task rule broke at the end of the drink.");
 			});
 
-			// The top bar's buttons apply the same Commands as the keys, and every button shows what the keys did too.
+			// The time plate's and the shaft's buttons apply the same Commands as the keys, and every button shows what the keys did too.
 			WithMain((main, view, sim) =>
 			{
 				var s = sim.State;
 				// The pause was applied straight to the sim, so the HUD hears of it next frame.
 				main._Process(0);
 				Require(ButtonNamed(main, "Pause").ButtonPressed, "The Pause button does not show the paused warren.");
-				Require(main.PausedText == TopBar.PausedLine, "The top bar does not wear the pause cue while paused.");
+				Require(main.Hud.PausedBanner.Text == NewsSign.PausedLine, "The sign does not wear the pause cue while paused.");
 				Press(main, "Pause");
 				Require(!s.Paused && !ButtonNamed(main, "Pause").ButtonPressed, "The Pause button did not unpause the warren.");
-				Require(main.PausedText == "", "The top bar kept the pause cue after unpausing.");
+				Require(main.Hud.PausedBanner.Text == "", "The sign kept the pause cue after unpausing.");
 				Key(main, Godot.Key.Space);
 				Require(s.Paused && ButtonNamed(main, "Pause").ButtonPressed, "Space paused the warren but the button did not show it.");
 
@@ -809,11 +809,11 @@ public partial class SelectionInputChecks : Node
 				ExpectSpeed(main, s, 2);
 
 				Require(ButtonNamed(main, "DepthUp").Disabled && !ButtonNamed(main, "DepthDown").Disabled, "At the Surface, only Down should work.");
-				Require(main.DepthText == "Depth 0 · Surface", $"The depth reads \"{main.DepthText}\".");
+				Require(main.Hud.DepthText == "Surface, under the open sky", $"The depth reads \"{main.Hud.DepthText}\".");
 				Press(main, "DepthDown");
-				Require(view.ViewZ == 1 && main.DepthText == "Depth 1 · Dirt", $"Down showed z{view.ViewZ}, \"{main.DepthText}\".");
+				Require(view.ViewZ == 1 && main.Hud.DepthText == "Dirt, one level down", $"Down showed z{view.ViewZ}, \"{main.Hud.DepthText}\".");
 				Press(main, "DepthDown");
-				Require(view.ViewZ == 2 && ButtonNamed(main, "DepthDown").Disabled, "At the bottom level, Down should not work.");
+				Require(view.ViewZ == 2 && ButtonNamed(main, "DepthDown").Disabled && main.Hud.DepthText == "Stone, two levels down", $"At the bottom level, Down should not work and the depth reads \"{main.Hud.DepthText}\".");
 				Key(main, Godot.Key.Comma);
 				Require(view.ViewZ == 1 && !ButtonNamed(main, "DepthDown").Disabled && !ButtonNamed(main, "DepthUp").Disabled,
 					"The comma key went up a level but the buttons did not follow.");
@@ -822,7 +822,8 @@ public partial class SelectionInputChecks : Node
 				Press(main, "Speed1");
 				Press(main, "Pause");
 				main._Process(0.1);
-				Require(main.ClockText == "Tick 1235", $"The clock reads \"{main.ClockText}\" a tick after 1234.");
+				Require(main.Hud.TickText == "1235" && main.Hud.DayText == "Day 1, noon", $"The clock reads \"{main.Hud.DayText}\", \"{main.Hud.TickText}\" a tick after 1234.");
+				Require(TimePlate.DayOf(0) == "Day 1, early" && TimePlate.DayOf(TimePlate.TicksPerDay - 1) == "Day 1, late" && TimePlate.DayOf(TimePlate.TicksPerDay) == "Day 2, early", "A Day does not run from early to late.");
 			});
 
 			// The Tool buttons pick Tools as the keys do, and show the Tool picked whichever way it was picked.
@@ -830,18 +831,18 @@ public partial class SelectionInputChecks : Node
 			{
 				var s = sim.State;
 				ExpectTool(main, null);
-				var idleHint = main.ToolHint;
+				var idleHint = main.Hud.ToolHint;
 				Press(main, "ToolDigStairs");
 				ExpectTool(main, "ToolDigStairs");
 				Drag(main, view, MouseButton.Left, 4, 4, 5, 5);
 				ExpectRectangle(s, 0, DesignationKind.DigStairs, 4, 4, 5, 5);
 				Key(main, Godot.Key.P);
 				ExpectTool(main, "ToolPile");
-				Require(main.ToolHint != idleHint, "The hint did not change when the Pile Tool was picked.");
+				Require(main.Hud.ToolHint != idleHint, "The hint did not change when the Pile Tool was picked.");
 				// A click on the picked Tool puts it away, as its key does.
 				Press(main, "ToolPile");
 				ExpectTool(main, null);
-				Require(main.ToolHint == idleHint, "The hint still describes a Tool that was put away.");
+				Require(main.Hud.ToolHint == idleHint, "The hint still describes a Tool that was put away.");
 				Key(main, Godot.Key.H);
 				ExpectTool(main, "ToolHeap");
 				Key(main, Godot.Key.Escape);
@@ -922,7 +923,7 @@ public partial class SelectionInputChecks : Node
 			{
 				Move(main, view, 6, 7);
 				Require(view.Hover == new Vector2I(6, 7), $"The map outlines {view.Hover} under the cursor at (6, 7).");
-				Move(main, view, -3, 7);
+				Move(main, view, 3, -7);
 				Require(view.Hover is null, "The map outlines a cell with the cursor off the map.");
 
 				Key(main, Godot.Key.G);
@@ -1109,8 +1110,10 @@ public partial class SelectionInputChecks : Node
 	async Task RealMouseCheck()
 	{
 		_scenarios++;
+		_window = new SubViewport { Size = new Vector2I(1280, 720) };
+		AddChild(_window);
 		var main = new Main();
-		AddChild(main);
+		_window.AddChild(main);
 		try
 		{
 			for (var frame = 0; frame < 3; frame++)
@@ -1128,10 +1131,9 @@ public partial class SelectionInputChecks : Node
 			Require(Enumerable.Range(0, s.Designations.Length).All(t => s.Designations[t] == 0), "A click on a Tool button reached the map.");
 
 			var from = Position(view, 4, 4);
-			// Over the right panel, level with row 6.
-			var panel = ButtonNamed(main, "ToolDigStairs").GetGlobalRect().Position.X < from.X
-				? new Vector2(GetViewport().GetVisibleRect().Size.X - 20, Position(view, 0, 6).Y)
-				: throw new InvalidOperationException("The map is not right of the Tool palette.");
+			// Over the shaft, right of the map and level with row 6.
+			var panel = new Vector2(_window.Size.X - 40, Position(view, 0, 6).Y);
+			Require(main.Hud.Covers(panel), "Row 6 is not level with the shaft.");
 			Push(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = from, GlobalPosition = from });
 			Push(new InputEventMouseMotion { Position = panel, GlobalPosition = panel, ButtonMask = MouseButtonMask.Left });
 			Push(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = panel, GlobalPosition = panel });
@@ -1140,16 +1142,17 @@ public partial class SelectionInputChecks : Node
 		}
 		finally
 		{
-			RemoveChild(main);
-			main.Free();
+			RemoveChild(_window);
+			_window.Free();
 		}
 	}
 
-	// Positions are in the viewport's own coordinates, as the map and the buttons are: under --headless the window is
-	// 64 px square, and stretch would rescale anything given in window coordinates.
+	// The window of the check that is running: the game's own size, which under --headless the real one is not.
+	SubViewport _window = null!;
+
 	void Push(InputEvent input)
 	{
-		GetViewport().PushInput(input, inLocalCoords: true);
+		_window.PushInput(input, inLocalCoords: true);
 		input.Dispose();
 	}
 
@@ -1158,8 +1161,10 @@ public partial class SelectionInputChecks : Node
 	async Task ZoomAndPanCheck()
 	{
 		_scenarios++;
+		_window = new SubViewport { Size = new Vector2I(1280, 720) };
+		AddChild(_window);
 		var main = new Main();
-		AddChild(main);
+		_window.AddChild(main);
 		try
 		{
 			for (var frame = 0; frame < 3; frame++)
@@ -1169,6 +1174,7 @@ public partial class SelectionInputChecks : Node
 			sim.Apply(new SetPaused(true));
 			var mapFrame = (Control)view.GetParent();
 			var bounds = mapFrame.GetGlobalRect();
+			Require(bounds == new Rect2(Vector2.Zero, _window.Size), $"The map frame {bounds} does not fill the window.");
 			var overview = ButtonNamed(main, "Overview");
 			var buttonBounds = overview.GetGlobalRect();
 			var origin = view.GlobalPosition;
@@ -1187,7 +1193,7 @@ public partial class SelectionInputChecks : Node
 			Wheel(true, pointer);
 			Require(view.Scale == Vector2.One * 2, "The map wheel did not zoom to 2×.");
 			Require(view.ToLocal(pointer).DistanceTo(anchor) < 0.01f && view.Hover == new Vector2I(16, 16), "Zoom moved the tile under the pointer or lost its hover.");
-			Require(mapFrame.ClipContents && overview.GetGlobalRect() == buttonBounds, "Zoom moved the HUD or left the enlarged map unclipped.");
+			Require(overview.GetGlobalRect() == buttonBounds, "Zoom moved the HUD.");
 			Wheel(true, pointer, shift: true);
 			Require(view.Scale == Vector2.One * 2, "Shift-wheel changed map zoom.");
 			Wheel(true, buttonBounds.GetCenter());
@@ -1220,23 +1226,23 @@ public partial class SelectionInputChecks : Node
 			var panAt = bounds.GetCenter();
 			Push(new InputEventMouseButton { ButtonIndex = MouseButton.Middle, Pressed = true, Position = panAt, GlobalPosition = panAt });
 			Push(new InputEventMouseMotion { Position = panAt + Vector2.One * 10000, GlobalPosition = panAt + Vector2.One * 10000, ButtonMask = MouseButtonMask.Middle });
-			// A zoomed view pans a set margin past the map's edge, onto the scenery, and no further.
+			// A zoomed view pans until the map's edge is clear of the HUD, and a set margin further, onto the scenery.
 			var past = Vector2.One * MapSurround.PanMargin * 4;
-			Require(view.Position.DistanceTo(past) < 0.01f, "Panning past the map's top-left edge did not stop at the scenery margin.");
+			Require(view.Position.DistanceTo(new Vector2(Hud.ReachLeft, Hud.ReachTop) + past) < 0.01f, "Panning past the map's top-left edge did not stop at the scenery margin.");
 			Push(new InputEventMouseMotion { Position = panAt - Vector2.One * 10000, GlobalPosition = panAt - Vector2.One * 10000, ButtonMask = MouseButtonMask.Middle });
-			Require(view.Position.DistanceTo(-bounds.Size * 3 - past) < 0.01f, "Panning past the bottom-right edge was not clamped.");
+			var whole = new Vector2(sim.State.Width, sim.State.Height) * WarrenView.CellSize * 4;
+			Require(view.Position.DistanceTo(bounds.Size - whole - new Vector2(Hud.ReachRight, Hud.ReachFoot) - past) < 0.01f, "Panning past the bottom-right edge was not clamped.");
 			Push(new InputEventMouseButton { ButtonIndex = MouseButton.Middle, Pressed = false, Position = panAt, GlobalPosition = panAt });
 			Key(main, Godot.Key.Period);
 			Require(view.Scale == Vector2.One * 4, "Changing levels reset the close view.");
 			Key(main, Godot.Key.Home);
-			Require(view.Scale == Vector2.One && view.Position == Vector2.Zero && !mapFrame.ClipContents, "Home did not restore the overview.");
-			Require(view.GlobalPosition == origin, "Reset shifted the overview's layout.");
+			Require(view.Scale == Vector2.One && view.GlobalPosition == origin, "Home did not restore the overview.");
 			for (var i = 0; i < 4; i++) Wheel(false, bounds.GetCenter());
-			Require(view.Scale == Vector2.One && view.Position == Vector2.Zero, "Zoom-out went past the overview.");
+			Require(view.Scale == Vector2.One && view.GlobalPosition == origin, "Zoom-out went past the overview.");
 			Wheel(true, bounds.GetCenter());
 			Push(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = buttonBounds.GetCenter(), GlobalPosition = buttonBounds.GetCenter() });
 			Push(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = buttonBounds.GetCenter(), GlobalPosition = buttonBounds.GetCenter() });
-			Require(view.Scale == Vector2.One && view.Position == Vector2.Zero, "The Overview button did not reset zoom and pan.");
+			Require(view.Scale == Vector2.One && view.GlobalPosition == origin, "The Overview button did not reset zoom and pan.");
 
 			async Task CaptureZoom(string filename)
 			{
@@ -1245,13 +1251,13 @@ public partial class SelectionInputChecks : Node
 					return;
 				System.IO.Directory.CreateDirectory(directory);
 				await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-				GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(directory, filename));
+				_window.GetTexture().GetImage().SavePng(System.IO.Path.Combine(directory, filename));
 			}
 		}
 		finally
 		{
-			RemoveChild(main);
-			main.Free();
+			RemoveChild(_window);
+			_window.Free();
 		}
 	}
 
@@ -1261,8 +1267,11 @@ public partial class SelectionInputChecks : Node
 	void WithMain(Action<Main, WarrenView, Simulation> check)
 	{
 		_scenarios++;
+		// The game's own size of window, which under --headless the real one is not.
+		var window = new SubViewport { Size = new Vector2I(1280, 720) };
+		AddChild(window);
 		var main = new Main();
-		AddChild(main);
+		window.AddChild(main);
 		try
 		{
 			var view = main.View;
@@ -1272,8 +1281,8 @@ public partial class SelectionInputChecks : Node
 		}
 		finally
 		{
-			RemoveChild(main);
-			main.Free();
+			RemoveChild(window);
+			window.Free();
 		}
 	}
 

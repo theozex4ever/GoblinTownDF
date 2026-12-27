@@ -52,7 +52,7 @@ public partial class SpikeChecks : Node
 			var s = sim.State;
 
 			Key(main, Godot.Key.T);
-			Require(main.ToolHint.Contains("Spike"), $"T picked no Trap Tool: the hint reads '{main.ToolHint}'.");
+			Require(main.Hud.ToolHint.Contains("Spike"), $"T picked no Trap Tool: the hint reads '{main.Hud.ToolHint}'.");
 
 			Drag(main, view, MouseButton.Left, (3, 3), (5, 4));
 			Require(s.Spikes.Count(state => state == (byte)SpikeState.Marked) == 6, "A drag with the Trap Tool did not designate its six tiles.");

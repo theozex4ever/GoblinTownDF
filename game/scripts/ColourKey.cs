@@ -3,36 +3,22 @@ using Goblins.Sim;
 
 namespace AThousandGoblinsDeep;
 
-/// <summary>What the map's colours mean, under a button that folds it away. Not a Legend: those are chronicle entries.</summary>
-public partial class ColourKey : VBoxContainer
+/// <summary>What the map's colours mean, on a board the "?" slot hangs up and takes down. Not a Legend: those are chronicle entries.</summary>
+public partial class ColourKey : PanelContainer
 {
-	readonly VBoxContainer _rows;
+	readonly VBoxContainer _rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
 
 	public ColourKey()
 	{
-		AddThemeConstantOverride("separation", 4);
-		AddChild(new HSeparator());
-		var toggle = new Button
-		{
-			Name = "ColourKeyToggle",
-			Text = "What the colours mean…",
-			ThemeTypeVariation = UiTheme.NavRow,
-			ToggleMode = true,
-			ButtonPressed = false,
-			FocusMode = FocusModeEnum.None,
-			Alignment = HorizontalAlignment.Left,
-			CustomMinimumSize = new Vector2(0, 30),
-		};
-		AddChild(toggle);
-		_rows = new VBoxContainer { Visible = false };
+		ThemeTypeVariation = UiTheme.BoardPanel;
+		var column = new VBoxContainer();
+		column.AddThemeConstantOverride("separation", 6);
+		AddChild(column);
+		column.AddChild(UiTheme.Text("What the colours mean", UiTheme.TitleLabel));
+		var scroll = new ScrollContainer { Name = "ColourKeyScroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill };
+		column.AddChild(scroll);
+		scroll.AddChild(_rows);
 		_rows.AddThemeConstantOverride("separation", 3);
-		AddChild(_rows);
-		toggle.Toggled += shown =>
-		{
-			_rows.Visible = shown;
-			if (shown)
-				Callable.From(ScrollToTop).CallDeferred();
-		};
 
 		Row("A Grunt. Does the digging, eventually", Sprite(GoblinSprites.Grunt(0)));
 		Row("A Brute. Does the hitting, immediately", Sprite(GoblinSprites.Brute(0)));
@@ -64,24 +50,6 @@ public partial class ColourKey : VBoxContainer
 		Row("Marked, out of reach", WarrenView.UnreachableColor, outline: true);
 	}
 
-	// Unfolded, the key comes to the top of the column it sits in, so as much of it as fits is on show.
-	async void ScrollToTop()
-	{
-		if (!IsInsideTree())
-			return;
-		// The rows have no height until the containers have sorted them.
-		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-		// The HUD may have gone while the frame passed.
-		if (!IsInstanceValid(this) || !IsInsideTree())
-			return;
-		for (var up = GetParent(); up is not null; up = up.GetParent())
-			if (up is ScrollContainer scroll)
-			{
-				scroll.ScrollVertical = Mathf.RoundToInt(GlobalPosition.Y - ((Control)scroll.GetChild(0)).GlobalPosition.Y);
-				return;
-			}
-	}
-
 	// Match the map's loose and carried items, in Material order.
 	void MaterialRow()
 	{
@@ -90,7 +58,7 @@ public partial class ColourKey : VBoxContainer
 		for (var material = Goblins.Sim.Material.Dirt; (int)material <= SimState.CountedMaterials; material++)
 			row.AddChild(MaterialSprites.Icon(material));
 		row.AddChild(new Control { CustomMinimumSize = new Vector2(4, 0) });
-		row.AddChild(UiTheme.Text("Materials", UiTheme.MutedLabel));
+		row.AddChild(UiTheme.Text("Materials"));
 		_rows.AddChild(row);
 	}
 
@@ -111,11 +79,11 @@ public partial class ColourKey : VBoxContainer
 	{
 		var row = new HBoxContainer();
 		row.AddThemeConstantOverride("separation", 8);
-		// Every mark takes the same room, so the words line up; and the words wrap, so unfolding the key never widens the panel.
+		// Every mark takes the same room, so the words line up; and the words wrap, so none of them widens the board.
 		var slot = new CenterContainer { CustomMinimumSize = new Vector2(WarrenView.CellSize, WarrenView.CellSize), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore };
 		slot.AddChild(mark);
 		row.AddChild(slot);
-		var words = UiTheme.Text(text, UiTheme.MutedLabel, wrap: true);
+		var words = UiTheme.Text(text, wrap: true);
 		words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		row.AddChild(words);
 		_rows.AddChild(row);

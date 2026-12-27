@@ -19,9 +19,9 @@ public partial class InspectorLayoutChecks : Node
 {
 	const int FramesToSettle = 4;
 	const int Goblins = 7;
-	// The Heap in the middle of the map, where the pointer rests on it; and one on the map's east edge, which the pointer can leave straight for the Inspector.
+	// The Heap in the middle of the map, where the pointer rests on it; and one on the map's west edge, which the pointer can leave straight for the Inspector.
 	static readonly Vector2I Heap = new(21, 12);
-	static readonly Vector2I EdgeHeap = new(31, 12);
+	static readonly Vector2I EdgeHeap = new(0, 12);
 
 	readonly List<string> _failures = [];
 	readonly Dictionary<string, object> _report = [];
@@ -43,7 +43,7 @@ public partial class InspectorLayoutChecks : Node
 			if (_captureDir is not null)
 				System.IO.Directory.CreateDirectory(_captureDir);
 
-			// The default window, then the smallest this layout supports: the map's 576 px plus both panels is the narrowest and its height the shortest.
+			// The default window, where the whole map lies clear of the HUD, then the smallest the HUD's own pieces fit in side by side.
 			foreach (var size in new[] { new Vector2I(1280, 720), new Vector2I(1152, 660) })
 				await SevenGoblinsOnOneHeap(size);
 
@@ -90,8 +90,8 @@ public partial class InspectorLayoutChecks : Node
 
 			await ExpectHudHolds(size, report);
 
-			// Nothing inspected yet: the layout every later frame must keep.
-			Motion(new Vector2(4, 4));
+			// One bare tile inspected: the layout every later frame must keep.
+			Motion(CellCentre(5, 5));
 			await Frames(FramesToSettle);
 			var panel = Find<InspectorPanel>(_main) ?? throw new InvalidOperationException("No InspectorPanel in Main.");
 			var column = Ancestor<PanelContainer>(panel) ?? throw new InvalidOperationException("The Inspector is in no panel.");
@@ -99,9 +99,9 @@ public partial class InspectorLayoutChecks : Node
 			var origin0 = _view.GlobalPosition;
 			var column0 = column.GetGlobalRect();
 			var scroll0 = scroll?.GetGlobalRect();
-			report["map origin, nothing inspected"] = Pair(origin0);
-			report["right panel, nothing inspected"] = RectOf(column0);
-			report["inspector scroll, nothing inspected"] = scroll0 is { } r0 ? RectOf(r0) : "none";
+			report["map origin, a bare tile inspected"] = Pair(origin0);
+			report["board, a bare tile inspected"] = RectOf(column0);
+			report["inspector scroll, a bare tile inspected"] = scroll0 is { } r0 ? RectOf(r0) : "none";
 
 			// Seven goblins asleep on one Heap tile, each with its own distinct Needs and Chaos.
 			sim.Apply(new PaintRoom(RoomKind.SleepingHeap, 0, Heap.X, Heap.Y, Heap.X, Heap.Y));
@@ -113,26 +113,26 @@ public partial class InspectorLayoutChecks : Node
 				(s.GoblinGrub[g], s.GoblinGrog[g], s.GoblinSleep[g], s.GoblinChaos[g]) = ((byte)(95 - 11 * g), (byte)(80 - 9 * g), (byte)(5 + 3 * g), (byte)(14 * g));
 			}
 
-			// The pointer rests on the Heap. Every settled frame keeps the map, the right panel and the inspected tile where they were.
+			// The pointer rests on the Heap. Every settled frame keeps the map, the board and the inspected tile where they were.
 			var onHeap = CellCentre(Heap.X, Heap.Y);
 			Motion(onHeap);
 			for (var frame = 0; frame < 2 * FramesToSettle; frame++)
 			{
 				await Frames(1);
 				Expect(_view.GlobalPosition == origin0, $"frame {frame}: the map moved from {origin0} to {_view.GlobalPosition} when seven goblins were inspected.");
-				Expect(column.GetGlobalRect() == column0, $"frame {frame}: the right panel went from {column0} to {column.GetGlobalRect()} when seven goblins were inspected.");
+				Expect(column.GetGlobalRect() == column0, $"frame {frame}: the board went from {column0} to {column.GetGlobalRect()} when seven goblins were inspected.");
 				Expect(_main.Inspection.Goblins.Count == Goblins, $"frame {frame}: {_main.Inspection.Goblins.Count} goblins are inspected, not {Goblins}.");
 				Expect(_view.Hover == Heap, $"frame {frame}: the map outlines {_view.Hover}, not the Heap {Heap}.");
 				if (frame < 2)
 					await Capture($"1-settling-frame-{frame}");
 			}
-			// The pause cue sits in the top bar: it must show its whole line inside the viewport, even at the narrowest window.
-			var banner = _main.PausedBanner.GetGlobalRect();
-			var lineWidth = _main.PausedBanner.GetThemeFont("font").GetStringSize(TopBar.PausedLine, HorizontalAlignment.Left, -1, _main.PausedBanner.GetThemeFontSize("font_size")).X;
-			Expect(_main.PausedText == TopBar.PausedLine && banner.End.X <= size.X + 0.5f && banner.Size.X >= lineWidth, $"The pause cue {banner} is clipped or off screen at {size.X}x{size.Y}; its line needs {lineWidth} px.");
+			// The pause cue hangs on the sign: it must show its whole line inside the viewport, even at the narrowest window.
+			var banner = _main.Hud.PausedBanner.GetGlobalRect();
+			var lineWidth = _main.Hud.PausedBanner.GetThemeFont("font").GetStringSize(NewsSign.PausedLine, HorizontalAlignment.Left, -1, _main.Hud.PausedBanner.GetThemeFontSize("font_size")).X;
+			Expect(_main.Hud.PausedBanner.Text == NewsSign.PausedLine && banner.End.X <= size.X + 0.5f && banner.Size.X >= lineWidth, $"The pause cue {banner} is clipped or off screen at {size.X}x{size.Y}; its line needs {lineWidth} px.");
 			var right = column.GetGlobalRect();
-			Expect(right.End.Y <= size.Y + 0.5f && right.Position.Y >= -0.5f, $"The right panel {right} leaves the {size.X}x{size.Y} viewport.");
-			report["right panel, seven goblins"] = RectOf(right);
+			Expect(right.End.Y <= size.Y + 0.5f && right.Position.Y >= -0.5f, $"The board {right} leaves the {size.X}x{size.Y} viewport.");
+			report["board, seven goblins"] = RectOf(right);
 			report["map origin, seven goblins"] = Pair(_view.GlobalPosition);
 			report["last entry bottom, scrolled to top"] = panel.Entry(Goblins - 1).GetGlobalRect().End.Y;
 			await Capture("1-seven-on-heap-top");
@@ -168,76 +168,75 @@ public partial class InspectorLayoutChecks : Node
 		}
 	}
 
-	// The HUD round the map: the map whole and at one screen pixel to a map pixel, every word big enough to read, the Tools all on show, and
-	// no panel a pixel wider or taller for unfolding the colour key, nor the map a pixel moved.
+	// The HUD over the map: the map whole at one screen pixel to a map pixel, and clear of every piece in the default window; the pieces on the
+	// screen and clear of one another; every word big enough to read; the map's edges clear of the HUD once panned, in any window; and nothing
+	// moved by hanging up the colour key.
 	async Task ExpectHudHolds(Vector2I size, Dictionary<string, object> report)
 	{
-		var sim = _view.Sim!;
-		var mapFrame = (Control)_view.GetParent();
-		var map = mapFrame.GetGlobalRect();
-		var side = sim.State.Width * WarrenView.CellSize;
-		Expect(_view.Scale == Vector2.One && map.Size == new Vector2(side, side), $"The map is {map.Size} at scale {_view.Scale}, not {side} px square at 1×.");
-		Expect(map.Position == map.Position.Round() && new Rect2(Vector2.Zero, size).Encloses(map), $"The map {map} is off whole pixels or off the screen.");
+		var screen = new Rect2(Vector2.Zero, size);
+		var side = _view.Sim!.State.Width * WarrenView.CellSize;
+		Rect2 Map() => new(_view.GlobalPosition, new Vector2(side, side));
+		var map = Map();
+		Expect(_view.Scale == Vector2.One && map.Position == map.Position.Round(), $"The map is at scale {_view.Scale} and {map.Position}, not whole pixels at 1×.");
 		report["map"] = RectOf(map);
 
-		var panels = Panels(_main);
-		Expect(panels.Count >= 5, $"Only {panels.Count} panels in the HUD.");
-		foreach (var panel in panels)
+		var pieces = _main.Hud.Pieces.Where(piece => piece.Visible).ToList();
+		foreach (var piece in pieces)
 		{
-			var rect = panel.GetGlobalRect();
-			Expect(new Rect2(Vector2.Zero, size).Encloses(rect), $"The panel {panel.Name} {rect} leaves the screen.");
-			Expect(!rect.Intersects(map), $"The panel {panel.Name} {rect} covers the map {map}.");
-			// The columns are a set width, so that nothing written in one moves the map: 230 px left of it, 290 right of it.
-			var column = rect.End.X <= map.Position.X ? 230 : rect.Position.X >= map.End.X ? 290 : 0;
-			Expect(column == 0 || rect.Size.X == column, $"The panel {panel.Name} is {rect.Size.X} px wide, not {column}.");
+			var rect = piece.GetGlobalRect();
+			report[$"piece {piece.Name}"] = RectOf(rect);
+			Expect(rect.Size.X > 0 && screen.Encloses(rect), $"{piece.Name} {rect} leaves the screen.");
+			foreach (var other in pieces.TakeWhile(other => other != piece))
+				Expect(!rect.Intersects(other.GetGlobalRect()), $"{piece.Name} {rect} covers {other.Name} {other.GetGlobalRect()}.");
+			Expect(size.X < 1280 || !rect.Intersects(map), $"{piece.Name} {rect} covers the map {map}.");
 		}
-
+		foreach (var tool in Enum.GetValues<Tool>().Where(tool => tool != Tool.None))
+			Expect(screen.Encloses(((Button)_main.FindChild($"Tool{tool}", recursive: true, owned: false)).GetGlobalRect()), $"The {tool} slot is off the screen.");
 		foreach (var label in _main.FindChildren("*", "Label", recursive: true, owned: false).OfType<Label>())
 			Expect(label.GetThemeFontSize("font_size") >= UiTheme.SmallSize, $"\"{label.Text}\" is set in {label.GetThemeFontSize("font_size")} px.");
 
-		var palette = Find<ToolPalette>(_main) ?? throw new InvalidOperationException("No ToolPalette in Main.");
-		var tools = Ancestor<ScrollContainer>(palette)!;
-		Expect(!tools.GetVScrollBar().Visible, "The Tools and their hint do not fit the left column.");
-		foreach (var tool in Enum.GetValues<Tool>().Where(tool => tool != Tool.None))
-		{
-			var row = (Button)_main.FindChild($"Tool{tool}", recursive: true, owned: false);
-			var words = row.GetThemeFont("font").GetStringSize(row.Text, HorizontalAlignment.Left, -1, row.GetThemeFontSize("font_size")).X;
-			// Icon, gaps and keycap take 72 px of a row.
-			Expect(row.Size.X >= words + 72, $"The {tool} row is {row.Size.X} px wide: too narrow for \"{row.Text}\" beside its key.");
-		}
+		// Pushed as far as it goes each way, the map's edges come out from under the HUD.
+		var free = screen.GrowIndividual(-Hud.ReachLeft, -Hud.ReachTop, -Hud.ReachRight, -Hud.ReachFoot);
+		Pan(map.GetCenter(), Vector2.One * 4000);
+		Expect(Map().Position.X >= free.Position.X && Map().Position.Y >= free.Position.Y, $"Panned right and down, the map {Map()} still lies under the HUD, clear at {free}.");
+		Pan(map.GetCenter(), Vector2.One * -4000);
+		Expect(Map().End.X <= free.End.X && Map().End.Y <= free.End.Y, $"Panned left and up, the map {Map()} still lies under the HUD, clear at {free}.");
+		PushKey(Godot.Key.Home);
+		Expect(Map() == map, "Home did not put the map back.");
 
-		var rects = panels.Select(panel => panel.GetGlobalRect()).ToList();
-		var origin = _view.GlobalPosition;
-		var key = (Button)_main.FindChild("ColourKeyToggle", recursive: true, owned: false);
-		key.ButtonPressed = true;
+		var rects = pieces.Select(piece => piece.GetGlobalRect()).ToList();
+		var toggle = (Button)_main.FindChild("ColourKeyToggle", recursive: true, owned: false);
+		var key = Find<ColourKey>(_main)!;
+		Expect(!key.Visible, "The colour key hangs over the map before anyone asked for it.");
+		toggle.ButtonPressed = true;
 		await Frames(FramesToSettle);
-		Expect(_view.GlobalPosition == origin, $"Unfolding the colour key moved the map from {origin} to {_view.GlobalPosition}.");
-		foreach (var (panel, was) in panels.Zip(rects))
-			Expect(panel.GetGlobalRect() == was, $"Unfolding the colour key changed the panel {panel.Name} from {was} to {panel.GetGlobalRect()}.");
-		Expect(key.GetGlobalRect().Position.Y - tools.GetGlobalRect().Position.Y < key.Size.Y, "The unfolded colour key did not come to the top of its column.");
+		Expect(key.Visible && screen.Encloses(key.GetGlobalRect()), $"The colour key {key.GetGlobalRect()} is off the screen.");
+		Expect(pieces.All(piece => !piece.GetGlobalRect().Intersects(key.GetGlobalRect())), "The colour key covers another piece of the HUD.");
+		Expect(Map() == map && pieces.Select(piece => piece.GetGlobalRect()).SequenceEqual(rects), "Hanging up the colour key moved something.");
+		var rows = (ScrollContainer)key.FindChild("ColourKeyScroll", recursive: true, owned: false);
+		rows.ScrollVertical = 100_000;
+		await Frames(2);
+		var last = (Control)rows.GetChild(0).GetChild(-1);
+		Expect(Visible(last, rows), "The last colour cannot be scrolled to.");
+		rows.ScrollVertical = 0;
+		await Frames(1);
 		await Capture("0-colour-key");
-		key.ButtonPressed = false;
-		tools.ScrollVertical = 0;
+		toggle.ButtonPressed = false;
 		await Frames(FramesToSettle);
 	}
 
-	// The HUD's own panels: the outermost PanelContainers, not the ones a panel holds.
-	static List<PanelContainer> Panels(Node node)
+	void Pan(Vector2 from, Vector2 by)
 	{
-		var found = new List<PanelContainer>();
-		foreach (var child in node.GetChildren())
-			if (child is PanelContainer panel)
-				found.Add(panel);
-			else
-				found.AddRange(Panels(child));
-		return found;
+		Press(from, MouseButton.Middle, true);
+		Motion(from + by, MouseButtonMask.Middle);
+		Press(from + by, MouseButton.Middle, false);
 	}
 
-	// The scroll area lies inside the right panel and inside the viewport, and the panel is no taller than it was with nothing inspected.
+	// The scroll area lies inside the board and inside the viewport, and the panel is no taller than it was with nothing inspected.
 	void ExpectBounded(ScrollContainer scroll, PanelContainer column, Vector2I size)
 	{
 		var rect = scroll.GetGlobalRect();
-		Expect(column.GetGlobalRect().Encloses(rect), $"The scroll area {rect} leaves the right panel {column.GetGlobalRect()}.");
+		Expect(column.GetGlobalRect().Encloses(rect), $"The scroll area {rect} leaves the board {column.GetGlobalRect()}.");
 		Expect(rect.Position.Y >= 0 && rect.End.Y <= size.Y + 0.5f, $"The scroll area {rect} leaves the viewport.");
 		Expect(rect.Size.Y >= 120, $"The scroll area is only {rect.Size.Y} px tall.");
 		Expect(scroll.GetVScrollBar().MaxValue > scroll.GetVScrollBar().Page, "Seven goblins fit the scroll area without scrolling; the check is vacuous.");
@@ -260,8 +259,8 @@ public partial class InspectorLayoutChecks : Node
 			var texts = Labels(panel.Entry(g));
 			var expected = new[]
 			{
-				$"{GoblinNames.For(g)}, {(g < 5 ? "Grunt" : "Brute")}", Inspector.TaskWords(s, g),
-				"Grub", s.GoblinGrub[g].ToString(), "Grog", s.GoblinGrog[g].ToString(), "Sleep", s.GoblinSleep[g].ToString(), "Chaos", s.GoblinChaos[g].ToString(),
+				g < 5 ? "Grunt" : "Brute", GoblinNames.For(g), Inspector.TaskWords(s, g),
+				s.GoblinGrub[g].ToString(), s.GoblinGrog[g].ToString(), "Zz", s.GoblinSleep[g].ToString(), s.GoblinChaos[g].ToString(),
 			};
 			Expect(texts.Take(expected.Length).SequenceEqual(expected), $"Entry {g} reads [{string.Join(" | ", texts)}], expected it to begin [{string.Join(" | ", expected)}].");
 			Expect(Find<Portrait>(panel.Entry(g))?.Sprite == GoblinSprites.Of(s, g), $"Entry {g}'s portrait is not goblin {g}'s own sprite.");
@@ -308,8 +307,8 @@ public partial class InspectorLayoutChecks : Node
 		Expect(Visible(panel.Entry(0), scroll), "Scrolling back up did not bring the first entry back.");
 	}
 
-	// The real route: the pointer comes along the Heap's row onto the Heap, leaves the map, crosses the gap between the map and the right
-	// panel in many small motions, and enters the Inspector, which holds the Heap throughout.
+	// The real route: the pointer comes along the Heap's row onto the Heap, leaves the map, crosses the ground between the map and the
+	// board in many small motions, and enters the Inspector, which holds the Heap throughout.
 	async Task ExpectPointerRoute(InspectorPanel panel, ScrollContainer scroll, Dictionary<string, object> report)
 	{
 		var held = await ReachInspectorFromTile(scroll);
@@ -324,9 +323,8 @@ public partial class InspectorLayoutChecks : Node
 	// and held the tile.
 	async Task<int> ReachInspectorFromTile(ScrollContainer scroll)
 	{
-		var path = new List<Vector2> { CellCentre(_tile.X - 1, _tile.Y), CellCentre(_tile.X, _tile.Y) };
-		var mapEnd = _view.GlobalPosition.X + _view.Sim!.State.Width * WarrenView.CellSize;
-		path.Add(new Vector2(mapEnd + 4, CellCentre(_tile.X, _tile.Y).Y));
+		var path = new List<Vector2> { CellCentre(_tile.X + 1, _tile.Y), CellCentre(_tile.X, _tile.Y) };
+		path.Add(new Vector2(_view.GlobalPosition.X - 4, CellCentre(_tile.X, _tile.Y).Y));
 		path.Add(scroll.GetGlobalRect().GetCenter());
 		var held = 0;
 		for (var leg = 0; leg + 1 < path.Count; leg++)
@@ -340,7 +338,7 @@ public partial class InspectorLayoutChecks : Node
 				if (i % 4 == 0)
 					await Frames(1);
 				var cell = new Vector2I(Mathf.FloorToInt((at.X - _view.GlobalPosition.X) / WarrenView.CellSize), Mathf.FloorToInt((at.Y - _view.GlobalPosition.Y) / WarrenView.CellSize));
-				if (cell.X >= 0 && cell.Y >= 0 && cell.X < _view.Sim.State.Width && cell.Y < _view.Sim.State.Height)
+				if (cell.X >= 0 && cell.Y >= 0 && cell.X < _view.Sim!.State.Width && cell.Y < _view.Sim.State.Height && !_main.Hud.Covers(at))
 					continue;
 				Expect(_main.Inspection.Goblins.Count == Goblins && _view.Hover == _tile, $"Leg {leg}, step {i} at {at}: the Inspector lost {_tile} on the way to the panel (shows \"{_main.Inspection.Title}\").");
 				held++;
@@ -400,7 +398,7 @@ public partial class InspectorLayoutChecks : Node
 		await Wheel(scroll.GetGlobalRect().GetCenter(), down: true);
 		Expect(scroll.ScrollVertical > 0, "The wheel in the Inspector did not scroll it.");
 
-		var floor = new Vector2I(_tile.X - 3, _tile.Y + 4);
+		var floor = new Vector2I(_tile.X + 3, _tile.Y + 4);
 		MoveAlong(scroll.GetGlobalRect().GetCenter(), CellCentre(floor.X, floor.Y));
 		await Frames(2);
 		Expect(_main.Inspection.Title == "Floor" && _main.Inspection.Goblins.Count == 0, $"Back on the map, a floor tile shows \"{_main.Inspection.Title}\" with {_main.Inspection.Goblins.Count} goblins.");
@@ -416,20 +414,20 @@ public partial class InspectorLayoutChecks : Node
 		Expect(_main.Inspection.Goblins.Count == Goblins && scroll.ScrollVertical == 0, $"Returning to the crowd shows {_main.Inspection.Goblins.Count} goblins at scroll {scroll.ScrollVertical}, not seven from the top.");
 
 		// Leaving the map by any other way than the Inspector clears the inspection.
-		Motion(new Vector2(60, 300));
+		Motion(new Vector2(60, 60));
 		await Frames(1);
-		Expect(_main.Inspection.Title == "" && _view.Hover is null, $"Over the left panel the Inspector still shows \"{_main.Inspection.Title}\".");
+		Expect(_main.Inspection.Title == "" && _view.Hover is null, $"Over the banner the Inspector still shows \"{_main.Inspection.Title}\".");
 
 		// Entering the Inspector without coming from a map tile inspects nothing.
 		Motion(scroll.GetGlobalRect().GetCenter());
 		await Frames(1);
 		Expect(_main.Inspection.Title == "" && _view.Hover is null, $"Entering the Inspector cold shows \"{_main.Inspection.Title}\".");
 
-		// And from the Heap off to the top bar, the Inspector lets go.
+		// And from the Heap off to the store tags, the Inspector lets go.
 		Motion(CellCentre(_tile.X, _tile.Y));
 		Motion(new Vector2(CellCentre(_tile.X, _tile.Y).X, 12));
 		await Frames(1);
-		Expect(_main.Inspection.Title == "" && _view.Hover is null, $"Over the top bar the Inspector still shows \"{_main.Inspection.Title}\".");
+		Expect(_main.Inspection.Title == "" && _view.Hover is null, $"Over the store tags the Inspector still shows \"{_main.Inspection.Title}\".");
 		await Capture("5-back-on-map");
 	}
 
@@ -456,7 +454,7 @@ public partial class InspectorLayoutChecks : Node
 	async Task Wheel(Vector2 at, bool down)
 	{
 		var button = down ? MouseButton.WheelDown : MouseButton.WheelUp;
-		var overMap = ((Control)_view.GetParent()).GetGlobalRect().HasPoint(at);
+		var overMap = !_main.Hud.Covers(at);
 		using (var press = new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = at, GlobalPosition = at, Factor = 1, ShiftPressed = overMap })
 			_viewport.PushInput(press, inLocalCoords: true);
 		using (var release = new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = at, GlobalPosition = at, ShiftPressed = overMap })
