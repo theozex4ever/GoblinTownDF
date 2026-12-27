@@ -377,7 +377,8 @@ public sealed class HeroSystem
 	}
 
 	// The living goblins a Knight goes after. A Grunt keeps its distance for as long as it runs, round and round the map's edge if it must, so one
-	// with a head start is left out unless runners are asked for. A Cornered one, or one that has stopped to catch its breath, is no runner.
+	// with a head start is left out unless runners are asked for. A Starving one runs at half speed and can be caught, so it counts with those who stand, as does one that is
+	// Cornered or has stopped to catch its breath.
 	void AddGoblins(SimState s, int hero, bool runners)
 	{
 		for (var g = 0; g < s.GoblinCount; g++)
@@ -385,7 +386,7 @@ public sealed class HeroSystem
 			if (s.IsDead(g))
 				continue;
 			var tile = s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]);
-			var running = (GoblinTask)s.GoblinTask[g] == GoblinTask.Fleeing && !GoblinTasks.IsCatchingBreath(s, g);
+			var running = (GoblinTask)s.GoblinTask[g] == GoblinTask.Fleeing && !GoblinTasks.IsCatchingBreath(s, g) && !NeedRules.IsStarving(s.GoblinGrub[g]);
 			if (runners || !running || Distance(s, s.HeroTile[hero], tile) <= FleeRules.ChaseRadius)
 				_goals.Add(tile);
 		}

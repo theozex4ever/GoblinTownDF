@@ -396,6 +396,20 @@ public partial class HeroTests
 	}
 
 	[Fact]
+	public void The_Knight_keeps_after_a_Starving_runner_which_he_can_catch()
+	{
+		var sim = EmptyWarren();
+		var s = sim.State;
+		Place(s, Knight, 12, 12);
+		Runner(sim, (8, 12), (22, 12));
+		s.GoblinGrub[0] = 0;
+
+		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
+
+		Assert.Equal(s.TileIndex(11, 12, 0), s.HeroTile[Knight]);
+	}
+
+	[Fact]
 	public void The_Knight_chases_a_runner_when_everyone_is_running()
 	{
 		var sim = EmptyWarren();
