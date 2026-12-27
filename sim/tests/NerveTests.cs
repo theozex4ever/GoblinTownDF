@@ -189,7 +189,7 @@ public partial class NerveTests
 	{
 		var sim = BeforeASpike(Knight);
 		var s = sim.State;
-		HeroSystem.Damage(s, Knight, 20);
+		HeroSystem.Damage(s, Knight, HealthRules.KnightHealth - SpikeRules.Damage);
 
 		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
 

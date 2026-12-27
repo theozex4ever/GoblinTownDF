@@ -18,6 +18,7 @@ public partial class SpikeChecks : Node
 		{
 			ToolCheck();
 			InspectorCheck();
+			RefusalCheck();
 			IconCheck();
 
 			if (DisplayServer.GetName() == "headless")
@@ -91,6 +92,65 @@ public partial class SpikeChecks : Node
 		{
 			s.GoblinTask[0] = (byte)task;
 			Require(Inspector.TaskWords(s, 0).Contains(words), $"{task} reads '{Inspector.TaskWords(s, 0)}'.");
+		}
+	}
+
+	// With the Trap Tool picked, a tile that would refuse a Spike says why in the Inspector, in one line; one that would take it, loose items or not, says nothing.
+	void RefusalCheck()
+	{
+		var sim = Simulation.NewWorld(seed: 1);
+		var s = sim.State;
+		var floor = s.TileIndex(3, 3, 0);
+		s.AddItems(s.TileIndex(4, 3, 0), Goblins.Sim.Material.Dirt, 1);
+		sim.Apply(new PaintPile(0, 5, 3, 5, 3));
+		sim.Apply(new Designate(DesignationKind.DigStairs, 0, 6, 3, 6, 3));
+		s.Spikes[s.TileIndex(7, 3, 0)] = (byte)SpikeState.Armed;
+		s.TileKinds[s.TileIndex(8, 3, 0)] = (byte)TileKind.Solid;
+
+		foreach (var x in new[] { 3, 4 })
+			Require(Inspector.Inspect(s, s.TileIndex(x, 3, 0), trapTool: true).Refusal == "", $"The Trap Tool refuses the open tile at x={x}.");
+		var lines = new[] { 5, 6, 7, 8 }.Select(x => Inspector.Inspect(s, s.TileIndex(x, 3, 0), trapTool: true).Refusal).ToArray();
+		Require(lines.All(line => line != "" && !line.Contains('\n') && line.Length < 90), $"A refused tile does not say why in one short line: {string.Join(" | ", lines)}.");
+		Require(lines.Distinct().Count() == 4 && lines[0].Contains("Pile"), $"The refusals do not tell the reasons apart: {string.Join(" | ", lines)}.");
+		Require(Inspector.Inspect(s, s.TileIndex(5, 3, 0)).Refusal == "", "A Pile tile reads as refused with no Trap Tool picked.");
+
+		var panel = new InspectorPanel();
+		AddChild(panel);
+		panel.Show(Inspector.Inspect(s, s.TileIndex(5, 3, 0), trapTool: true));
+		var label = panel.FindChild("SpikeRefusal", recursive: true, owned: false) as Label;
+		Require(label is { Visible: true } && label.Text == lines[0], "The panel does not show the refusal.");
+		panel.Show(Inspector.Inspect(s, floor, trapTool: true));
+		Require(!label!.Visible, "The panel still shows a refusal for a tile that takes a Spike.");
+		RemoveChild(panel);
+		panel.Free();
+
+		var main = new Main();
+		AddChild(main);
+		try
+		{
+			main.View.Sim!.Apply(new SetPaused(true));
+			var world = main.View.Sim!.State;
+			world.Piles[world.TileIndex(5, 3, 0)] = 1;
+			var view = main.View;
+			void Point(int x, int y)
+			{
+				using var motion = new InputEventMouseMotion { Position = view.ToGlobal(new Vector2((x + 0.5f) * WarrenView.CellSize, (y + 0.5f) * WarrenView.CellSize)) };
+				main._Input(motion);
+			}
+			Point(5, 3);
+			Require(main.Inspection.Refusal == "", "A refusal shows with no Tool picked.");
+			Key(main, Godot.Key.T);
+			Require(main.Inspection.Refusal.Contains("Pile"), $"Picking the Trap Tool over a Pile says '{main.Inspection.Refusal}'.");
+			Point(3, 3);
+			Require(main.Inspection.Refusal == "", "A tile that takes a Spike is refused.");
+			Point(5, 3);
+			Key(main, Godot.Key.Escape);
+			Require(main.Inspection.Refusal == "", "Putting the Trap Tool away leaves its refusal up.");
+		}
+		finally
+		{
+			RemoveChild(main);
+			main.Free();
 		}
 	}
 

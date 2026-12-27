@@ -59,6 +59,7 @@ public sealed partial class JobSystem
 		if (!TryClip(s, command.Z, command.X0, command.Y0, command.X1, command.Y1, out var x0, out var y0, out var x1, out var y1))
 			return;
 		var designated = false;
+		var spiked = false;
 		for (var y = y0; y <= y1; y++)
 		for (var x = x0; x <= x1; x++)
 		{
@@ -69,9 +70,18 @@ public sealed partial class JobSystem
 			{
 				s.Designations[tile] = (byte)command.Kind;
 				designated = true;
+				// Stairs over a Spike: the Spike goes now, with an armed one's Stone left loose, rather than being built or kept only to be dug out.
+				if (s.SpikeAt(tile) != SpikeState.None)
+				{
+					SpikeRules.Clear(s, tile);
+					spiked = true;
+				}
 			}
 		}
 
+		// Whoever was building a Spike that is gone is freed, or carries its Stone back to a Pile.
+		if (spiked)
+			RoomRules.Settle(s);
 		if (designated)
 			RecheckReachability(s);
 	}
@@ -399,7 +409,7 @@ public sealed partial class JobSystem
 		if (supply != Material.None)
 		{
 			ClearGoals();
-			AddSupplyGoals(s, supply);
+			AddSupplyGoals(s, supply, start);
 			if (_goals.Count == 0
 				|| !_pathfinder.TryFindPath(s, start, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out _))
 				return false;
@@ -464,10 +474,11 @@ public sealed partial class JobSystem
 	}
 
 	// Every tile holding a unit of the supply (Grub or Grog), stored or loose, as a goal. Goals go in tile order, so a tie goes to the lowest tile index.
-	void AddSupplyGoals(SimState s, Material supply)
+	// A unit lying on an armed Spike is no goal: reaching it springs the Spike, unless the goblin already stands there (it has just set it).
+	void AddSupplyGoals(SimState s, Material supply, int standing)
 	{
 		for (var tile = 0; tile < s.Piles.Length; tile++)
-			if (s.ItemCount(tile, supply) > 0)
+			if (s.ItemCount(tile, supply) > 0 && (tile == standing || s.SpikeAt(tile) != SpikeState.Armed))
 				AddGoal(tile, tile);
 	}
 
@@ -584,7 +595,7 @@ public sealed partial class JobSystem
 
 		var task = (GoblinTask)s.GoblinTask[goblin];
 		ClearGoals();
-		AddSupplyGoals(s, GoblinTasks.SupplyOf(task));
+		AddSupplyGoals(s, GoblinTasks.SupplyOf(task), s.TileIndex(s.GoblinX[goblin], s.GoblinY[goblin], s.GoblinZ[goblin]));
 		switch (MoveToward(s, goblin))
 		{
 			case Move.NoPath:
@@ -859,7 +870,7 @@ public sealed partial class JobSystem
 	bool IsBrewOffered(SimState s, int tile)
 	{
 		var fungus = s.ItemCount(tile, Material.Fungus);
-		if (fungus == 0)
+		if (fungus == 0 || s.SpikeAt(tile) == SpikeState.Armed)
 			return false;
 		var region = s.HaulRegion[tile];
 		return region != 0
@@ -876,7 +887,7 @@ public sealed partial class JobSystem
 
 		var tile = s.GoblinJobTile[goblin];
 		CountBreweries(s);
-		if (s.ItemCount(tile, Material.Fungus) == 0 || !s.HasStorageRoom(tile, Material.Grog) || _freeBreweries[s.HaulRegion[tile]] <= 0)
+		if (s.ItemCount(tile, Material.Fungus) == 0 || s.SpikeAt(tile) == SpikeState.Armed || !s.HasStorageRoom(tile, Material.Grog) || _freeBreweries[s.HaulRegion[tile]] <= 0)
 		{
 			GoblinTasks.Release(s, goblin);
 			return;

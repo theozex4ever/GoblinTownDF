@@ -65,19 +65,21 @@ public partial class SpikeTests
 	}
 
 	[Fact]
-	public void Designating_the_starting_supply_tile_marks_nothing()
+	public void Designating_the_starting_supply_tile_marks_it_and_the_Spike_waits_for_the_supplies_to_be_hauled_off()
 	{
 		var sim = Simulation.NewWorld(seed: 1);
 		var s = sim.State;
-		Assert.True(s.LooseTotal(At(s, 18, 16)) > 0);
+		var tile = At(s, 18, 16);
+		Assert.True(s.LooseTotal(tile) > 0);
 
 		Designate(sim, 18, 16);
 
-		Assert.All(s.Spikes, state => Assert.Equal((byte)SpikeState.None, state));
+		Assert.Equal(SpikeState.Marked, s.SpikeAt(tile));
+		Assert.True(SpikeRules.IsBlockedByItems(s, tile));
 	}
 
 	[Fact]
-	public void A_drag_skips_a_tile_with_one_loose_item_and_marks_the_bare_Floor_round_it()
+	public void A_drag_marks_a_tile_with_one_loose_item_like_the_bare_Floor_round_it()
 	{
 		var sim = OneGoblin();
 		var s = sim.State;
@@ -85,9 +87,9 @@ public partial class SpikeTests
 
 		sim.Apply(new DesignateSpikes(0, 3, 3, 5, 3));
 
-		Assert.Equal(SpikeState.Marked, s.SpikeAt(At(s, 3, 3)));
-		Assert.Equal(SpikeState.None, s.SpikeAt(At(s, 4, 3)));
-		Assert.Equal(SpikeState.Marked, s.SpikeAt(At(s, 5, 3)));
+		foreach (var x in new[] { 3, 4, 5 })
+			Assert.Equal(SpikeState.Marked, s.SpikeAt(At(s, x, 3)));
+		Assert.Equal(1, s.LooseCount(At(s, 4, 3), Material.Dirt));
 	}
 
 	[Fact]

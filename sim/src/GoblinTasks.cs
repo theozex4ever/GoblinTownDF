@@ -959,6 +959,9 @@ public static class GoblinTasks
 	/// <summary>The first material (in Material order) a hauler may pick up on the tile: loose, with storage to go to, and not Fungus a brewer has claimed. None when there is none.</summary>
 	public static Material HaulPickup(SimState s, int tile)
 	{
+		// Nothing on an armed Spike: a hauler sent for it would be walking onto the Spike.
+		if (s.SpikeAt(tile) == SpikeState.Armed)
+			return Material.None;
 		var reserved = ReservedFungus(s, tile);
 		for (var material = Material.Dirt; (int)material <= SimState.CountedMaterials; material++)
 			if (s.LooseCount(tile, material) - (material == Material.Fungus ? reserved : 0) > 0 && s.HasStorageRoom(tile, material))
