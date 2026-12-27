@@ -22,9 +22,9 @@ Goblins are earnest underdogs who take absurd traditions seriously. Failure shou
 ## Development status
 
 > [!NOTE]
-> **Early prototype with a first pixel-art pass.** P1 to P4 have been played and logged. P3 and P4 each passed their fun checks with five yeses out of five. In P4 (Chaos), unmet Needs raise Chaos and a goblin can shirk, pick a fight or steal supplies, each shown by a brief Event icon over the goblin.
+> **Early prototype, drawn in pixel art.** P1 to P4 have been played and logged. P5 (One invasion) is built and waits for its playtest ([#102](https://github.com/theozex4ever/GoblinTownDF/issues/102)); nothing new is built until that is logged. P3 and P4 each passed their fun checks with five yeses out of five. In P4 (Chaos), unmet Needs raise Chaos and a goblin can shirk, pick a fight or steal supplies, each shown by a brief Event icon over the goblin.
 
-The first prototype asks one question: **is it fun to dig a warren and watch goblins mess it up?** It grows through six playable milestones, each tested for fun before new gameplay systems. Theo approved an early visual pass for Grunts, terrain, resources and Room fixtures, with close zoom.
+The first prototype asks one question: **is it fun to dig a warren and watch goblins mess it up?** It grows through six playable milestones, each tested for fun before new gameplay systems. The art has had three passes on the way.
 
 | | Milestone | Adds | Status |
 |:-:|---|---|---|
@@ -32,7 +32,7 @@ The first prototype asks one question: **is it fun to dig a warren and watch gob
 | ✅ | **P2 — Hauling and piles** | Goblins carry dug material to Piles | [Played](docs/playtests/2026-10-31-P2.md) |
 | ✅ | **P3 — Needs** | Food, drink, sleep, Fungus farming and a Brewery | [Played, 5/5 yes](docs/playtests/2026-11-06-P3.md) |
 | ✅ | **P4 — Chaos** | Unmet needs lead to shirking, fights and theft | [Played, 5/5 yes](docs/playtests/2026-11-21-P4.md) |
-| ⬜ | **P5 — One invasion** | Three heroes, one trap type, and Brutes fighting back | Planned |
+| 🔨 | **P5 — One invasion** | Three Heroes, one trap type, and Brutes fighting back | Built, not yet played |
 | ⬜ | **P6 — Legends** | A running event log of deaths, invasions and chaos | Planned |
 
 See the [game design document](docs/design/GDD.md) for the full design and playtest questions.
@@ -50,7 +50,9 @@ A **32×32 map** across **three z-levels**. **Five Grunts and two Brutes** start
 | 🍄 | **Fungus Farm** | Tend it to grow Fungus, below the surface only |
 | 🍺 | **Brewery** | Brew Fungus into Grog |
 | 💤 | **Sleeping Heap** | Sleep there, faster than on the bare floor |
-| 😤 | **Chaos** | Build up from neglect, then shirk |
+| 😤 | **Chaos** | Build up from neglect, then shirk, fight or steal |
+| ⚔️ | **Invasion** | Flee from Heroes, while the Brutes go after them |
+| 🪤 | **Spikes** | Fetch a Stone and set the trap you marked |
 
 <details>
 <summary><strong>How Needs work</strong></summary>
@@ -174,11 +176,11 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Reading the map
 
-**Goblins.** Every goblin uses one static 32×32-pixel sprite: a rough tunic, rope belt and bare feet. The overview draws a Grunt inside an 18-pixel tile with nearest-neighbour filtering, and a Brute larger, spilling 3 pixels past each side of its tile; wheel zoom enlarges tiles up to 72 pixels for a closer look. Carried materials and Need, Sleep and Chaos markers draw over it; goblins one level away still appear as faint markers. Zoom and pan stay within the map panel, leaving the HUD in place, and carry across level changes.
+**Goblins.** Hunched, underfed and each somebody: Grunts come in five looks and Brutes in three, picked by the goblin's index, and a Brute stands taller and broader. Each has one still picture; they do not turn or move their legs yet. Carried materials and Need, Sleep and Chaos markers draw over them, and goblins one level away show as faint markers. The mouse wheel zooms the map to 1×, 2× or 4×. Zoom and pan stay within the map panel and carry across level changes.
 
-**Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They are placeholder figures marked **K**, **R** and **C**. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. A Hero still up hits a goblin on its own tile or one beside it, at once and then every 10 ticks: the Knight for 4 Health, the Rogue for 2, the Cleric for 1. A hit Grunt flees, keeping what it carries; a hit Brute drops what it was doing and then carries on as usual. A hit goblin does not heal while a Hero is next to it, and dies at 0 Health. While a Hero it can reach is in the warren, a Brute drops its work, stomps to the nearest one and hits it for 3 every 10 ticks, without fleeing; Cravings wait, though a Brute out of Sleep still collapses. Hover a Brute to see which Hero it is after. A Hero at 0 Health is Downed.
+**Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin that is not running from him, the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt; it does not follow a Hero whose Nerve has broken. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. A Hero still up hits a goblin on its own tile or one beside it, at once and then every 10 ticks: the Knight for 4 Health, the Rogue for 2, the Cleric for 1. A hit Grunt flees, keeping what it carries; a hit Brute drops what it was doing and then carries on as usual. A hit goblin does not heal while a Hero is next to it, and dies at 0 Health. While a Hero it can reach is in the warren, a Brute drops its work, stomps to the nearest one and hits it for 3 every 10 ticks, without fleeing; Cravings wait, though a Brute out of Sleep still collapses. Hover a Brute to see which Hero it is after. A Hero at 0 Health is Downed.
 
-**Fleeing.** A Grunt with a Hero within 5 tiles on its level drops its Job, keeps what it carries and runs, until no Hero is within 8. With no step that gets it farther away it is cornered: it stays put and hits a Hero beside it for 1 every 10 ticks. It runs onto an armed Spike only when no other step gets it away.
+**Fleeing.** A Grunt with a Hero within 5 tiles on its level drops its Job, keeps what it carries and runs, until no Hero is within 8. It then stands and catches its breath for 50 ticks before it goes back to work. With no step that gets it farther away it is cornered: it stays put and hits a Hero beside it for 1 every 10 ticks. It runs onto an armed Spike only when no other step gets it away.
 
 **The arrival.** The Party also comes on its own, once per run. A warning line shows in the top bar the first time your Piles hold 150 units of Grub plus Grog, or at tick 11,400 if they never do, and the Party arrives 600 ticks later, however the stores fare meanwhile. A banner stays up while any Hero is on its feet in the warren, and the Speed drops to 1×; the game does not pause and the view does not move. A summoned Party counts as the run's one Party.
 
@@ -186,11 +188,11 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 **Spikes.** <kbd>T</kbd> picks the Trap tool, which marks Floor for Spikes; anything loose on it is hauled off first, and the Inspector says why a tile will not take one. A goblin fetches one Stone from a Pile and sets it on the tile; with none to hand the Spike waits, greyed. Whoever steps on an armed Spike, goblin or Hero, takes 9 damage and springs it, so a Grunt in full health crawls away with 1, and another Stone re-arms it. Goblins walk round an armed Spike unless there is no other way, and will not wander onto one. Heroes walk straight over. Right-drag with the tool removes Spikes, leaving an armed one's Stone on the floor.
 
-**Terrain.** The Surface is muted earth with sparse grass; underground, packed-earth and slate Floors are lighter than the surrounding Solid dirt and stone. Exposed Solid edges outline dug tunnels. Stairs show wooden ladder rungs over a dark opening on both levels, and Open air is dark. The five terrain textures are 32×32-pixel assets. Room tints, loose materials and dig designations draw above them; Rooms keep their prototype colours beneath their fixtures. Dug Solid edge connections still need a later terrain pass.
+**Terrain.** The Surface is filthy earth with an old, dark wood round the map; underground, packed-earth and slate Floors are lighter than the Solid dirt and stone round them. Dug walls join up, with a lit lip, a wall face and a shadow on the Floor. Stairs show ladder rungs on both levels, and Open air is dark. The wood and the weeds are only scenery: they block nothing.
 
-**Rooms.** Painting a Room now lays out rough, roofless 32×32-pixel fixtures: storage racks for Piles, empty clay-rimmed compost beds for Grub Pits, empty log-edged soil beds for Fungus Farms, wooden brewing vats for Breweries and straw bedding for Sleeping Heaps. Matching icons appear on the Room tools. Each painted tile gets a fixture, with goblins, loose resources and Pile counts drawn above it. Farm fixtures stay empty; only actual Grub and Fungus yields appear as resource sprites on the beds. A Brewery waiting for Grog storage turns grey. These are static visual fixtures; room placement, production, walking and costs follow the existing prototype rules. Right-drag removes the artwork with the Room.
+**Rooms.** Each connected patch of a Room is drawn as one area, with its own ground, one border round the whole and a few props: racks for Piles, clay-rimmed pits for Grub, log-edged beds for Fungus, vats for the Brewery, straw for the Heap. Matching icons appear on the Room tools. Pits and Farms are drawn empty; the Grub and Fungus you see on them is really there. A Brewery with no Pile room for its Grog turns grey. Right-drag removes the artwork with the Room.
 
-**Resources.** PixelLab sprites distinguish earth clods, slate rocks, pink Grub, purple Fungus and teal Grog jugs. The same transparent 16×16 artwork appears loose, carried, beside Pile counts, in the Inspector and in the Warren summary. Waiting loose items keep their silhouette in grey. At extreme crowding, one- and two-pixel carried slots use the material colour.
+**Resources.** Earth clods, slate rocks, pink Grub, purple Fungus and teal Grog jugs look the same loose, carried, beside Pile counts, in the Inspector and in the Warren summary. A loose item waiting for storage turns grey. In a very crowded tile, a carried unit shrinks to a dot of its colour.
 
 **Piles.** Each Pile tile holds up to 30 units of each material. Goblins carry to the nearest Pile with room, or wait holding the unit until one appears. Painting skips any tile holding more than 30 of a material. A Pile tile draws two material icons and counts: a full material first (highlighted), then the largest. Counts keep their material colours.
 
@@ -208,11 +210,9 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 | Pale blue ring and "!" | A Grunt fleeing a Hero |
 | Pink ring and "!!" | A cornered Grunt, hitting back |
 | Dull orange ring | Recovering from a scuffle |
+| Small cream badge over a Hero, three seconds | It was hit (cracked shield), Downed (sword in the ground), its Nerve broke (arrow for the exit), it was healed (plus) or it took loot (sack) |
 | Small cream badge over a goblin, three seconds | Something has just happened to it: it started shirking (lilac ⊘), started a scuffle (orange starburst), picked up stolen supplies (crimson mask), or had its Haul eaten (grey crossed box). Hover the goblin while it shows to read its line. |
-| Straw bedding on a blue-tinted tile | Sleeping Heap |
-| Empty log-edged soil bed on a green-tinted tile | Fungus Farm; actual Fungus drops supply the crop cue |
-| Wooden vat on a rust-red tile | Brewery |
-| Grey Brewery vat and tile | Its Brews wait for room to put the Grog |
+| Grey Brewery | Its Brews wait for room to put the Grog |
 | Faint spikes in a yellow outline | A Spike marked, waiting to be built |
 | Grey spikes in a grey outline | A Spike waiting for Stone on a Pile |
 | White spikes | Armed |
@@ -242,7 +242,7 @@ Run the simulation tests with:
 dotnet test sim/tests
 ```
 
-For the full local check—simulation tests, Godot C# build, a headless boot that checks for console errors, and selection input checks, Event icon checks, render checks, Inspector layout checks, Health checks, Hero checks and Spike checks—run:
+For the full local check—simulation tests, Godot C# build, a headless boot that checks for console errors, and selection input checks, Event icon checks, replay checks, render checks, Inspector layout checks, Health checks, Hero checks and Spike checks—run:
 
 ```bash
 bash tools/check.sh

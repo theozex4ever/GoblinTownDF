@@ -20,3 +20,13 @@ Heroes get their own flat arrays in `SimState`, beside the goblin arrays: tile, 
 - The save format gains the Hero arrays; old saves are rejected, as before.
 - Movement and fighting code used by both kinds take a tile and a few numbers, not a goblin index, so they can be shared without knowing which kind is moving.
 - A goblin's index and a Hero's index are separate number spaces. A reference that can point at either (who hit whom, who killed whom) stores the kind with the index.
+
+## What P5 added
+
+Recorded 2026-12-27, once P5 was built. The decision held: every field below is a flat array indexed by Hero or by goblin, and nothing needed an "is a Hero" check in a goblin system.
+
+- **Per Hero:** `HeroTile`, `HeroClass`, `HeroHealth`, `HeroState`, `HeroNerve`, the sack (`HeroSackGrog`, `HeroSackGrub`) and the timers `HeroStepTicks`, `HeroHitTicks`, `HeroLootTicks` and `HeroHealTicks`.
+- **Per Party:** `PartyEdge`, `PartyWarningTick` and `PartyArrivalTick` are single values, because P5 has one Party per run. A second Party has to turn them into arrays, or give each Hero its Party.
+- **Per goblin:** `GoblinHitTicks`, and `GoblinHeroTarget`, the Hero an Attacking Brute is after. It only ever names a Hero, so the array says the kind and none is stored with the index.
+- **Who reads both sets:** `CombatSystem` and `NerveSystem`, as decided, and two more that need to know how near a Hero is: fleeing (`FleeRules`, `JobSystem.Flee.cs`) and the Brutes' attack (`JobSystem.Brutes.cs`). The Knight's walk reads goblin tiles for his goal. Goblin healing asks `CombatSystem` whether an enemy is in reach. None of them changes the other kind except through a Hit.
+- **Events name the kind in their type.** `GoblinHit(Goblin, Hero)` and `HeroHit(Hero, Goblin)` are separate events, so no event carries a kind beside an index. P6's Legends can rely on that.
