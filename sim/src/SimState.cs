@@ -59,7 +59,7 @@ public sealed class SimState
 	// goblin can path to. Goblins never leave their region, so a unit can only be stored on a Pile tile of its own region.
 	// Derived and not saved, like Reachable; loading rebuilds it. Read through IsHaulReachable.
 	[JsonIgnore]
-	public byte[] HaulRegion { get; set; } = [];
+	public ushort[] HaulRegion { get; set; } = [];
 	// 1 on a tile some goblin can path to that holds a loose unit: a cheap filter for the claim loop, which looks at every tile.
 	// Derived and not saved; loading rebuilds it. Read through IsHaulReachable, which also checks the unit's storage.
 	[JsonIgnore]
