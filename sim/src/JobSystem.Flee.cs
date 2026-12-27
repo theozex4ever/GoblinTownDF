@@ -24,8 +24,12 @@ public sealed partial class JobSystem
 		var distance = FleeRules.HeroDistance(s, here);
 		if (distance > (fleeing ? FleeRules.CalmRadius : FleeRules.FleeRadius))
 		{
-			if (fleeing)
-				GoblinTasks.StopFleeing(s, goblin);
+			if (!fleeing)
+				return false;
+			// Safe, but still shaking. Going back to work at once would walk it straight into the same Hero, or up the Stairs it just ran down.
+			if (GoblinTasks.CatchBreath(s, goblin))
+				return true;
+			GoblinTasks.StopFleeing(s, goblin);
 			return false;
 		}
 		if (!fleeing)

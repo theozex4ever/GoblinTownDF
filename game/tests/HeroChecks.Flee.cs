@@ -48,6 +48,13 @@ public partial class HeroChecks
 		summary.Count(s);
 		Require(summary.Idle == 1 && summary.Working == 0, $"A fleeing Grunt is counted {summary.Idle} idle and {summary.Working} working.");
 
+		// Safe again, it stands and pants for a while, still marked as fleeing.
+		s.HeroTile[Cleric] = s.TileIndex(28, 28, 0);
+		Require(sim.Advance(0.1) == 1, "The sim did not tick.");
+		reading = ReadRunner(s).Goblins.Single();
+		Require(reading is { Fleeing: true, Doing: "Catching its breath behind nothing in particular" } && reading.Note.Contains("knees"),
+			$"A Grunt catching its breath reads '{reading.Doing}' and '{reading.Note}'.");
+
 		var boxed = FleeScene(boxedIn: true);
 		Require(boxed.Advance(0.1) == 1, "The sim did not tick.");
 		reading = ReadRunner(boxed.State).Goblins.Single();

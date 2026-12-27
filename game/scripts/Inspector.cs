@@ -126,6 +126,7 @@ public static class Inspector
 		var fighting = GoblinTasks.IsFightTask(task);
 		var stealing = GoblinTasks.IsTheftTask(task);
 		var mood = task == GoblinTask.Sleeping ? "Fast asleep. Hunger and thirst may take a number."
+			: GoblinTasks.IsCatchingBreath(s, goblin) ? "The danger has passed. The knees have not been told."
 			: task == GoblinTask.Fleeing ? "Has made a tactical decision, at considerable speed."
 			: task == GoblinTask.Cornered ? "Has run out of warren. The Hero now faces one very small fist."
 			: task == GoblinTask.Attacking ? "Has found a problem, and means to solve it by hitting it."
@@ -194,6 +195,7 @@ public static class Inspector
 			GoblinTask.MakingOff => $"Making off with a {Word(Stolen(s, goblin))}, looking innocent",
 			GoblinTask.Scoffing => $"Scoffing a stolen {Word(Stolen(s, goblin))}, in private",
 			GoblinTask.Stalled => $"Stuck holding a stolen {Word(Stolen(s, goblin))}, nowhere to put it",
+			GoblinTask.Fleeing when GoblinTasks.IsCatchingBreath(s, goblin) => "Catching its breath behind nothing in particular",
 			GoblinTask.Fleeing when carried != Material.None => $"Legging it from {Pursuer(s, position)}, still clutching the {Word(carried)}",
 			GoblinTask.Fleeing => $"Legging it from {Pursuer(s, position)}",
 			GoblinTask.Cornered => $"Cornered by {Pursuer(s, position)}, and punching upwards",

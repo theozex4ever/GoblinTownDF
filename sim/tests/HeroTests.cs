@@ -335,6 +335,79 @@ public partial class HeroTests
 		Assert.Equal(s.HeroTile[Knight], s.HeroTile[Cleric]);
 	}
 
+	[Fact]
+	public void The_Cleric_does_not_follow_a_Routed_Hero_out_however_hurt()
+	{
+		var sim = EmptyWarren();
+		var s = sim.State;
+		Place(s, Knight, 5, 5);
+		Place(s, Rogue, 20, 20);
+		Place(s, Cleric, 12, 12);
+		HeroSystem.Damage(s, Rogue, 10);
+		(s.HeroNerve[Rogue], s.HeroState[Rogue]) = (0, (byte)HeroState.Leaving);
+
+		Assert.Equal(Knight, HeroSystem.ClericTarget(s));
+		RunTicks(sim, 60);
+
+		Assert.Equal(s.HeroTile[Knight], s.HeroTile[Cleric]);
+	}
+
+	[Fact]
+	public void The_Cleric_stays_where_it_is_when_the_Knight_is_Routed_and_nobody_is_hurt()
+	{
+		var sim = EmptyWarren();
+		var s = sim.State;
+		Place(s, Knight, 5, 5);
+		Place(s, Cleric, 12, 12);
+		(s.HeroNerve[Knight], s.HeroState[Knight]) = (0, (byte)HeroState.Leaving);
+
+		RunTicks(sim, 30);
+
+		Assert.Equal(s.TileIndex(12, 12, 0), s.HeroTile[Cleric]);
+	}
+
+	// ---- The Knight and the runners ----
+
+	// Goblins at the given tiles of z0, the first of them running.
+	static void Runner(Simulation sim, params (int X, int Y)[] at)
+	{
+		var s = sim.State;
+		s.GoblinCount = at.Length;
+		for (var g = 0; g < at.Length; g++)
+			(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]) = (at[g].X, at[g].Y, 0);
+		GoblinTasks.BeginFlee(s, 0);
+		sim.RecheckReachability();
+	}
+
+	[Theory]
+	[InlineData(4, 1)] // a runner with a head start is left to run
+	[InlineData(2, 1)] // it has taken a step of its own by the time the Knight takes his
+	[InlineData(1, -1)] // one still within 2 then is not
+	public void The_Knight_turns_from_a_runner_to_a_goblin_that_is_not_running(int gap, int step)
+	{
+		var sim = EmptyWarren();
+		var s = sim.State;
+		Place(s, Knight, 12, 12);
+		Runner(sim, (12 - gap, 12), (22, 12));
+
+		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
+
+		Assert.Equal(s.TileIndex(12 + step, 12, 0), s.HeroTile[Knight]);
+	}
+
+	[Fact]
+	public void The_Knight_chases_a_runner_when_everyone_is_running()
+	{
+		var sim = EmptyWarren();
+		var s = sim.State;
+		Place(s, Knight, 12, 12);
+		Runner(sim, (8, 12));
+
+		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
+
+		Assert.Equal(s.TileIndex(11, 12, 0), s.HeroTile[Knight]);
+	}
+
 	// ---- Health and Downed ----
 
 	[Fact]

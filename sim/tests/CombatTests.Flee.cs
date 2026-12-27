@@ -165,7 +165,7 @@ public partial class CombatTests
 
 		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
 		Assert.Equal(1, s.GoblinZ[0]);
-		RunTicks(sim, 1);
+		RunTicks(sim, FleeRules.BreathTicks + 1);
 
 		Assert.Equal(GoblinTask.Idle, TaskOf(s, 0));
 		Assert.Equal(1, s.GoblinZ[0]);
@@ -306,16 +306,93 @@ public partial class CombatTests
 	[Theory]
 	[InlineData(8, true)]
 	[InlineData(9, false)]
-	public void A_fleeing_Grunt_calms_down_only_once_no_Hero_is_within_8_tiles(int distance, bool stillFleeing)
+	public void A_fleeing_Grunt_stops_running_only_once_no_Hero_is_within_8_tiles(int distance, bool runs)
 	{
 		var sim = Threatened(13, 10);
 		var s = sim.State;
 		RunTicks(sim, 1);
 		MoveHero(sim, Cleric, 10 + distance, 10);
 
+		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
+
+		Assert.Equal(GoblinTask.Fleeing, TaskOf(s, 0));
+		Assert.Equal(runs, Pos(s, 0) != (10, 10));
+	}
+
+	[Fact]
+	public void Out_of_danger_a_Grunt_catches_its_breath_for_50_ticks_before_it_goes_back_to_work()
+	{
+		var sim = Threatened(13, 10);
+		var s = sim.State;
+		RunTicks(sim, 1);
+		MoveHero(sim, Cleric, 25, 25);
+
+		RunTicks(sim, FleeRules.BreathTicks);
+		Assert.Equal((GoblinTask.Fleeing, (10, 10)), (TaskOf(s, 0), Pos(s, 0)));
+		Assert.Null(GoblinTasks.FindViolation(s));
 		RunTicks(sim, 1);
 
-		Assert.Equal(stillFleeing ? GoblinTask.Fleeing : GoblinTask.Idle, TaskOf(s, 0));
+		Assert.Equal(GoblinTask.Idle, TaskOf(s, 0));
+		Assert.Null(GoblinTasks.FindViolation(s));
+	}
+
+	[Fact]
+	public void A_Hero_coming_back_ends_the_breath_and_the_next_one_starts_over()
+	{
+		var sim = Threatened(13, 10);
+		var s = sim.State;
+		RunTicks(sim, 1);
+		MoveHero(sim, Cleric, 25, 25);
+		RunTicks(sim, FleeRules.BreathTicks - 1);
+		// Within 8 is near enough for one still out of breath, though it would take 5 to scare a calm one.
+		MoveHero(sim, Cleric, 18, 10);
+		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
+		Assert.NotEqual((10, 10), Pos(s, 0));
+		MoveHero(sim, Cleric, 25, 25);
+
+		RunTicks(sim, FleeRules.BreathTicks);
+
+		Assert.Equal(GoblinTask.Fleeing, TaskOf(s, 0));
+		RunTicks(sim, 1);
+		Assert.Equal(GoblinTask.Idle, TaskOf(s, 0));
+	}
+
+	[Fact]
+	public void A_Grunt_catching_its_breath_survives_a_save()
+	{
+		var sim = Threatened(13, 10);
+		RunTicks(sim, 1);
+		MoveHero(sim, Cleric, 25, 25);
+		RunTicks(sim, 20);
+
+		var loaded = SimJson.Deserialize(SimJson.Serialize(sim));
+		RunTicks(sim, 60);
+		RunTicks(loaded, 60);
+
+		Assert.Equal(SimJson.Serialize(sim), SimJson.Serialize(loaded));
+	}
+
+	[Fact]
+	public void A_Grunt_whose_work_is_up_the_Stairs_from_a_Hero_does_not_bob_in_and_out_of_danger()
+	{
+		var sim = Threatened(12, 10);
+		var s = sim.State;
+		foreach (var z in new[] { 0, 1 })
+			s.TileKinds[At(s, 10, 10, z)] = (byte)TileKind.Stairs;
+		sim.RecheckReachability();
+		// Its only work is beside the Cleric, who stays where it is.
+		sim.Apply(new Designate(DesignationKind.DigStairs, 0, 11, 11, 11, 11));
+		var (starts, was) = (0, false);
+
+		for (var tick = 0; tick < 500; tick++)
+		{
+			RunTicks(sim, 1);
+			var flees = GoblinTasks.IsFleeTask(TaskOf(s, 0));
+			starts += flees && !was ? 1 : 0;
+			was = flees;
+		}
+
+		Assert.InRange(starts, 1, 500 / FleeRules.BreathTicks + 1);
 	}
 
 	[Fact]
@@ -324,10 +401,9 @@ public partial class CombatTests
 		var sim = Threatened(14, 10);
 		var s = sim.State;
 
-		for (var tick = 0; tick < 40 && (tick == 0 || TaskOf(s, 0) == GoblinTask.Fleeing); tick++)
-			RunTicks(sim, 1);
+		RunTicks(sim, 40);
 
-		Assert.Equal(GoblinTask.Idle, TaskOf(s, 0));
+		Assert.Equal(GoblinTask.Fleeing, TaskOf(s, 0));
 		var tile = s.HeroTile[Cleric];
 		Assert.Equal(9, Math.Abs(s.GoblinX[0] - tile % s.Width) + Math.Abs(s.GoblinY[0] - tile / s.Width));
 	}
@@ -367,7 +443,7 @@ public partial class CombatTests
 		Assert.Equal(Material.Stone, (Material)s.GoblinCarry[0]);
 		Assert.NotEqual((10, 10), Pos(s, 0));
 		HeroSystem.Damage(s, Cleric, 100);
-		RunTicks(sim, 1);
+		RunTicks(sim, FleeRules.BreathTicks + 1);
 
 		Assert.Equal(GoblinTask.Carrying, TaskOf(s, 0));
 		Assert.Equal(Material.Stone, (Material)s.GoblinCarry[0]);

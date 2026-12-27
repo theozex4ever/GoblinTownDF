@@ -161,7 +161,8 @@ public sealed class HeroSystem
 
 	/// <summary>
 	/// The Hero a Cleric walks after: the most hurt one still up (the most Health missing, ties to the lowest index),
-	/// which may be itself, or the Knight while none is hurt. -1 when none is hurt and no Knight is up.
+	/// which may be itself, or the Knight while none is hurt. -1 when none is hurt and no Knight is up. A Routed Hero is
+	/// past helping: the Cleric stays with those who still stand.
 	/// </summary>
 	public static int ClericTarget(SimState s)
 	{
@@ -170,7 +171,7 @@ public sealed class HeroSystem
 		var knight = -1;
 		for (var h = 0; h < s.HeroCount; h++)
 		{
-			if (!IsUp(s, h))
+			if (!IsUp(s, h) || IsRouted(s, h))
 				continue;
 			var missing = HealthRules.MaxOf((HeroClass)s.HeroClass[h]) - s.HeroHealth[h];
 			if (missing > worst)
@@ -360,9 +361,9 @@ public sealed class HeroSystem
 		switch ((HeroClass)s.HeroClass[hero])
 		{
 			case HeroClass.Knight:
-				for (var g = 0; g < s.GoblinCount; g++)
-					if (!s.IsDead(g))
-						_goals.Add(s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]));
+				AddGoblins(s, hero, runners: false);
+				if (_goals.Count == 0)
+					AddGoblins(s, hero, runners: true);
 				break;
 			case HeroClass.Rogue:
 				AddFattestPiles(s, hero);
@@ -372,6 +373,21 @@ public sealed class HeroSystem
 				if (target >= 0)
 					_goals.Add(s.HeroTile[target]);
 				break;
+		}
+	}
+
+	// The living goblins a Knight goes after. A Grunt keeps its distance for as long as it runs, round and round the map's edge if it must, so one
+	// with a head start is left out unless runners are asked for. A Cornered one, or one that has stopped to catch its breath, is no runner.
+	void AddGoblins(SimState s, int hero, bool runners)
+	{
+		for (var g = 0; g < s.GoblinCount; g++)
+		{
+			if (s.IsDead(g))
+				continue;
+			var tile = s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]);
+			var running = (GoblinTask)s.GoblinTask[g] == GoblinTask.Fleeing && !GoblinTasks.IsCatchingBreath(s, g);
+			if (runners || !running || Distance(s, s.HeroTile[hero], tile) <= FleeRules.ChaseRadius)
+				_goals.Add(tile);
 		}
 	}
 
