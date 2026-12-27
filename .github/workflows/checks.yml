@@ -33,3 +33,5 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet build game/AThousandGoblinsDeep.csproj --nologo
+      # The soak harness builds and runs against today's sim.
+      - run: dotnet run -c Release --project tools/soak -- --seeds=2 --ticks=3000
