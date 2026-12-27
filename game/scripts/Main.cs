@@ -8,16 +8,15 @@ public partial class Main : Node
 {
 	Simulation _sim = null!;
 	WarrenView _view = null!;
-	Control _mapFrame = null!;
 	bool _panning;
 	Vector2 _panPointer;
-	TopBar _topBar = null!;
-	ToolPalette _palette = null!;
-	InspectorPanel _inspector = null!;
-	ScrollContainer _inspectorScroll = null!;
+	// The window's size when the map was last placed in it, so that a resize can keep the same tile in the middle.
+	Vector2 _screen;
+	Hud _hud = null!;
+	// The left button went down on a piece of the HUD and is still down: what it drags, such as the Inspector's scrollbar, has the pointer.
+	bool _hudDrag;
 	// The tile the Inspector shows, or -1 for none; the Inspector's scroll goes back to the top when it changes.
 	int _inspectedTile = -1;
-	SummaryPanel _summaryPanel = null!;
 	readonly WarrenSummary _summary = new();
 	// The map cell under the cursor, from the last mouse motion; kept so the Inspector follows the sim as it changes the tile.
 	Vector2I _hoverCell = new(-1, -1);
@@ -49,7 +48,7 @@ public partial class Main : Node
 
 		var s = _sim.State;
 		_view = new WarrenView { Sim = _sim, Icons = _icons };
-		BuildLayout(new Vector2(s.Width, s.Height) * WarrenView.CellSize);
+		BuildLayout();
 
 		_selection = new SelectionGesture(MouseButton.Left, new Vector2I(s.Width, s.Height), CellAt);
 		_removal = new SelectionGesture(MouseButton.Right, new Vector2I(s.Width, s.Height), CellAt);
@@ -61,6 +60,9 @@ public partial class Main : Node
 
 		Refresh();
 		_iconTimeUsec = IconClock();
+		// The game itself opens close in on the goblins; the checks open on the whole map.
+		if (GetTree().CurrentScene == this)
+			LookAtGoblins();
 	}
 
 	// A new run, or the recorded one asked for. False, with the reason on the console, when what was asked for cannot be had.
@@ -121,137 +123,58 @@ public partial class Main : Node
 			GetViewport().SizeChanged -= OnViewportResized;
 	}
 
-	// A resize can rescale the viewport, so the pointer's position in it changes without any motion.
-	void OnViewportResized() => Hover(GetViewport().GetMousePosition());
+	// A resize keeps the tile in the middle of the window there, and can move the pointer over the map without any motion.
+	void OnViewportResized()
+	{
+		var screen = Screen;
+		_view.Position += ((screen - _screen) / 2).Floor();
+		_screen = screen;
+		ClampMapPosition();
+		Hover(GetViewport().GetMousePosition());
+	}
 
-	/// <summary>The view of the warren, wherever the layout has put it.</summary>
+	Vector2 Screen => GetViewport().GetVisibleRect().Size;
+
+	/// <summary>The view of the warren, wherever it has been panned to.</summary>
 	public WarrenView View => _view;
 
-	// A top bar over three columns: the left panel, the map centred in what is left, and the right panel. Panels stop the
-	// mouse, so a click on one never reaches the map; everything else lets it through to _UnhandledInput.
-	void BuildLayout(Vector2 mapSize)
+	// The map fills the screen, with the country round it, and the HUD hangs over it. Events the HUD does not stop come to _UnhandledInput.
+	void BuildLayout()
 	{
-		var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-		UiTheme.ApplyTo(root);
-		root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		AddChild(root);
+		// Past the end of the country round the map there is only the dark.
+		var dark = new ColorRect { Color = MapSurround.FarDark, MouseFilter = Control.MouseFilterEnum.Ignore };
+		dark.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		AddChild(dark);
+		var window = new Control { Name = "MapFrame", MouseFilter = Control.MouseFilterEnum.Ignore };
+		window.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		AddChild(window);
+		window.AddChild(_view);
+		_screen = Screen;
+		_view.Position = OverviewPosition;
 
-		var background = new TextureRect
-		{
-			StretchMode = TextureRect.StretchModeEnum.Tile,
-			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
-			MouseFilter = Control.MouseFilterEnum.Ignore,
-		};
-		using (var flagstones = GD.Load<Texture2D>(UiTheme.ArtPath("backdrop")))
-			background.Texture = flagstones;
-		background.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		root.AddChild(background);
-
-		var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		margin.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		foreach (var side in new[] { "left", "top", "right", "bottom" })
-			margin.AddThemeConstantOverride($"margin_{side}", 8);
-		root.AddChild(margin);
-
-		var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		column.AddThemeConstantOverride("separation", 8);
-		margin.AddChild(column);
-
-		var topBar = new PanelContainer { Name = "TopPanel", ThemeTypeVariation = UiTheme.BarPanel };
-		column.AddChild(topBar);
-		_topBar = new TopBar();
-		_topBar.PauseClicked += () => Apply(new SetPaused(!_sim.State.Paused));
-		_topBar.SpeedClicked += speed => Apply(new SetSpeed(speed));
-		_topBar.LevelClicked += ChangeLevel;
-		_topBar.OverviewClicked += ResetMapView;
-		topBar.AddChild(_topBar);
-
-		var body = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-		body.AddThemeConstantOverride("separation", 8);
-		column.AddChild(body);
-
-		var left = SideColumn(LeftPanelWidth, 6);
-		body.AddChild(left);
-		left.AddChild(TitlePlate());
-		var navigation = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-		left.AddChild(navigation);
-		// The column scrolls rather than pushing the map down when the colour key is unfolded in a short window.
-		var leftScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-		navigation.AddChild(leftScroll);
-		var leftColumn = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-		leftScroll.AddChild(leftColumn);
-		_palette = new ToolPalette();
-		_palette.ToolClicked += PickTool;
-		leftColumn.AddChild(_palette);
-		leftColumn.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
-		leftColumn.AddChild(new ColourKey());
-
-		// The map area clips the scenery round the map, which runs far past it.
-		var mapArea = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipContents = true };
-		body.AddChild(mapArea);
-		// The iron sits behind the map's own frame, not in it, so a zoomed map's clipping leaves it alone. At the overview the scenery that meets the
-		// map's edge covers it; zoomed, it frames the window against the still backdrop.
-		_mapFrame = new Control { Name = "MapFrame", MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = mapSize, Size = mapSize };
-		var mount = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = mapSize };
-		mapArea.AddChild(mount);
-		mount.AddChild(MapSurround.Backdrop(_mapFrame, _view));
-		var band = new Panel { ThemeTypeVariation = UiTheme.MapFramePanel, MouseFilter = Control.MouseFilterEnum.Ignore };
-		mount.AddChild(band);
-		(band.Position, band.Size) = (Vector2.One * -MapBorder, mapSize + Vector2.One * 2 * MapBorder);
-		mount.AddChild(_mapFrame);
-		_mapFrame.AddChild(_view);
-
-		var right = SideColumn(RightPanelWidth, 8);
-		body.AddChild(right);
-		var warren = new PanelContainer();
-		right.AddChild(warren);
-		_summaryPanel = new SummaryPanel();
-		warren.AddChild(_summaryPanel);
-		var under = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-		right.AddChild(under);
-		// The Inspector scrolls within the space the Warren summary leaves, so a tile of seven goblins never grows the panel or moves the map.
-		_inspectorScroll = new ScrollContainer
-		{
-			Name = "InspectorScroll",
-			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-			SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-			CustomMinimumSize = new Vector2(0, InspectorMinHeight),
-		};
-		under.AddChild(_inspectorScroll);
-		_inspector = new InspectorPanel { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-		_inspectorScroll.AddChild(_inspector);
+		_hud = new Hud { Name = "Hud" };
+		_hud.PauseClicked += () => Apply(new SetPaused(!_sim.State.Paused));
+		_hud.SpeedClicked += speed => Apply(new SetSpeed(speed));
+		_hud.LevelClicked += ChangeLevel;
+		_hud.OverviewClicked += ResetMapView;
+		_hud.ToolClicked += PickTool;
+		_hud.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		AddChild(_hud);
 	}
 
-	// A column of panels, one over another; a new panel is another child.
-	static VBoxContainer SideColumn(int width, int gap)
+	Vector2 MapSize => new Vector2(_sim.State.Width, _sim.State.Height) * WarrenView.CellSize;
+
+	// The whole map at 1×: in the middle of the screen across, and of what the HUD leaves of it down.
+	Vector2 OverviewPosition => new Vector2((Screen.X - MapSize.X) / 2, Hud.ReachTop + (Screen.Y - Hud.ReachTop - Hud.ReachFoot - MapSize.Y) / 2).Floor();
+
+	void LookAtGoblins()
 	{
-		var side = new VBoxContainer { CustomMinimumSize = new Vector2(width, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
-		side.AddThemeConstantOverride("separation", gap);
-		return side;
+		var s = _sim.State;
+		var middle = Vector2.Zero;
+		for (var g = 0; g < s.GoblinCount; g++)
+			middle += new Vector2(s.GoblinX[g] + 0.5f, s.GoblinY[g] + 0.5f) * WarrenView.CellSize / s.GoblinCount;
+		SetZoom(2, (Screen / 2).Floor(), middle);
 	}
-
-	// The game's name, over the Tools.
-	static PanelContainer TitlePlate()
-	{
-		var plate = new PanelContainer { Name = "TitlePlate", ThemeTypeVariation = UiTheme.PlatePanel };
-		var words = new VBoxContainer();
-		words.AddThemeConstantOverride("separation", -4);
-		plate.AddChild(words);
-		foreach (var (text, variation) in new[] { ("A THOUSAND", UiTheme.PlateSmallLabel), ("GOBLINS DEEP", UiTheme.PlateBigLabel) })
-		{
-			var line = UiTheme.Text(text, variation);
-			line.HorizontalAlignment = HorizontalAlignment.Center;
-			words.AddChild(line);
-		}
-		return plate;
-	}
-
-	const int MapBorder = 6;
-	const int InspectorMinHeight = 120;
-
-	const int LeftPanelWidth = 230;
-	const int RightPanelWidth = 290;
 
 	public override void _Process(double delta)
 	{
@@ -263,7 +186,7 @@ public partial class Main : Node
 		{
 			_view.QueueRedraw();
 			UpdateHover();
-			_topBar.SyncClock(_sim.State);
+			_hud.SyncClock(_sim.State);
 		}
 		// Age existing icons before observing new incidents, which start with their whole lifetime.
 		var iconsChanged = AgeIcons();
@@ -277,7 +200,7 @@ public partial class Main : Node
 			ShowIcons();
 		// Counted every frame, so changes made outside a tick (a Pile painted while paused) show at once.
 		_summary.Count(_sim.State);
-		_summaryPanel.Show(_summary);
+		_hud.ShowSummary(_summary);
 	}
 
 	/// <summary>The Warren summary as of the last frame.</summary>
@@ -286,32 +209,19 @@ public partial class Main : Node
 	/// <summary>The live Event icons. Presentation only: the sim neither reads nor knows them.</summary>
 	public EventIconBoard Icons => _icons;
 
-	/// <summary>The depth readout in the top bar: the viewed level and its Band.</summary>
-	public string DepthText => _topBar.DepthText;
-
-	/// <summary>The clock in the top bar.</summary>
-	public string ClockText => _topBar.ClockText;
-
-	/// <summary>The pause cue in the top bar: empty unless the warren is paused.</summary>
-	public string PausedText => _topBar.PausedText;
-
-	/// <summary>The top bar's pause cue, for layout checks.</summary>
-	public Label PausedBanner => _topBar.PausedBanner;
-
-	/// <summary>The Party's news in the top bar: the warning line, then the arrival banner; empty otherwise.</summary>
-	public string NewsText => _topBar.NewsText;
-
-	/// <summary>The top bar's news label, for layout checks.</summary>
-	public Label NewsBanner => _topBar.NewsBanner;
+	/// <summary>The HUD over the map.</summary>
+	public Hud Hud => _hud;
 
 	/// <summary>What the Inspector shows: the goblin or tile under the cursor on the viewed level, or <see cref="Inspection.Nothing"/> off the map.</summary>
 	public Inspection Inspection { get; private set; } = Inspection.Nothing;
 
 	// A drag in progress owns the mouse before the panels see it, so dragging off the map over a panel still sweeps and
 	// still ends; the gesture clamps the far corner to the map. Motion also moves the hover here, so leaving the map for
-	// anywhere but the Inspector clears it.
+	// any piece of the HUD but the Inspector clears it.
 	public override void _Input(InputEvent @event)
 	{
+		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left } left)
+			_hudDrag = left.Pressed && _hud.Covers(left.Position);
 		if (@event is InputEventMouseMotion motion)
 			Hover(motion.Position);
 		if (_panning && @event is InputEventMouse && HandleMapNavigation(@event))
@@ -327,6 +237,9 @@ public partial class Main : Node
 	{
 		if (@event is InputEventMouseMotion motion)
 			Hover(motion.Position);
+		// A piece of the HUD keeps its clicks, but Godot hands the wheel on when whatever is under it has nothing to scroll.
+		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheeled && _hud.Covers(wheeled.Position))
+			return;
 		if (HandleMapNavigation(@event))
 		{
 			GetViewport().SetInputAsHandled();
@@ -341,13 +254,18 @@ public partial class Main : Node
 			GetViewport().SetInputAsHandled();
 	}
 
+	// The tile under a piece of the HUD is hidden, and not hovered.
 	void Hover(Vector2 position)
 	{
 		_pointer = position;
 		_hoverOrigin = _view.GlobalPosition;
-		var cell = _mapFrame.GetGlobalRect().HasPoint(position) ? CellAt(position) : new Vector2I(-1, -1);
+		if (_hudDrag)
+			return;
+		_hud.PointAt(position);
+		var covered = _hud.Covers(position);
+		var cell = covered ? new Vector2I(-1, -1) : CellAt(position);
 		// A pointer on its way from a tile to the Inspector, to scroll it, keeps the tile; any other way off the map clears it.
-		if (IsOnMap(cell) || !IsReachingInspector(position))
+		if (IsOnMap(cell) || !IsReachingInspector(position, covered))
 			_hoverCell = cell;
 		UpdateHover();
 	}
@@ -355,28 +273,27 @@ public partial class Main : Node
 	// Shift-wheel keeps the Inspector shortcut available while the ordinary wheel zooms the map.
 	bool ScrollInspector(InputEventMouseButton wheel)
 	{
-		if (!wheel.ShiftPressed || _selection.Dragging || _removal.Dragging || !_mapFrame.GetGlobalRect().HasPoint(wheel.Position))
+		if (!wheel.ShiftPressed || _selection.Dragging || _removal.Dragging)
 			return false;
-		var bar = _inspectorScroll.GetVScrollBar();
+		var scroll = _hud.InspectorScroll;
+		var bar = scroll.GetVScrollBar();
 		if (bar.MaxValue <= bar.Page)
 			return false;
 		var notch = (int)Math.Max(1, bar.Page / 8 * Math.Max(1f, wheel.Factor));
-		_inspectorScroll.ScrollVertical += wheel.ButtonIndex == MouseButton.WheelUp ? -notch : notch;
+		scroll.ScrollVertical += wheel.ButtonIndex == MouseButton.WheelUp ? -notch : notch;
 		return true;
 	}
 
 	bool IsOnMap(Vector2I cell) => cell.X >= 0 && cell.Y >= 0 && cell.X < _sim.State.Width && cell.Y < _sim.State.Height;
 
-	// True right of the map, from the map's top (or the Inspector's, if higher) down and out, and over the Inspector wherever it lies: the ground a
-	// pointer covers going to the Inspector or dragging its scrollbar, which a drag can take past the window.
-	bool IsReachingInspector(Vector2 position)
+	// True over the Inspector's board, and on the ground left of the map, clear of any other piece: where a pointer goes on its way from the map's
+	// edge to the board.
+	bool IsReachingInspector(Vector2 position, bool covered)
 	{
 		if (!IsOnMap(_hoverCell))
 			return false;
-		var inspector = _inspectorScroll.GetGlobalRect();
-		var east = _mapFrame.GetGlobalRect().End.X;
-		var top = Math.Min(_mapFrame.GlobalPosition.Y, inspector.Position.Y);
-		return inspector.HasPoint(position) || (position.X >= east && position.Y >= top);
+		var board = _hud.InspectorScroll.GetParent<Control>().GetGlobalRect();
+		return board.HasPoint(position) || (!covered && position.X < _view.GlobalPosition.X && position.Y >= _view.GlobalPosition.Y);
 	}
 
 	// Only one button owns a drag; removal is available with no tool picked.
@@ -386,8 +303,6 @@ public partial class Main : Node
 			return _selection.Handle(@event);
 		if (_removal.Dragging)
 			return _removal.Handle(@event);
-		if (@event is InputEventMouseButton { Pressed: true } press && !_mapFrame.GetGlobalRect().HasPoint(press.Position))
-			return false;
 		return _removal.Handle(@event) || (_tool != Tool.None && _selection.Handle(@event));
 	}
 
@@ -408,10 +323,9 @@ public partial class Main : Node
 		}
 		if (_panning)
 			return input is InputEventMouse;
-		if (_selection.Dragging || _removal.Dragging || input is not InputEventMouseButton { Pressed: true } button
-			|| !_mapFrame.GetGlobalRect().HasPoint(button.Position))
+		if (_selection.Dragging || _removal.Dragging || input is not InputEventMouseButton { Pressed: true } button)
 			return false;
-		if (button.ButtonIndex == MouseButton.Middle && _view.Scale.X > 1)
+		if (button.ButtonIndex == MouseButton.Middle)
 		{
 			_panning = true;
 			_panPointer = button.Position;
@@ -420,26 +334,32 @@ public partial class Main : Node
 		if (button.ShiftPressed || button.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown))
 			return false;
 
-		var point = _view.ToLocal(button.Position);
 		// Zoom doubles and halves, so the art, drawn at twice the tile, always lands on whole pixels: 1×, 2× and 4×.
 		var zoom = Math.Clamp(button.ButtonIndex == MouseButton.WheelUp ? _view.Scale.X * 2 : _view.Scale.X / 2, 1, 4);
-		_view.Scale = Vector2.One * zoom;
-		_view.TextureFilter = WarrenView.FilterFor(zoom);
-		_view.Position = button.Position - _mapFrame.GlobalPosition - point * zoom;
-		_mapFrame.ClipContents = zoom > 1;
-		ClampMapPosition();
-		_topBar.SyncZoom(zoom);
+		SetZoom(zoom, button.Position, _view.ToLocal(button.Position));
 		Hover(button.Position);
 		return true;
 	}
 
+	// Zooms so that the map's own point lies at that place on the screen, or as near as the map's edges allow.
+	void SetZoom(float zoom, Vector2 at, Vector2 point)
+	{
+		_view.Scale = Vector2.One * zoom;
+		_view.TextureFilter = WarrenView.FilterFor(zoom);
+		_view.Position = at - point * zoom;
+		ClampMapPosition();
+		_hud.SyncZoom(zoom);
+	}
+
+	// The map may be panned until its edge is clear of the HUD that hangs over it and, zoomed, a little further, to look at what grows there.
 	void ClampMapPosition()
 	{
-		var size = new Vector2(_sim.State.Width, _sim.State.Height) * WarrenView.CellSize * _view.Scale;
-		// A zoomed view may be panned a little past the map's edge, to look at what grows there.
+		var size = MapSize * _view.Scale;
 		var past = _view.Scale.X > 1 ? MapSurround.PanMargin * _view.Scale.X : 0;
-		_view.Position = new Vector2(Math.Clamp(_view.Position.X, _mapFrame.Size.X - size.X - past, past),
-			Math.Clamp(_view.Position.Y, _mapFrame.Size.Y - size.Y - past, past));
+		var overview = OverviewPosition;
+		_view.Position = new Vector2(
+			Math.Clamp(_view.Position.X, Math.Min(overview.X, Screen.X - size.X - Hud.ReachRight - past), Math.Max(overview.X, Hud.ReachLeft + past)),
+			Math.Clamp(_view.Position.Y, Math.Min(overview.Y, Screen.Y - size.Y - Hud.ReachFoot - past), Math.Max(overview.Y, Hud.ReachTop + past)));
 	}
 
 	void ResetMapView()
@@ -448,9 +368,8 @@ public partial class Main : Node
 		_panning = false;
 		_view.Scale = Vector2.One;
 		_view.TextureFilter = WarrenView.FilterFor(1);
-		_view.Position = Vector2.Zero;
-		_mapFrame.ClipContents = false;
-		_topBar.SyncZoom(1);
+		_view.Position = OverviewPosition;
+		_hud.SyncZoom(1);
 		Hover(_pointer);
 	}
 
@@ -463,9 +382,9 @@ public partial class Main : Node
 		if (tile != _inspectedTile)
 		{
 			_inspectedTile = tile;
-			_inspectorScroll.ScrollVertical = 0;
+			_hud.InspectorScroll.ScrollVertical = 0;
 		}
-		_inspector.Show(Inspection);
+		_hud.ShowInspection(Inspection);
 		Vector2I? hover = inMap ? _hoverCell : null;
 		if (_view.Hover != hover)
 		{
@@ -490,12 +409,9 @@ public partial class Main : Node
 
 	Vector2I CellAt(Vector2 position)
 	{
-		// A drag leaving the clipped close view ends at its visible edge, rather than painting beneath the HUD.
-		if (_view.Scale.X > 1 && (_selection?.Dragging == true || _removal?.Dragging == true))
-		{
-			var frame = _mapFrame.GetGlobalRect();
-			position = position.Clamp(frame.Position, frame.End - Vector2.One * 0.001f);
-		}
+		// A drag that leaves the window ends at its edge, rather than painting what cannot be seen.
+		if (_selection?.Dragging == true || _removal?.Dragging == true)
+			position = position.Clamp(Vector2.Zero, Screen - Vector2.One * 0.001f);
 		var cell = _view.ToLocal(position) / WarrenView.CellSize;
 		return new Vector2I(Mathf.FloorToInt(cell.X), Mathf.FloorToInt(cell.Y));
 	}
@@ -546,9 +462,6 @@ public partial class Main : Node
 				return tool;
 		throw new ArgumentOutOfRangeException(nameof(key), key, "No Tool has this key.");
 	}
-
-	/// <summary>The how-to under the Tool palette, for the picked Tool or for none.</summary>
-	public string ToolHint => _palette.Hint;
 
 	void PickTool(Tool tool)
 	{
@@ -634,8 +547,7 @@ public partial class Main : Node
 	// Every button and readout shows the sim and view as they are now, however they got that way.
 	void SyncHud()
 	{
-		_topBar.Sync(_sim.State, _viewZ);
+		_hud.Sync(_sim.State, _viewZ, _tool);
 		_view.QueueRedraw();
-		_palette.Sync(_tool);
 	}
 }

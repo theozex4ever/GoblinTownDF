@@ -17,18 +17,19 @@ public partial class MapSurround : Node2D
 	/// <summary>One thing standing in the surround: its art, and the rectangle of map pixels its art fills.</summary>
 	public readonly record struct Prop(string Art, Rect2 Rect);
 
-	/// <summary>How far past each side of the map the surround runs, in map pixels: more than the widest window shows.</summary>
-	public const int ReachX = 432, ReachY = 252;
+	/// <summary>How far past each side of the map the surround runs, in map pixels: all that a window of 1920×1200 shows at 1×.</summary>
+	public const int ReachX = 684, ReachY = 324;
 	/// <summary>How far a tall thing may reach over the map's edge. The surround is drawn beneath the map, so even this never covers a tile.</summary>
 	public const int Overlap = 0;
 	/// <summary>How far past the map's edge a zoomed view can be panned, in map pixels, to look at the woods.</summary>
 	public const int PanMargin = 2 * WarrenView.CellSize;
 
+	/// <summary>What lies past the end of the surround, in a wider window still.</summary>
+	public static readonly Color FarDark = new("0a0c0c");
+
 	const int Cell = WarrenView.CellSize;
 	static readonly Color EdgeColor = new(0.04f, 0.031f, 0.027f, 0.95f);
 	static readonly Color EdgeShade = new(0.04f, 0.031f, 0.027f, 0.45f);
-	// The view outside the zoomed map's window, dimmed so that it reads as a frame and not as more of what the window shows.
-	static readonly Color BackdropDim = new(0.88f, 0.88f, 0.9f);
 
 	static readonly Dictionary<string, Art> Arts = new();
 	static Texture2D? _sheet;
@@ -42,9 +43,6 @@ public partial class MapSurround : Node2D
 
 	SimState? _state;
 	int _level = -1;
-	// Set for the second copy, which stands still behind a zoomed map's window.
-	Control? _window;
-	WarrenView? _followed;
 
 	/// <summary>Draws the surround of <paramref name="state"/>'s map at level <paramref name="z"/>; redraws only when either has changed.</summary>
 	public void Show(SimState state, int z)
@@ -54,23 +52,6 @@ public partial class MapSurround : Node2D
 		_state = state;
 		_level = z;
 		QueueRedraw();
-	}
-
-	/// <summary>
-	/// The copy that fills the map area round a zoomed map, whose own surround is clipped to the map's <paramref name="window"/>. It stands still
-	/// at overview size, and hides at the overview, where the map's own surround fills the area.
-	/// </summary>
-	public static MapSurround Backdrop(Control window, WarrenView view) =>
-		new() { Name = "SurroundBackdrop", Visible = false, Modulate = BackdropDim, _window = window, _followed = view };
-
-	public override void _Ready() => SetProcess(_window is not null);
-
-	public override void _Process(double delta)
-	{
-		Position = _window!.Position;
-		Visible = _followed!.Scale.X > 1;
-		if (_followed.Sim is { } sim)
-			Show(sim.State, _followed.ViewZ);
 	}
 
 	public override void _Draw()
@@ -85,11 +66,6 @@ public partial class MapSurround : Node2D
 		var stone = _state.MaterialAt(_state.TileIndex(0, 0, _level)) == Goblins.Sim.Material.Stone;
 		DrawGround(_state, stone);
 		DrawDark(size, surface);
-		if (_window is not null)
-		{
-			// Behind the window the backdrop frames it.
-			DrawRect(map.Grow(3), EdgeShade, filled: false, width: 6);
-		}
 		foreach (var prop in surface ? Forest(size) : Rocks(size))
 		{
 			var distance = Distance(map, prop.Rect.GetCenter());

@@ -149,12 +149,13 @@ A replay gives its own orders; speed, pause and the view stay yours. When it end
 
 | Key | Action |
 |---|---|
-| <kbd>Space</kbd> | Pause (an amber banner in the top bar shows it, at any zoom) |
+| <kbd>Space</kbd> | Pause (the hanging sign says so, at any zoom) |
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>4</kbd> | Set speed |
 | <kbd>,</kbd> <kbd>.</kbd> | Move up / down a z-level |
 | Mouse wheel over the map | Zoom towards / away from the pointer, from 1× to 4× |
-| Middle-drag | Pan the map while zoomed in |
-| <kbd>Home</kbd> or **Overview** | Reset zoom and pan to show the whole map |
+| Middle-drag | Pan the map. The view opens at 2× on your goblins |
+| <kbd>Home</kbd> or the map slot | Reset zoom and pan to show the whole map |
+| The **?** slot | Hang up, or take down, the board saying what the map's colours mean |
 | <kbd>I</kbd> | Summon the Party of Heroes at once, for playtests. One Party per run. |
 | <kbd>Shift</kbd> + mouse wheel over a tile | Scroll that tile's Inspector list |
 | <kbd>Esc</kbd> | Clear the selected tool and any active drag |
@@ -176,13 +177,13 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Reading the map
 
-**Goblins.** Hunched, underfed and each somebody: Grunts come in five looks and Brutes in three, picked by the goblin's index, and a Brute stands taller and broader. Each has one still picture; they do not turn or move their legs yet. Carried materials and Need, Sleep and Chaos markers draw over them, and goblins one level away show as faint markers. The mouse wheel zooms the map to 1×, 2× or 4×. Zoom and pan stay within the map panel and carry across level changes.
+**Goblins.** Hunched, underfed and each somebody: Grunts come in five looks and Brutes in three, picked by the goblin's index, and a Brute stands taller and broader. Each has one still picture; they do not turn or move their legs yet. Carried materials and Need, Sleep and Chaos markers draw over them, and goblins one level away show as faint markers. The mouse wheel zooms the map to 1×, 2× or 4×. The map fills the window, the HUD hangs over it, and zoom and pan carry across level changes.
 
 **Heroes.** <kbd>I</kbd> brings a Party: a Knight, a Rogue and a Cleric walk in from one edge of the Surface, picked by the seed. They walk at goblin speed through your open tunnels and stairs and never dig. The Knight goes to the nearest goblin that is not running from him (a Starving one is too slow to count as running), the Rogue to the Pile holding the most Grub plus Grog, and the Cleric after the most-hurt Hero, or the Knight while none is hurt; it does not follow a Hero whose Nerve has broken. A Hero with no goal in reach waits. After 1,500 ticks they walk back to their edge and leave. A bar over a Hero shows Health below full, and a Downed Hero lies flat where it fell. Hover shows class, goal and Health. A Hero still up hits a goblin on its own tile or one beside it, at once and then every 10 ticks: the Knight for 4 Health, the Rogue for 2, the Cleric for 1. A hit Grunt flees, keeping what it carries; a hit Brute drops what it was doing and then carries on as usual. A hit goblin does not heal while a Hero is next to it, and dies at 0 Health. While a Hero it can reach is in the warren, a Brute drops its work, stomps to the nearest one and hits it for 3 every 10 ticks, without fleeing; Cravings wait, though a Brute out of Sleep still collapses. Hover a Brute to see which Hero it is after. A Hero at 0 Health is Downed.
 
 **Fleeing.** A Grunt with a Hero within 5 tiles on its level drops its Job, keeps what it carries and runs, until no Hero is within 8. It then stands and catches its breath for 50 ticks before it goes back to work. With no step that gets it farther away it is cornered: it stays put and hits a Hero beside it for 1 every 10 ticks. It runs onto an armed Spike only when no other step gets it away.
 
-**The arrival.** The Party also comes on its own, once per run. A warning line shows in the top bar the first time your Piles hold 150 units of Grub plus Grog, or at tick 11,400 if they never do, and the Party arrives 600 ticks later, however the stores fare meanwhile. A banner stays up while any Hero is on its feet in the warren, and the Speed drops to 1×; the game does not pause and the view does not move. A summoned Party counts as the run's one Party.
+**The arrival.** The Party also comes on its own, once per run. A warning hangs on the sign at the top of the screen the first time your Piles hold 150 units of Grub plus Grog, or at tick 11,400 if they never do, and the Party arrives 600 ticks later, however the stores fare meanwhile. The sign stays up while any Hero is on its feet in the warren, and the Speed drops to 1×; the game does not pause and the view does not move. A summoned Party counts as the run's one Party.
 
 **Nerve.** Each Hero arrives with 100 Nerve and never gets any back. A fallen ally costs every other Hero all 100, stepping on a Spike costs 30, and being outnumbered (more goblins than Heroes within 3 tiles) costs 1 every 2 ticks. A Cleric still on its feet halves all of these within 5 tiles of itself, and every 20 ticks heals 3 Health to the most-hurt Hero within 3 tiles, so it is the one to kill first. At 0 Nerve a Hero flees to the Party's edge alone, ringed and sweating, and is gone; a fleeing Rogue takes its sack with it. Hover shows Nerve.
 
@@ -196,7 +197,9 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 **Piles.** Each Pile tile holds up to 30 units of each material. Goblins carry to the nearest Pile with room, or wait holding the unit until one appears. Painting skips any tile holding more than 30 of a material. A Pile tile draws two material icons and counts: a full material first (highlighted), then the largest. Counts keep their material colours.
 
-**Inspector.** The right-hand panel shows what is under the cursor: over goblins, one block for each goblin on the tile in order, with its name and Role, its Task, the words of its Event icon while that shows, its Grub, Grog and Sleep meters as bars with the Craving threshold marked, and its Chaos bar with the acting-out threshold marked (a crowd taller than the panel scrolls inside it, by Shift + mouse wheel over the tile, or over the panel once the pointer has left the map for it, or by its scrollbar; Inspector scrolling keeps the camera in place); over a Pile tile, every count; over any other tile, what it is, what is marked on it and what lies loose there. Above it, the **Warren summary** totals each material, stored and loose, and counts the goblins working, idle, craving and asleep.
+**Inspector.** The board at the bottom left shows what is under the cursor, and shrinks to a plank when nothing is: over goblins, one block for each goblin on the tile in order, with its name and Role, its Task, the words of its Event icon while that shows, its Grub, Grog and Sleep meters as ten pips each with the Craving threshold marked, and its Chaos with the acting-out threshold marked (a crowd taller than the board scrolls inside it, by Shift + mouse wheel over the tile, or over the board itself, or by its scrollbar; Inspector scrolling keeps the camera in place); over a Pile tile, every count; over any other tile, what it is, what is marked on it and what lies loose there.
+
+**The rest of the HUD.** The **Warren summary** hangs at the top left: a banner with how many goblins live and how many are working, idle, craving and asleep, then one tag per material with what is stored on Piles and, smaller, what lies loose (`+14`). Grub and Grog turn red when there are fewer units than goblins. The iron plate at the top right holds the Day, the exact tick, Pause and Speed; a **Day** is 2,400 ticks and only the HUD counts it. Under it the shaft shows which level you are on, and its two keys move up and down. The **Tool belt** runs along the foot of the screen, with a note over it saying what the picked Tool does.
 
 | You see | It means |
 |---|---|

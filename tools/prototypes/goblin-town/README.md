@@ -34,6 +34,6 @@ Heroes come in three of each class: Knights by tabard and helm, Rogues by hood a
 - `rooms.py` draws the Rooms, and `wear.py` ages them: one muted ramp per Room, stains, grit.
 - `stock.py` weathers the materials and the Spike.
 - `scenery.py`: the dark wood, the fog, and what lies on the ground.
-- `hud.py`: the iron frames.
+- `hud.py`: the HUD's pieces and icons: cloth, timber, iron, chain, parchment and the level shaft.
 
 Ground stays darker and lower in contrast than the bodies that walk on it.

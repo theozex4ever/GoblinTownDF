@@ -1,32 +1,21 @@
-"""The HUD art: iron and charcoal nine-patch frames and small icons, drawn at one art pixel per screen pixel.
+"""The HUD art: timber, cloth, iron and parchment pieces, and small icons.
 
     python3 tools/prototypes/goblin-town/generator/hud.py [--sheet <png>]
 
 Writes game/art/ui/*.png. The editable sources under ../sources/ui/ are made from those with Aseprite (see game/art/ui/README.md).
-Every colour of the frames is in the palette below, and every icon is graded by grade(), so the HUD is regraded here (and its text
-and bars in game/scripts/UiTheme.cs). Frames are tiled, never scaled, so their wear does not smear.
+The pieces are drawn at half size and saved doubled, so one of their pixels is two of the screen's; the icons are saved as drawn.
+Colours of the words and of the flat boxes are in game/scripts/UiTheme.cs. Every piece draws its wear from its own seed, so a change
+to one leaves the others alone.
 """
 import pathlib
+import random
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parents[4]
 OUT = ROOT / "game" / "art" / "ui"
-
-# ── palette ──
-BLACK = "#060505"                                   # every outline
-IRON = "#141311"                                    # a panel's face
-IRON_DEEP = "#0d0c0b"                               # a recess
-IRON_SHADE = "#0a0908"
-IRON_RAISED, IRON_HOVER, IRON_LIP = "#1e1c19", "#28251f", "#121110"
-STEEL_LIT, STEEL, STEEL_DIM = "#6a6355", "#4b463c", "#302c26"
-BRONZE_LIT, BRONZE, BRONZE_DIM = "#8c7148", "#665131", "#40331f"
-AMBER_LIT, AMBER, AMBER_FACE, AMBER_DIM = "#c0934a", "#8d6a2f", "#2b2113", "#1d170d"
-RUST_LIT, RUST, RUST_FACE, RUST_DEEP = "#a4512f", "#7a3420", "#391510", "#1d0e0b"
-WOOD_LIT, WOOD, WOOD_DARK, WOOD_LINE = "#3d2c1d", "#2b1f15", "#1f160f", "#150f0a"
-STONE, STONE_LIT, STONE_LOW, MORTAR = "#0d0c0b", "#11100e", "#0b0a09", "#080707"
 
 
 def rgba(c, a=255):
@@ -34,216 +23,285 @@ def rgba(c, a=255):
     return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), a)
 
 
+def ramp(*colours):
+    """Five steps of one material, dark to light."""
+    return [rgba(c) for c in colours]
+
+
 CLEAR = (0, 0, 0, 0)
+INK = rgba("0e0b09")                                # every outline
+WOOD = ramp("241810", "35241a", "463022", "57402c", "6b5039")
+IRON = ramp("151517", "232326", "35353a", "4c4c52", "6e6e74")
+PAPER = ramp("5b4a30", "8f7a52", "b39c6e", "cbb688", "dccaa0")
+CLOTH = ramp("1d0f0e", "3a1917", "55231d", "6f3026", "8a4030")
+EARTH = ramp("1c130d", "2b1e15", "3b2a1d", "4c3827", "5e4833")
+STONE = ramp("121316", "1e2024", "2c2f34", "3e4249", "565b63")
+GRASS = ramp("2a321f", "39432a", "4b5634")
+AMBER, AMBER_DIM, AMBER_FACE = rgba("d59a3a"), rgba("8a5a1c"), rgba("4a3518")
 
-# ── nine-patch geometry ──
+
+# --- the pieces, at half size --------------------------------------------------------------------------------------------
 
 
-def frame(w, h, cut, rings, fill, rings_br=None):
-    """A chamfered box. rings[0] is the outermost pixel ring; rings_br, if given, colours the bottom and right sides."""
-    img = np.zeros((h, w, 4), np.uint8)
-    for y in range(h):
-        for x in range(w):
-            dx, dy = min(x, w - 1 - x), min(y, h - 1 - y)
-            d = min(dx, dy, dx + dy - cut)
-            if d < 0:
-                continue
-            br = (y > h / 2 and dy <= dx) or (x > w / 2 and dx < dy)
-            table = rings_br if (br and rings_br) else rings
-            img[y, x] = rgba(table[d]) if d < len(table) else (rgba(fill) if fill else CLEAR)
+def blank(w, h):
+    img = Image.new("RGBA", (w, h), CLEAR)
+    return img, ImageDraw.Draw(img)
+
+
+def planks(img, box, rng, board=9):
+    """Boards laid lengthwise, each with its own tone, a lit top edge and a dark joint, and the odd knot or split."""
+    px = img.load()
+    x0, y0, x1, y1 = box
+    y = y0
+    while y <= y1:
+        bottom = min(y1, y + board - 1)
+        base = rng.choice([1, 2, 2, 3])
+        for yy in range(y, bottom + 1):
+            left, tone = 0, base
+            for x in range(x0, x1 + 1):
+                if left == 0:
+                    tone, left = base + rng.choice([-1, 0, 0, 0, 0, 1]), rng.randint(5, 22)
+                left -= 1
+                step = min(4, base + 1) if yy == y else 0 if yy == bottom else tone
+                px[x, yy] = WOOD[max(0, min(4, step))]
+        for _ in range((x1 - x0) // 40 + 1):
+            x, yy = rng.randint(x0 + 3, x1 - 6), min(bottom, rng.randint(y + 2, max(y + 2, bottom - 2)))
+            for i in range(rng.randint(2, 6)):
+                if x + i < x1:
+                    px[x + i, yy] = WOOD[0]
+        y = bottom + 1
+
+
+def edge(draw, box, tones):
+    """An inked border with the light on its top and left."""
+    x0, y0, x1, y1 = box
+    draw.rectangle(box, outline=INK)
+    draw.line((x0 + 1, y0 + 1, x1 - 1, y0 + 1), fill=tones[4])
+    draw.line((x0 + 1, y0 + 1, x0 + 1, y1 - 1), fill=tones[3])
+    draw.line((x0 + 1, y1 - 1, x1 - 1, y1 - 1), fill=tones[0])
+    draw.line((x1 - 1, y0 + 1, x1 - 1, y1 - 1), fill=tones[1])
+
+
+def rivet(draw, x, y):
+    draw.rectangle((x - 1, y - 1, x + 1, y + 1), fill=IRON[2])
+    draw.point((x - 1, y - 1), fill=IRON[4])
+    draw.point((x + 1, y + 1), fill=IRON[0])
+
+
+def corners(draw, w, h, x=3, y=4):
+    for at in ((x, y), (w - 1 - x, y), (x, h - 1 - y), (w - 1 - x, h - 1 - y)):
+        rivet(draw, *at)
+
+
+def strap(draw, x, y0, y1, width):
+    draw.rectangle((x, y0, x + width - 1, y1), fill=IRON[1], outline=INK)
+    draw.line((x + 1, y0 + 1, x + 1, y1 - 1), fill=IRON[3])
+    rivet(draw, x + width // 2, y0 + 4)
+    rivet(draw, x + width // 2, y1 - 4)
+
+
+def banner():
+    """The horde's cloth on its pole: torn along the bottom. The middle of it repeats, so it hangs as long as it needs to."""
+    rng = random.Random(4)
+    w, h = 62, 74
+    img, draw = blank(w, h)
+    px = img.load()
+    folds = [2, 2, 3, 3, 2, 1, 1, 2]
+    for y in range(4, h):
+        for x in range(3, w - 3):
+            worn = (rng.random() < 0.04) - (rng.random() < 0.08)
+            px[x, y] = CLOTH[max(0, min(4, folds[(x // 4) % 8] + worn))]
+    for x in (3, w - 4):
+        draw.line((x, 4, x, h - 9), fill=INK)
+    for x in (6, w - 7):
+        draw.line((x, 6, x, h - 11), fill=rgba("8a6a34"))
+    for x in range(3, w - 3):
+        cut = 6 - abs(x - w // 2) * 6 // (w // 2)
+        for y in range(h - 1 - cut - rng.randint(0, 1), h):
+            px[x, y] = CLEAR
+    planks(img, (0, 0, w - 1, 4), rng, 5)
+    edge(draw, (0, 0, w - 1, 5), WOOD)
     return img
 
 
-def stamp(img, x, y, rows, key, flip_x=False, flip_y=False):
+def chain(draw, x, y0, y1):
+    for y in range(y0, y1):
+        draw.point((x + y % 2, y), fill=IRON[4 if y % 2 else 2])
+        draw.point((x + 1 - y % 2, y), fill=INK)
+
+
+def link():
+    """Two links of chain, to repeat."""
+    img, draw = blank(2, 4)
+    chain(draw, 0, 0, 4)
+    return img
+
+
+def store():
+    """A tag on two chains, for one material."""
+    rng = random.Random(9)
+    w, h = 38, 34
+    img, draw = blank(w, h)
+    for x in (8, w - 9):
+        chain(draw, x, 0, 9)
+    planks(img, (0, 8, w - 1, h - 1), rng, 13)
+    edge(draw, (0, 8, w - 1, h - 1), WOOD)
+    for x in (8, w - 9):
+        rivet(draw, x, 11)
+    return img
+
+
+def board(w, h, seed, course):
+    """A board with a rivet in each corner."""
+    img, draw = blank(w, h)
+    planks(img, (0, 0, w - 1, h - 1), random.Random(seed), course)
+    edge(draw, (0, 0, w - 1, h - 1), WOOD)
+    corners(draw, w, h)
+    return img
+
+
+def iron():
+    """A plain iron plate."""
+    rng = random.Random(21)
+    w, h = 104, 44
+    img, draw = blank(w, h)
+    px = img.load()
+    for y in range(h):
+        for x in range(w):
+            worn = rng.random()
+            px[x, y] = IRON[max(0, (2 if y < h * 0.55 else 1) + (worn < 0.05) - (0.05 <= worn < 0.10))]
+    for _ in range(14):
+        x, y = rng.randint(3, w - 14), rng.randint(3, h - 4)
+        draw.line((x, y, x + rng.randint(3, 9), y), fill=IRON[3])
+    edge(draw, (0, 0, w - 1, h - 1), IRON)
+    corners(draw, w, h, 4, 4)
+    return img
+
+
+def belt():
+    """The timber the Tools hang on, with straps at its ends and between its groups. Its foot runs off the screen."""
+    rng = random.Random(3)
+    w, h = 316, 43
+    img, draw = blank(w, h)
+    planks(img, (4, 5, w - 5, h - 1), rng, 10)
+    edge(draw, (4, 5, w - 5, h + 1), WOOD)
+    for x in (0, w - 9):
+        strap(draw, x, 1, h + 1, 9)
+    for x in (86, 262):
+        strap(draw, x, 3, h, 6)
+    return img
+
+
+def slot(rim, face, lit=False):
+    """A square iron socket."""
+    img, draw = blank(32, 32)
+    draw.rectangle((0, 0, 31, 31), fill=INK)
+    draw.rectangle((1, 1, 30, 30), fill=IRON[1])
+    draw.rectangle((2, 2, 29, 29), fill=rim)
+    draw.rectangle((4, 4, 27, 27), fill=face)
+    draw.line((2, 2, 29, 2), fill=IRON[4])
+    draw.line((2, 2, 2, 29), fill=IRON[4])
+    draw.line((4, 4, 27, 4), fill=INK)
+    draw.line((4, 4, 4, 27), fill=INK)
+    if lit:
+        draw.rectangle((1, 1, 30, 30), outline=AMBER)
+        draw.rectangle((2, 2, 29, 29), outline=AMBER_DIM)
+    for at in ((3, 3), (28, 3), (3, 28), (28, 28)):
+        draw.point(at, fill=IRON[4])
+    return img
+
+
+def tag():
+    """A bone tag with a key's letter on it."""
+    img, draw = blank(9, 10)
+    draw.rectangle((0, 1, 8, 9), fill=PAPER[3], outline=INK)
+    draw.line((1, 2, 7, 2), fill=PAPER[4])
+    draw.line((1, 8, 7, 8), fill=PAPER[1])
+    return img
+
+
+def note():
+    """Parchment, chewed along every edge."""
+    rng = random.Random(5)
+    w, h = 96, 40
+    img, _ = blank(w, h)
+    px = img.load()
+    for y in range(h):
+        for x in range(w):
+            tone = 2 if x < 3 or y < 3 or x > w - 4 or y > h - 4 else 3
+            tone -= rng.random() < 0.05
+            px[x, y] = PAPER[4 if rng.random() < 0.03 else tone]
+    for along, across, at in ((w, h, lambda i, d: (i, d)), (w, h, lambda i, d: (i, h - 1 - d)),
+                              (h, w, lambda i, d: (d, i)), (h, w, lambda i, d: (w - 1 - d, i))):
+        depth = 0
+        for i in range(along):
+            depth = max(0, min(2, depth + rng.choice([-1, 0, 0, 1])))
+            for d in range(depth):
+                px[at(i, d)] = CLEAR
+            if px[at(i, depth)][3]:
+                px[at(i, depth)] = INK
+    return img
+
+
+def stratum(tones, seed, top=False):
+    """One level of the shaft, with its ladder; the topmost has the turf on it."""
+    rng = random.Random(seed)
+    w, h = 44, 38
+    img, draw = blank(w, h)
+    px = img.load()
+    for y in range(h):
+        for x in range(w):
+            worn = rng.random()
+            px[x, y] = tones[1 if worn < 0.10 else 3 if worn < 0.16 else 2]
+    for _ in range(9):
+        x, y, l = rng.randint(1, w - 7), rng.randint(8 if top else 1, h - 5), rng.randint(2, 5)
+        draw.rectangle((x, y, x + l, y + rng.randint(1, 3)), fill=tones[1])
+        draw.line((x, y, x + l - 1, y), fill=tones[3])
+    start = 12 if top else 0
+    if top:
+        for x in range(w):
+            blade = rng.randint(3, 6)
+            for y in range(12):
+                px[x, y] = CLEAR if y < 12 - blade else rng.choice(GRASS)
+    draw.rectangle((16, start, 27, h), fill=rgba("0c0a08"))
+    draw.line((15, start, 15, h), fill=WOOD[3])
+    draw.line((28, start, 28, h), fill=WOOD[2])
+    for y in range(start + 2, h, 5):
+        draw.line((17, y, 26, y), fill=WOOD[3])
+        draw.line((17, y + 1, 26, y + 1), fill=WOOD[0])
+    return img
+
+
+def lantern():
+    img, draw = blank(11, 15)
+    draw.rectangle((3, 0, 7, 1), fill=IRON[3])
+    draw.rectangle((1, 3, 9, 13), fill=INK)
+    draw.rectangle((2, 4, 8, 12), fill=rgba("e0a23c"))
+    draw.rectangle((4, 6, 6, 11), fill=rgba("ffe39a"))
+    draw.rectangle((1, 2, 9, 3), fill=IRON[2])
+    draw.rectangle((1, 13, 9, 14), fill=IRON[2])
+    return img
+
+
+def pieces():
+    return {
+        "banner": banner(), "store": store(), "sign": board(208, 24, 2, 12), "chain": link(), "board": board(169, 118, 11, 11),
+        "iron": iron(), "belt": belt(), "slot": slot(IRON[2], IRON[0]), "slot-hover": slot(IRON[3], IRON[1]),
+        "slot-on": slot(IRON[3], AMBER_FACE, lit=True), "tag": tag(), "note": note(),
+        "shaft-surface": stratum(EARTH, 1, top=True), "shaft-dirt": stratum(EARTH, 2), "shaft-stone": stratum(STONE, 3), "lantern": lantern(),
+    }
+
+
+# --- icons --------------------------------------------------------------------------------------------------------------
+
+
+def stamp(img, x, y, rows, key):
     """Paints a character map onto img; '.' leaves the pixel alone."""
-    if flip_x:
-        rows = [r[::-1] for r in rows]
-    if flip_y:
-        rows = rows[::-1]
     for j, row in enumerate(rows):
         for i, ch in enumerate(row):
             if ch != "." and 0 <= y + j < img.shape[0] and 0 <= x + i < img.shape[1]:
                 img[y + j, x + i] = rgba(key[ch])
 
-
-def wear(img, inset, marks, seed):
-    """Pits and nicks on a face, placed once each: a repeatable scatter from the seed, kept off the border."""
-    rng = np.random.default_rng(seed)
-    h, w = img.shape[:2]
-    shapes = [["a"], ["aa"], ["a.", ".a"], ["b"], ["aaa"], ["a", "a"], [".b", "a."]]
-    for _ in range(marks):
-        x, y = int(rng.integers(inset, w - inset - 3)), int(rng.integers(inset, h - inset - 2))
-        stamp(img, x, y, shapes[int(rng.integers(0, len(shapes)))], {"a": IRON_SHADE, "b": "#1b1916"})
-
-
-STUD = [".aa.", "aHbc", "abbc", ".cc."]
-STUD_KEY = {"a": STEEL, "H": STEEL_LIT, "b": STEEL_DIM, "c": BLACK}
-
-
-def studs(img, inset):
-    h, w = img.shape[:2]
-    for x in (inset, w - inset - 4):
-        for y in (inset, h - inset - 4):
-            stamp(img, x, y, STUD, STUD_KEY)
-
-
-def plate_of_iron(edge, edge_br, seed):
-    img = frame(112, 112, 3, [BLACK, edge, BLACK], IRON, rings_br=[BLACK, edge_br, BLACK])
-    wear(img, 12, 46, seed)
-    studs(img, 5)
-    # Where the edge has been knocked about, near the corners.
-    for x, y in [(14, 1), (17, 1), (1, 19), (96, 110), (110, 92), (90, 1)]:
-        img[y, x] = rgba(IRON_SHADE)
-    return img
-
-
-def panel():
-    return plate_of_iron(STEEL, STEEL_DIM, 11)
-
-
-def plate():
-    """The title plate: the same iron with a bronze edge."""
-    return plate_of_iron(BRONZE_LIT, BRONZE_DIM, 23)
-
-
-def well():
-    """A recess: the shadow falls on the top and left, the bottom and right lips catch the light."""
-    return frame(16, 16, 2, [BLACK, "#090807"], IRON_DEEP, rings_br=[STEEL_DIM, "#0f0e0c"])
-
-
-def stripe():
-    return frame(8, 8, 1, [], "#181715")
-
-
-def button(line, line_br, face, lip):
-    img = frame(24, 24, 2, [BLACK, line], face, rings_br=[BLACK, line_br])
-    img[20:22, 2:22] = rgba(lip)
-    return img
-
-
-def buttons():
-    return {
-        "button": button(STEEL, STEEL_DIM, IRON_RAISED, IRON_LIP),
-        "button-hover": button(STEEL_LIT, STEEL, IRON_HOVER, IRON_LIP),
-        "button-pressed": button(AMBER, AMBER, AMBER_FACE, AMBER_DIM),
-        "button-disabled": button(STEEL_DIM, "#1b1917", IRON_DEEP, IRON_DEEP),
-    }
-
-
-def nav():
-    hover = frame(24, 24, 2, [BLACK, STEEL_DIM], "#1b1917")
-    active = frame(24, 24, 2, [BLACK, AMBER], AMBER_FACE, rings_br=[BLACK, "#5f481f"])
-    active[3:21, 2:4] = rgba(AMBER_LIT)
-    return {"nav-hover": hover, "nav-active": active}
-
-
-def keycap(face, top, side):
-    img = frame(16, 22, 2, [BLACK, top], face, rings_br=[BLACK, side])
-    img[18:21, 1:15] = rgba(side)
-    img[18, 2:14] = rgba(BLACK)
-    return img
-
-
-def sign():
-    """A stained board held at either end by an iron strap."""
-    w, h = 64, 44
-    img = np.zeros((h, w, 4), np.uint8)
-    board = frame(w - 8, h - 8, 1, [BLACK, WOOD_LIT, WOOD_LINE], WOOD, rings_br=[BLACK, WOOD_DARK, WOOD_LINE])
-    for y in (10, 25):
-        board[y, 3:-3] = rgba(WOOD_DARK)
-    board[18, 3:-3] = rgba(WOOD_LINE)
-    img[4:h - 4, 4:w - 4] = board
-    strap = frame(10, h - 2, 1, [BLACK, STEEL], STEEL_DIM, rings_br=[BLACK, "#1b1917"])
-    for x in (0, w - 10):
-        part = img[1:h - 1, x:x + 10]
-        img[1:h - 1, x:x + 10] = np.where(strap[:, :, 3:] > 0, strap, part)
-        for y in (5, h - 9):
-            stamp(img, x + 3, y, STUD, STUD_KEY)
-    return img
-
-
-def chip(edge, face, low):
-    img = frame(16, 20, 2, [BLACK, edge], face, rings_br=[BLACK, low])
-    img[17:19, 2:14] = rgba(low)
-    return img
-
-
-def portrait():
-    """A square iron and bronze frame with a dim patch of floor behind whoever sits for it."""
-    img = frame(56, 56, 3, [BLACK, BRONZE_LIT, BRONZE_DIM, BLACK], "#1a1612", rings_br=[BLACK, BRONZE, BRONZE_DIM, BLACK])
-    img[4, 4:52] = rgba(IRON_SHADE)
-    img[4:52, 4] = rgba(IRON_SHADE)
-    img[43:52, 4:52] = rgba("#241e17")
-    img[43, 4:52] = rgba("#2f271d")
-    return img
-
-
-def map_frame():
-    """An iron band round the warren with a dull bronze inner edge and plated corners. Only the outer 6 px ever show."""
-    img = frame(48, 48, 2, [BLACK, STEEL, STEEL_DIM, "#1e1c19", BRONZE_DIM, BLACK], BLACK,
-                rings_br=[BLACK, STEEL_DIM, "#1e1c19", "#1e1c19", BRONZE_DIM, BLACK])
-    corner = [
-        "..bbbbbbbbbb",
-        ".bHHHHHHHHHc",
-        "bHggggggggcc",
-        "bHgHbgccccc.",
-        "bHgbcgc.....",
-        "bHgggcc.....",
-        "bHgcccc.....",
-        "bHgc........",
-        "bHgc........",
-        "bHgc........",
-        "bHcc........",
-        "bcc.........",
-    ]
-    key = {"b": BLACK, "H": STEEL_LIT, "g": STEEL, "c": STEEL_DIM}
-    for fx in (False, True):
-        for fy in (False, True):
-            stamp(img, 48 - 12 if fx else 0, 48 - 12 if fy else 0, corner, key, flip_x=fx, flip_y=fy)
-    return img
-
-
-def rule_h():
-    img = np.zeros((2, 8, 4), np.uint8)
-    img[0] = rgba(BLACK)
-    img[1] = rgba(STEEL_DIM)
-    return img
-
-
-def rule_v():
-    return np.transpose(rule_h(), (1, 0, 2))
-
-
-def grabber(face, top):
-    return frame(8, 12, 2, [BLACK, top], face, rings_br=[BLACK, face])
-
-
-def backdrop():
-    """Irregular flagstones, near black and very quiet. Wraps both ways."""
-    size = 128
-    base, high, low, gap = rgba(STONE), rgba(STONE_LIT), rgba(STONE_LOW), rgba(MORTAR)
-    img = np.zeros((size, size, 4), np.uint8)
-    img[:] = base
-    courses = [(0, 30, [(6, 38), (44, 30), (74, 44), (118, 16)]), (30, 36, [(22, 46), (68, 26), (94, 56)]),
-               (66, 28, [(2, 26), (28, 42), (70, 34), (104, 26)]), (94, 34, [(14, 52), (66, 30), (96, 46)])]
-    for top, height, stones in courses:
-        for left, width in stones:
-            for j in range(height):
-                for i in range(width):
-                    x, y = (left + i) % size, (top + j) % size
-                    edge = min(i, width - 1 - i) + min(j, height - 1 - j)
-                    if i == width - 1 or j == height - 1 or edge < 2:
-                        img[y, x] = gap
-                    elif (j == 0 and i < width - 4) or (i == 0 and j < height - 4):
-                        img[y, x] = high
-                    elif j == height - 2 or i == width - 2:
-                        img[y, x] = low
-    for x, y, rows in [(16, 9, ["aa..", ".aaa"]), (83, 41, ["a..", "aa.", ".aa"]), (50, 79, ["..aa", "aaa."]), (109, 108, ["aa", ".a"]), (36, 112, ["a.", "aa"])]:
-        stamp(img, x, y, rows, {"a": MORTAR})
-    return img
-
-
-# --- icons --------------------------------------------------------------------------------------------------------------
 
 K = "#0a0807"
 
@@ -353,22 +411,6 @@ ICONS = {
         "kkkkkqqqqqqkkkkk..",
         ".....kkkkkk.......",
     ]),
-    "zoom": ({"k": K, "a": "#a4d5e9", "b": "#5aafd8", "r": "#e2b13c", "t": "#ae6f3b", "H": "#ffffff"}, [
-        "...kkkkk........",
-        ".kkrrrrrkk......",
-        ".krrHHaarrk.....",
-        "krrHHaaaarrk....",
-        "krHHaaaabbrk....",
-        "krHaaaaabbrk....",
-        "kraaaaabbbrk....",
-        "krraaabbbrrk....",
-        ".krrbbbbrrk.....",
-        ".kkrrrrrkttk....",
-        "...kkkkk.kttk...",
-        "..........kttk..",
-        "...........kttk.",
-        "............kk..",
-    ]),
     "hourglass": ({"k": K, "t": "#cd8d51", "u": "#814c2d", "g": "#a4d5e9", "s": "#f8d878", "S": "#e2b13c"}, [
         "kkkkkkkkkkkk",
         "ktttttttttuk",
@@ -403,16 +445,6 @@ ICONS = {
         "..................",
         "..................",
     ]),
-    "eye": ({"k": K, "a": "#f8e0a0", "b": "#eec578", "i": "#2984ba", "p": "#123a5c", "H": "#ffffff"}, [
-        "....kkkkkk....",
-        "..kkaaaaaakk..",
-        ".kaakkiikkaak.",
-        "kaaakiHpikaabk",
-        "kbaakippikabbk",
-        ".kbbkkiikkbbk.",
-        "..kkbbbbbbkk..",
-        "....kkkkkk....",
-    ]),
     "skull": ({"k": K, "a": "#e9e2d0", "b": "#b8aea4"}, [
         "....kkkkkkkk....",
         "..kkaaaaaaaakk..",
@@ -427,28 +459,6 @@ ICONS = {
         "...kakakakakk...",
         "...kakakakakk...",
         "...kkkkkkkkkk...",
-    ]),
-    "bowl": ({"k": K, "a": "#dea367", "b": "#ae6f3b", "c": "#673b24", "r": "#f2705a"}, [
-        ".......rr.......",
-        "......rr........",
-        ".......rr.......",
-        "........r.......",
-        "................",
-        "kkkkkkkkkkkkkkkk",
-        "kacccccccccccaak",
-        "kbkkkkkkkkkkkkbk",
-        ".kaaaaaaaaaabbk.",
-        ".kbbbbbbbbbbbck.",
-        "..kbbbbbbbbcck..",
-        "...kkbbbbcckk...",
-        "....kkkkkkkk....",
-    ]),
-    "mark": ({"k": K, "a": "#a89a80", "b": "#6d624f"}, [
-        "kkkkk",
-        "kaabk",
-        "kaabk",
-        "kbbbk",
-        "kkkkk",
     ]),
 }
 
@@ -483,18 +493,7 @@ def repeated(name, count, step):
 
 
 def everything():
-    out = {
-        "panel": panel(), "plate": plate(), "well": well(), "stripe": stripe(), "sign": sign(), "portrait": portrait(),
-        "map-frame": map_frame(), "backdrop": backdrop(), "rule-h": rule_h(), "rule-v": rule_v(),
-        "keycap": keycap("#24211d", STEEL_LIT, "#141210"),
-        "keycap-active": keycap("#4a3a1c", AMBER_LIT, AMBER_DIM),
-        "cue-paused": chip(AMBER, AMBER_FACE, AMBER_DIM),
-        "cue-arrival": chip(RUST_LIT, RUST_FACE, RUST),
-        "cue-warning": chip(RUST, RUST_DEEP, RUST_FACE),
-        "grabber": grabber(STEEL_DIM, STEEL), "grabber-hover": grabber(BRONZE, BRONZE_LIT),
-    }
-    out.update(buttons())
-    out.update(nav())
+    out = {name: np.array(img.resize((img.width * 2, img.height * 2), Image.NEAREST)) for name, img in pieces().items()}
     for name in ICONS:
         out[f"icon-{name}"] = icon(name)
     out["icon-speed-2"] = repeated("speed-1", 2, 6)
@@ -503,8 +502,8 @@ def everything():
 
 
 def sheet(art, path):
-    """All of it on the panel navy at 4×, for looking at."""
-    scale, pad, width = 4, 6, 330
+    """All of it on one page, for looking at."""
+    scale, pad, width = 2, 6, 700
     x = y = pad
     row = 0
     places = []
@@ -515,7 +514,7 @@ def sheet(art, path):
         places.append((name, img, x, y))
         x += w + pad
         row = max(row, h)
-    canvas = Image.new("RGBA", (width, y + row + pad), rgba(IRON))
+    canvas = Image.new("RGBA", (width, y + row + pad), IRON[1])
     for _, img, px, py in places:
         canvas.alpha_composite(Image.fromarray(img, "RGBA"), (px, py))
     canvas.resize((canvas.width * scale, canvas.height * scale), Image.NEAREST).save(path)

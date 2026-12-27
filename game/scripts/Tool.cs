@@ -49,7 +49,7 @@ public static class ToolInfo
 		_ => Key.None,
 	};
 
-	/// <summary>The HUD art on the Tool's row, or null for a Tool that wears its map art instead: a Room's, or the Spike's.</summary>
+	/// <summary>The HUD art in the Tool's slot, or null for a Tool that wears its map art instead: a Room's, or the Spike's.</summary>
 	public static string? IconName(Tool tool) => tool switch
 	{
 		Tool.Dig => "icon-pickaxe",
@@ -85,17 +85,17 @@ public static class ToolInfo
 		_ => "",
 	};
 
-	/// <summary>The short how-to under the palette for the picked Tool.</summary>
+	/// <summary>How to use the picked Tool, in two lines of the note over the belt; with none picked, how to begin.</summary>
 	public static string Hint(Tool tool) => tool switch
 	{
-		Tool.Dig => "Drag a box over solid ground to dig it out. Right-drag unsays it, and nobody mentions it again.",
-		Tool.DigStairs => "Drag a box to dig stairs down a level. Down is where the good stuff is. Right-drag unsays it.",
-		Tool.Pile => "Paint a Pile on dug floor. Loose things are hauled here and counted. Right-drag removes it.",
-		Tool.GrubPit => "Paint a Grub Pit on floor. A goblin tends it, and Grub turns up, as Grub does. Right-drag removes it.",
-		Tool.FungusFarm => "Paint a Fungus Farm below the Surface. A goblin tends it, and Fungus grows, sulkily. Right-drag removes it.",
-		Tool.Brewery => "Paint a Brewery on floor. Fungus goes in, Grog comes out, and nobody asks how. Right-drag removes it.",
-		Tool.Heap => "Paint a Sleeping Heap on floor. Goblins sleep twice as fast on it, and snore with pride. Right-drag removes it.",
-		Tool.Trap => "Mark Spikes on floor. Loose things are hauled off first, then a Stone from a Pile does the rest. Goblins step round them if they can. Point at a tile that will not take one and it says why. Right-drag removes them.",
-		_ => "Pick a Tool, then drag a box on the map. Right-drag unsays a dig, Tool or no Tool. The Grunt takes it personally.",
+		Tool.Dig => "Drag it out over solid ground. Right-drag unsays it, and nobody mentions it again.",
+		Tool.DigStairs => "Drag out stairs to the level below, where the good stuff is. Right-drag unsays them.",
+		Tool.Pile => "Drag it out on dug floor. Loose things are hauled here and counted. Right-drag removes it.",
+		Tool.GrubPit => "Drag it out on floor. The Grub does the rest, noisily. Right-drag removes it.",
+		Tool.FungusFarm => "Drag it out on floor below the Surface. Fungus grows there, sulkily. Right-drag removes it.",
+		Tool.Brewery => "Drag it out on floor. Fungus goes in, Grog comes out, nobody asks. Right-drag removes it.",
+		Tool.Heap => "Drag it out on floor. Goblins sleep twice as fast on it, with pride. Right-drag removes it.",
+		Tool.Trap => "Drag Spikes out on floor: one Stone each, off a Pile. A tile that won't take one says why. Right-drag removes them.",
+		_ => "Pick a Tool below, then drag a box on the map. Right-drag unsays a dig, Tool or no Tool.",
 	};
 }

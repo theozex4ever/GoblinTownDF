@@ -3,34 +3,34 @@ using Goblins.Sim;
 
 namespace AThousandGoblinsDeep;
 
-/// <summary>One Hero of the inspected tile in the Inspector: portrait, class, goal, and Health and Nerve with their bars.</summary>
+/// <summary>One Hero of the inspected tile in the Inspector: portrait, class, goal, and Health and Nerve with their pips.</summary>
 public partial class HeroBlock : VBoxContainer
 {
 	readonly Portrait _portrait = new();
-	readonly Label _title = UiTheme.Text("", UiTheme.TitleLabel, wrap: true);
+	readonly Label _name = UiTheme.Text("", UiTheme.NameLabel, wrap: true);
 	readonly Label _goal = UiTheme.Text("", wrap: true);
-	readonly Label _health = UiTheme.Text("", UiTheme.BoldLabel);
-	readonly Label _nerve = UiTheme.Text("", UiTheme.BoldLabel);
+	readonly Label _health = UiTheme.Text("");
+	readonly Label _nerve = UiTheme.Text("");
 	readonly Gauge _healthBar = new();
 	readonly Gauge _nerveBar = new();
 	readonly Label _sack = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);
 	readonly InspectorPanel.IncidentRow _incident = new() { Name = "HeroIncident" };
+	string _title = "";
 
 	public HeroBlock()
 	{
 		AddThemeConstantOverride("separation", 4);
-		AddChild(_portrait.Beside(_title));
-		AddChild(_goal);
-		AddChild(_health);
-		AddChild(_healthBar);
-		AddChild(_nerve);
-		AddChild(_nerveBar);
+		var meters = new VBoxContainer();
+		meters.AddThemeConstantOverride("separation", 0);
+		foreach (var each in new Control[] { _health, _healthBar, _nerve, _nerveBar })
+			meters.AddChild(each);
+		AddChild(_portrait.Beside(_name, _goal, meters));
 		AddChild(_sack);
 		AddChild(_incident);
 	}
 
 	/// <summary>What the block reads, as one line each; for checks.</summary>
-	public (string Title, string Goal, string Health) Text => (_title.Text, _goal.Text, _health.Text);
+	public (string Title, string Goal, string Health) Text => (_title, _goal.Text, _health.Text);
 
 	/// <summary>The Nerve line; for checks.</summary>
 	public string Nerve => _nerve.Text;
@@ -44,8 +44,9 @@ public partial class HeroBlock : VBoxContainer
 	public void Show(HeroReading reading)
 	{
 		_incident.Show(reading.Incident);
-		_portrait.Sprite = HeroSprites.Of(reading.Class, reading.Index);
-		_title.Text = reading.Title;
+		_title = reading.Title;
+		_portrait.Show(HeroSprites.Of(reading.Class, reading.Index), "Hero");
+		_name.Text = reading.Class.ToString();
 		_goal.Text = reading.Goal;
 		_health.Text = $"Health {reading.Health} of {reading.MaxHealth}";
 		// Olive while unhurt: a solid red bar would read as trouble. Below full it takes the map bar's red.
@@ -57,46 +58,52 @@ public partial class HeroBlock : VBoxContainer
 	}
 }
 
-/// <summary>The square frame a goblin's or a Hero's own sprite sits in, at its own size, beside its name.</summary>
-public partial class Portrait : PanelContainer
+/// <summary>A goblin or a Hero sitting for its picture in an iron frame, its own sprite at twice its size, with what it is written underneath.</summary>
+public partial class Portrait : VBoxContainer
 {
-	// A Brute's sprite is the largest.
-	const int Room = 48;
+	// A Grunt from its hat to its feet. Whoever is larger is cut off at the knee.
+	static readonly Vector2 Room = new(82, 98);
 
-	readonly TextureRect _picture = new()
-	{
-		TextureFilter = TextureFilterEnum.Nearest,
-		ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-		StretchMode = TextureRect.StretchModeEnum.KeepCentered,
-		CustomMinimumSize = new Vector2(Room, Room),
-		MouseFilter = MouseFilterEnum.Ignore,
-	};
+	readonly Control _window = new() { CustomMinimumSize = Room, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+	readonly TextureRect _picture = new() { TextureFilter = TextureFilterEnum.Nearest, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore };
+	readonly Label _kind = UiTheme.Text("", UiTheme.MutedLabel);
 
 	public Portrait()
 	{
-		ThemeTypeVariation = UiTheme.PortraitPanel;
 		MouseFilter = MouseFilterEnum.Ignore;
 		SizeFlagsVertical = SizeFlags.ShrinkBegin;
-		AddChild(_picture);
+		AddThemeConstantOverride("separation", 0);
+		var frame = new PanelContainer { ThemeTypeVariation = UiTheme.PortraitPanel, MouseFilter = MouseFilterEnum.Ignore };
+		AddChild(frame);
+		frame.AddChild(_window);
+		_window.AddChild(_picture);
+		_kind.HorizontalAlignment = HorizontalAlignment.Center;
+		AddChild(_kind);
 	}
 
-	public Texture2D? Sprite
+	public Texture2D? Sprite => _picture.Texture;
+
+	public void Show(Texture2D sprite, string kind)
 	{
-		get => _picture.Texture;
-		set => _picture.Texture = value;
+		_kind.Text = kind;
+		if (sprite == _picture.Texture)
+			return;
+		_picture.Texture = sprite;
+		_picture.Size = sprite.GetSize() * 2;
+		_picture.Position = new Vector2(((Room.X - _picture.Size.X) / 2), Mathf.Max(0, Room.Y - _picture.Size.Y)).Round();
 	}
 
-	/// <summary>A row of this portrait and, to its right, <paramref name="words"/> one under another.</summary>
-	public HBoxContainer Beside(params Control[] words)
+	/// <summary>A row of this portrait and, to its right, <paramref name="parts"/> one under another.</summary>
+	public HBoxContainer Beside(params Control[] parts)
 	{
 		var row = new HBoxContainer();
-		row.AddThemeConstantOverride("separation", 8);
+		row.AddThemeConstantOverride("separation", 10);
 		row.AddChild(this);
-		var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
-		column.AddThemeConstantOverride("separation", 1);
+		var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		column.AddThemeConstantOverride("separation", 2);
 		row.AddChild(column);
-		foreach (var word in words)
-			column.AddChild(word);
+		foreach (var part in parts)
+			column.AddChild(part);
 		return row;
 	}
 }
