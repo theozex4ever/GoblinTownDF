@@ -13,7 +13,7 @@ public static class FleeRules
 	public const int CalmRadius = 8;
 	/// <summary>Ticks a Grunt that has got away stands catching its breath, still Fleeing, before it goes back to work. A Hero within <see cref="CalmRadius"/> ends it, and the next breath starts over.</summary>
 	public const int BreathTicks = 50;
-	/// <summary>The Knight goes after a running Grunt only this near, or when every goblin is running.</summary>
+	/// <summary>The Knight goes after a running Grunt only this near, or when it is Starving and so slow, or when every goblin is running.</summary>
 	public const int ChaseRadius = 2;
 
 	/// <summary>The Hero still up on the tile's level that a goblin there is running from: the nearest, then the nearest in a straight line, then the lowest index. -1 when the level has none.</summary>
