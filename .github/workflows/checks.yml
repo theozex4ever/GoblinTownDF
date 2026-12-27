@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - run: dotnet test sim/tests --nologo
+      - run: dotnet test sim/tests -c Release --nologo
 
   game-build:
     runs-on: ubuntu-latest

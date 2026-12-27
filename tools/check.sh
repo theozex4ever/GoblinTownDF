@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs the sim tests, builds the Godot C# project, and boots the game headless.
-# Fails on any test failure, build error, or console error.
+# Runs the sim tests, builds the Godot C# project, boots the game, and runs every Godot check scene.
+# Fails on any test failure, build error, or console error, and prints the output of whatever failed.
+# The checks do not depend on each other, so they run side by side.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -9,73 +10,69 @@ export PATH="$DOTNET_ROOT:$PATH"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 GODOT="${GODOT_PATH:-godot-mono}"
 
-echo "== sim tests"
-dotnet test "$ROOT/sim/tests" --nologo -v q
+LOGS="$(mktemp -d)"
+trap 'rm -rf "$LOGS"' EXIT
+NAMES=()
+PIDS=()
+
+# start NAME COMMAND...: runs the command in the background with its output in a file.
+start() {
+	local name="$1"
+	shift
+	"$@" >"$LOGS/$name" 2>&1 &
+	NAMES+=("$name")
+	PIDS+=($!)
+}
+
+boot() {
+	local out
+	out="$("$GODOT" --headless --path "$ROOT/game" --quit-after 3 2>&1)" || { echo "$out"; return 1; }
+	echo "$out"
+	! grep -qE "ERROR|SCRIPT ERROR|Unhandled exception" <<<"$out"
+}
 
 echo "== godot build"
 "$GODOT" --headless --path "$ROOT/game" --build-solutions --quit
 
-echo "== godot headless boot"
-OUT="$("$GODOT" --headless --path "$ROOT/game" --quit-after 3 2>&1)"
-echo "$OUT"
-if grep -qE "ERROR|SCRIPT ERROR|Unhandled exception" <<<"$OUT"; then
-	echo "console errors found" >&2
-	exit 1
-fi
+# Release runs the same tests about four times as fast, and builds beside the Debug sim the game uses.
+start "sim tests" dotnet test "$ROOT/sim/tests" -c Release --nologo -v q
+start "godot headless boot" boot
 
-# Exercise the bridge with real Godot input events; the scene exits nonzero on a failed check.
-echo "== selection input checks"
-"$GODOT" --headless --path "$ROOT/game" res://tests/SelectionInputChecks.tscn
+# These need no renderer:
+#   SelectionInputChecks   the bridge, with real Godot input events
+#   EventIconChecks        incidents to icons, lifetime, placement, the hover's words, and a run through Main against a bare run of the same seed
+#   ReplayChecks           a recorded run played back through Main, and the seed and replay arguments
+#   InspectorLayoutChecks  the real Main scene laid out at fixed viewport sizes
+for check in SelectionInputChecks EventIconChecks ReplayChecks InspectorLayoutChecks; do
+	start "$check" "$GODOT" --headless --path "$ROOT/game" "res://tests/$check.tscn"
+done
 
-# Event icons: incidents to icons, lifetime, placement, the hover's words, timing through Main's _Process, and a run through Main against a bare run of the same seed.
-echo "== event icon checks"
-"$GODOT" --headless --path "$ROOT/game" res://tests/EventIconChecks.tscn
-
-# Reads rendered pixels, so it opens a window when there is a display and skips itself when there is none. Windowed checks run without vsync:
-# a desktop that throttles a hidden window would otherwise draw them at about one frame a second.
-echo "== carry draw checks"
+# These read rendered pixels, so they open a window when there is a display and skip their pixel scenarios when there is none. No vsync: a
+# desktop that throttles a hidden window would otherwise draw them at about one frame a second.
+#   CarryDrawChecks  carried and stored resources, terrain and layering
+#   HealthChecks     Health and death: the summary, the Inspector, the Health bar and no sign of the dead
+#   HeroChecks       the summon key, hover, Inspector entries and how the map draws Heroes
+#   SpikeChecks      the Trap Tool, the Inspector's words, the trap icon and how the map draws Spikes
+#   SceneryChecks    plants only on bare Surface ground, the surround off the map and the HUD, the sim untouched
+MODE=(--headless)
 if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/CarryDrawChecks.tscn
+	MODE=(--disable-vsync)
 else
-	"$GODOT" --headless --path "$ROOT/game" res://tests/CarryDrawChecks.tscn
+	echo "No display: the pixel scenarios skip themselves."
 fi
+for check in CarryDrawChecks HealthChecks HeroChecks SpikeChecks SceneryChecks; do
+	start "$check" "$GODOT" "${MODE[@]}" --path "$ROOT/game" "res://tests/$check.tscn"
+done
 
-# A recorded run played back through the real Main, and the seed and replay arguments.
-echo "== replay checks"
-"$GODOT" --headless --path "$ROOT/game" res://tests/ReplayChecks.tscn
-
-# Lays the real Main scene out at fixed viewport sizes and drives it with viewport input events; geometry needs no renderer.
-echo "== inspector layout checks"
-"$GODOT" --headless --path "$ROOT/game" res://tests/InspectorLayoutChecks.tscn
-
-# Health and death as the player sees them: the summary, the Inspector, the Health bar and no sign of the dead. Pixel checks need a display.
-echo "== health checks"
-if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/HealthChecks.tscn
-else
-	"$GODOT" --headless --path "$ROOT/game" res://tests/HealthChecks.tscn
-fi
-
-# The Heroes: the summon key, hover, Inspector entries and how the map draws them. Pixels need a display, as above.
-echo "== hero checks"
-if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/HeroChecks.tscn
-else
-	"$GODOT" --headless --path "$ROOT/game" res://tests/HeroChecks.tscn
-fi
-
-# Spikes: the Trap Tool, the Inspector's words, the trap icon and how the map draws them. Pixels need a display, as above.
-echo "== spike checks"
-if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/SpikeChecks.tscn
-else
-	"$GODOT" --headless --path "$ROOT/game" res://tests/SpikeChecks.tscn
-fi
-
-# Scenery: plants only on bare Surface ground, the surround only off the map and off the HUD, the sim untouched. Pixels need a display.
-echo "== scenery checks"
-if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-	"$GODOT" --disable-vsync --path "$ROOT/game" res://tests/SceneryChecks.tscn
-else
-	"$GODOT" --headless --path "$ROOT/game" res://tests/SceneryChecks.tscn
-fi
+FAILED=0
+for i in "${!PIDS[@]}"; do
+	name="${NAMES[$i]}"
+	if wait "${PIDS[$i]}"; then
+		echo "ok      $name: $(grep -E 'passed|Passed!|boot ok' "$LOGS/$name" | tail -1)"
+	else
+		FAILED=1
+		echo "FAILED  $name" >&2
+		sed 's/^/        /' "$LOGS/$name" >&2
+	fi
+done
+exit "$FAILED"
