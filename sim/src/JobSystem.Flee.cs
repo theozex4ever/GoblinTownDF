@@ -46,7 +46,8 @@ public sealed partial class JobSystem
 	// The neighbour of a tile, one walking step off (orthogonal on its level, or by Stairs to the Stairs above or below), that is farthest from the nearest
 	// Hero, and farther than the tile itself; a level with no Hero is farthest of all. Among equals the one farthest in a straight line wins, so a Grunt runs
 	// directly away: without that it sidesteps, and a Knight walking after it sidesteps back, for ever. Any tie left goes to the lowest tile index, the order
-	// they are weighed in. A neighbour with an armed Spike counts only when no other gains: solid unless there is no other way, as on any errand.
+	// they are weighed in. A tile another fleeing Grunt stands on comes after every free one that gains, so that Grunts who start together spread out instead of
+	// running as one stack; with no free one they share. A neighbour with an armed Spike counts only when no other gains: solid unless there is no other way, as on any errand.
 	// -1 when no step gains. No path is searched.
 	static int FleeStep(SimState s, int here, int distance)
 	{
@@ -57,6 +58,7 @@ public sealed partial class JobSystem
 		var z = here / layer;
 		var stairs = s.KindAt(here) == TileKind.Stairs;
 		var clear = (Tile: -1, Steps: distance, Straight: 0);
+		var shared = clear;
 		var spiked = clear;
 		if (stairs && z > 0 && s.KindAt(here - layer) == TileKind.Stairs) Weigh(here - layer);
 		if (y > 0) Weigh(here - width);
@@ -64,16 +66,24 @@ public sealed partial class JobSystem
 		if (x < width - 1) Weigh(here + 1);
 		if (y < s.Height - 1) Weigh(here + width);
 		if (stairs && z < s.Depth - 1 && s.KindAt(here + layer) == TileKind.Stairs) Weigh(here + layer);
-		return clear.Tile >= 0 ? clear.Tile : spiked.Tile;
+		return clear.Tile >= 0 ? clear.Tile : shared.Tile >= 0 ? shared.Tile : spiked.Tile;
 
 		void Weigh(int tile)
 		{
 			if (!TileRules.IsWalkable(s.KindAt(tile)))
 				return;
 			var (steps, straight) = FleeRules.Nearest(s, tile);
-			ref var best = ref s.SpikeAt(tile) == SpikeState.Armed ? ref spiked : ref clear;
+			ref var best = ref s.SpikeAt(tile) == SpikeState.Armed ? ref spiked : ref HoldsFleeingGrunt(s, tile) ? ref shared : ref clear;
 			if (steps > best.Steps || best.Tile >= 0 && steps == best.Steps && straight > best.Straight)
 				best = (tile, steps, straight);
 		}
+	}
+
+	static bool HoldsFleeingGrunt(SimState s, int tile)
+	{
+		for (var g = 0; g < s.GoblinCount; g++)
+			if (!s.IsDead(g) && GoblinTasks.IsFleeTask((GoblinTask)s.GoblinTask[g]) && s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]) == tile)
+				return true;
+		return false;
 	}
 }
