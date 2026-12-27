@@ -1,5 +1,19 @@
 namespace Goblins.Sim;
 
+/// <summary>Why a tile cannot be designated for a Spike, or <see cref="None"/>. Read through <see cref="SpikeRules.Refusal"/>.</summary>
+public enum SpikeRefusal : byte
+{
+	None,
+	/// <summary>The tile is not Floor: solid rock, open air or Stairs.</summary>
+	NotFloor,
+	/// <summary>The tile holds a Room, a Pile included.</summary>
+	Room,
+	/// <summary>The tile is designated for digging, Dig stairs being the one that can be on Floor.</summary>
+	Designated,
+	/// <summary>The tile already holds a Spike, marked, armed or sprung.</summary>
+	Spike,
+}
+
 /// <summary>
 /// The Spike, P5's one Trap: its numbers, kept together for playtest tuning, and what happens to the tile. A Spike is designated on bare
 /// Floor, set there from one Stone off a Pile, fires on the next goblin or Hero to step onto it, and is then Spent until it is re-armed
@@ -7,10 +21,32 @@ namespace Goblins.Sim;
 /// </summary>
 public static class SpikeRules
 {
-	/// <summary>Health a Spike takes off whoever steps onto it, goblin or Hero.</summary>
-	public const int Damage = 10;
+	/// <summary>Health a Spike takes off whoever steps onto it, goblin or Hero. A Grunt at full Health survives one, barely.</summary>
+	public const int Damage = 9;
 	/// <summary>Working ticks a goblin spends setting its Stone on the tile.</summary>
 	public const int SetTicks = 10;
+
+	/// <summary>
+	/// Why <paramref name="tile"/> cannot be designated for a Spike, or <see cref="SpikeRefusal.None"/> when it can. Loose items are no reason: they
+	/// are Hauled off as usual and the Spike is built once the tile is clear (see <see cref="IsBlockedByItems"/>). The first thing in the way is
+	/// named, in the order not Floor, Room, designated for digging, Spike. Pure: the view words it, and <see cref="Designate"/> asks it.
+	/// </summary>
+	public static SpikeRefusal Refusal(SimState s, int tile)
+	{
+		if (s.KindAt(tile) != TileKind.Floor)
+			return SpikeRefusal.NotFloor;
+		if (s.RoomAt(tile) != RoomKind.None)
+			return SpikeRefusal.Room;
+		if (s.DesignationAt(tile) != DesignationKind.None)
+			return SpikeRefusal.Designated;
+		return s.SpikeAt(tile) != SpikeState.None ? SpikeRefusal.Spike : SpikeRefusal.None;
+	}
+
+	/// <summary>
+	/// True for a Spike that wants a Stone while loose items still lie on its tile: no goblin builds it until they are Hauled off, and an armed
+	/// Spike's items are not Hauled at all, so the one that has to wait is a Marked or Spent one.
+	/// </summary>
+	public static bool IsBlockedByItems(SimState s, int tile) => WantsStone(s, tile) && s.LooseTotal(tile) > 0;
 
 	/// <summary>Whether a tile's Spike waits for a Stone: designated and not yet built, or sprung.</summary>
 	public static bool WantsStone(SimState s, int tile) => s.SpikeAt(tile) is SpikeState.Marked or SpikeState.Spent;
@@ -47,8 +83,8 @@ public static class SpikeRules
 		return true;
 	}
 
-	/// <summary>Marks every bare Floor tile in the rectangle for a Spike. Tiles with a Room, loose items or a Spike already are skipped.</summary>
-	/// <remarks>Items that land on a Spike tile later (a drop, a spill, a dig) stay loose there to be Hauled, and the Spike is unchanged.</remarks>
+	/// <summary>Marks every Floor tile in the rectangle that <see cref="Refusal"/> does not refuse; the others are skipped.</summary>
+	/// <remarks>Loose items on a marked tile are Hauled off first. Items that land on an armed Spike later (a drop, a spill) stay loose there, unhauled, until it is spent or removed.</remarks>
 	public static void Designate(SimState s, int z, int cx0, int cy0, int cx1, int cy1)
 	{
 		if (!JobSystem.TryClip(s, z, cx0, cy0, cx1, cy1, out var x0, out var y0, out var x1, out var y1))
@@ -57,7 +93,7 @@ public static class SpikeRules
 		for (var x = x0; x <= x1; x++)
 		{
 			var tile = s.TileIndex(x, y, z);
-			if (s.KindAt(tile) == TileKind.Floor && s.RoomAt(tile) == RoomKind.None && s.SpikeAt(tile) == SpikeState.None && s.LooseTotal(tile) == 0)
+			if (Refusal(s, tile) == SpikeRefusal.None)
 				s.Spikes[tile] = (byte)SpikeState.Marked;
 		}
 	}

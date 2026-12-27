@@ -14,6 +14,7 @@ public partial class InspectorPanel : VBoxContainer
 {
 	readonly Label _title;
 	readonly Label _doing;
+	readonly Label _refusal;
 	readonly VBoxContainer _heroes;
 	readonly List<HeroBlock> _heroBlocks = [];
 	readonly VBoxContainer _fallen;
@@ -33,6 +34,11 @@ public partial class InspectorPanel : VBoxContainer
 		AddChild(_title);
 		_doing = UiTheme.Text("", wrap: true);
 		AddChild(_doing);
+		// The Trap Tool's answer for a tile that would not take a Spike, in the colour of a warning, under what the tile is.
+		_refusal = UiTheme.Text("", wrap: true);
+		_refusal.Name = "SpikeRefusal";
+		_refusal.AddThemeColorOverride("font_color", UiTheme.WarningColor);
+		AddChild(_refusal);
 		// A death's words come first: they last only as long as its icon, and must not sit below the Heroes who caused it.
 		_fallen = new VBoxContainer();
 		_fallen.AddThemeConstantOverride("separation", 6);
@@ -106,6 +112,8 @@ public partial class InspectorPanel : VBoxContainer
 		_doing.Text = inspection.Title == "" ? "Point at a goblin or a tile." : inspection.Doing;
 		_doing.ThemeTypeVariation = inspection.Title == "" ? UiTheme.MutedLabel : "";
 		_doing.Visible = figures == 0 && _doing.Text != "";
+		_refusal.Text = inspection.Refusal;
+		_refusal.Visible = inspection.Refusal != "";
 
 		// One block per goblin, made once and reused; the note is left off when several share the tile, to keep the panel short.
 		while (_blocks.Count < goblins.Count)

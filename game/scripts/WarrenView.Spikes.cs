@@ -17,7 +17,7 @@ public partial class WarrenView
 		var state = s.SpikeAt(tile);
 		if (state == SpikeState.None)
 			return;
-		var waiting = SpikeRules.IsWaitingForStone(s, tile);
+		var waiting = SpikeRules.IsWaitingForStone(s, tile) || SpikeRules.IsBlockedByItems(s, tile);
 		DrawTextureRect(SpikeSprites.Of(state, waiting), SpikeRect(cell), tile: false);
 		if (state == SpikeState.Marked || waiting)
 			DrawRect(cell.Grow(-1), waiting ? UnreachableColor : DesignationColor, filled: false, width: 2);
