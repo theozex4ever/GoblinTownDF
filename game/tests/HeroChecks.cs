@@ -413,6 +413,9 @@ public partial class HeroChecks : Node
 			s.HeroTile[h] = s.TileIndex(at[h].X, at[h].Y, 0);
 		HeroSystem.Damage(s, Rogue, 5);
 		HeroSystem.Damage(s, Cleric, 100);
+		// The Cleric's fall breaks the other two; this is about how a steady Hero is drawn.
+		foreach (var h in new[] { Knight, Rogue })
+			(s.HeroNerve[h], s.HeroState[h]) = (NerveRules.Max, (byte)HeroState.Visiting);
 		var before = SimJson.Serialize(sim);
 		var image = await Render(sim);
 		Require(SimJson.Serialize(sim) == before, "Drawing Heroes changed the sim.");
