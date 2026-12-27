@@ -51,7 +51,7 @@ public partial class ColourKey : VBoxContainer
 		Row("Ring and !: a Grunt fleeing a Hero", WarrenView.FleeColor, outline: true);
 		Row("Ring and !!: cornered, and hitting back", WarrenView.CorneredColor, outline: true);
 		foreach (var kind in System.Enum.GetValues<EventIconKind>())
-			Row($"Icon: {EventIcons.Label(kind).ToLowerInvariant()}", EventIcons.Icon(kind));
+			Row($"Icon: {char.ToLowerInvariant(EventIcons.Label(kind)[0])}{EventIcons.Label(kind)[1..]}", EventIcons.Icon(kind));
 		Row("A Knight. Shiny, noble, rude (I summons the Party)", Sprite(HeroSprites.Of(HeroClass.Knight, 0)));
 		Row("A Rogue. Here for your Grub", Sprite(HeroSprites.Of(HeroClass.Rogue, 0)));
 		Row("A Cleric. Undoes all your good work", Sprite(HeroSprites.Of(HeroClass.Cleric, 0)));

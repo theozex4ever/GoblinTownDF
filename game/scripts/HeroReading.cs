@@ -14,13 +14,16 @@ public readonly record struct HeroReading(HeroClass Class, string Title, string 
 
 	/// <summary>What the sack holds, for the Rogue; empty for a Hero that has none.</summary>
 	public string Sack { get; init; } = "";
+
+	/// <summary>The words of the Hero's live Event icon, or null when it has none.</summary>
+	public IncidentReading? Incident { get; init; }
 }
 
 /// <summary>Reads the Heroes under the cursor for the Inspector. Reads sim state; never writes it.</summary>
 public static class HeroReadings
 {
-	/// <summary>Every Hero still on the map and on the tile, in index order.</summary>
-	public static IReadOnlyList<HeroReading> At(SimState s, int tile)
+	/// <summary>Every Hero still on the map and on the tile, in index order, each with the words of its live Event icon in <paramref name="icons"/>.</summary>
+	public static IReadOnlyList<HeroReading> At(SimState s, int tile, EventIconBoard? icons = null)
 	{
 		var heroes = new List<HeroReading>();
 		for (var h = 0; h < s.HeroCount; h++)
@@ -33,6 +36,7 @@ public static class HeroReadings
 				Index = h,
 				Nerve = s.HeroNerve[h],
 				Sack = heroClass == HeroClass.Rogue ? SackWords(s, h) : "",
+				Incident = icons?.OfHero(h) is { } icon ? new IncidentReading(icon.Kind, icon.Caption, icon.Line) : null,
 			});
 		}
 		return heroes;

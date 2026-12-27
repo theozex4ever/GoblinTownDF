@@ -158,7 +158,7 @@ public partial class InspectorPanel : VBoxContainer
 	}
 
 	/// <summary>The words of one Event icon: its symbol beside a caption and a line. Hidden while there is none.</summary>
-	sealed partial class IncidentRow : HBoxContainer
+	internal sealed partial class IncidentRow : HBoxContainer
 	{
 		readonly TextureRect _icon = EventIcons.Icon(EventIconKind.Shirk);
 		readonly Label _caption = UiTheme.Text("", UiTheme.MutedLabel, wrap: true);

@@ -79,7 +79,7 @@ public static class Inspector
 	static Inspection InspectStanding(SimState s, int tile, EventIconBoard? icons)
 	{
 		var goblins = GoblinHover.GoblinsAt(s, tile);
-		var heroes = HeroReadings.At(s, tile);
+		var heroes = HeroReadings.At(s, tile, icons);
 		if (goblins.Count == 0)
 			return heroes.Count == 0 ? InspectTile(s, tile) : new Inspection(heroes[0].Title, heroes[0].Goal, [], [], "") { Heroes = heroes };
 

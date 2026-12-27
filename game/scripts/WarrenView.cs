@@ -265,7 +265,8 @@ public partial class WarrenView : Node2D
 	/// <summary>
 	/// Each live Event icon whose goblin is on the viewed level, with the square it is drawn in. Goblins sharing a tile have their icons in a
 	/// row, in goblin order, beside their tile where that runs along no other goblin's or Hero's body and leaves each icon nearest that tile, else
-	/// within it (<see cref="EventIconLayout.Place"/>). A dead goblin keeps its death's icon, over the tile where it fell, and no other.
+	/// within it (<see cref="EventIconLayout.Place"/>). A dead goblin keeps its death's icon, over the tile where it fell, and no other. A Hero's icon, last, goes
+	/// beside its figure, bar and all (<see cref="HeroFigureRect"/>).
 	/// </summary>
 	public List<(EventIcon Icon, Rect2 Rect)> LayoutIcons()
 	{
@@ -324,8 +325,27 @@ public partial class WarrenView : Node2D
 			placed.Add(square);
 			laid.Add((icon, square));
 		}
+
+		// A Hero's icon sits beside the Hero's figure, which a goblin's tile would only be part of, and keeps off every other Hero's figure as it does a goblin's
+		// body. Heroes that have left the map have none to show.
+		var figures = new List<Rect2>(bodies);
+		for (var h = 0; h < s.HeroCount; h++)
+			if (OnViewedLevel(s, h))
+				figures.Add(HeroFigureRect(s, h));
+		foreach (var icon in Icons.Active)
+		{
+			if (icon.Hero < 0 || icon.Hero >= s.HeroCount || !OnViewedLevel(s, icon.Hero))
+				continue;
+			var square = EventIconLayout.Place(HeroFigureRect(s, icon.Hero), 1, map, placed, figures)[0];
+			placed.Add(square);
+			laid.Add((icon, square));
+		}
 		return laid;
 	}
+
+	// Whether a Hero is still on the map and on the level being viewed.
+	bool OnViewedLevel(SimState s, int hero) =>
+		(HeroState)s.HeroState[hero] != HeroState.Gone && s.HeroTile[hero] / (s.Width * s.Height) == ViewZ;
 
 	/// <summary>The ring round a goblin in a stage of a fight, or null for any other Task: hot while it pursues or scuffles, banked down while it recovers.</summary>
 	public static Color? FightRingColor(GoblinTask task) => task switch
