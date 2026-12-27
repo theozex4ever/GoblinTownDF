@@ -2,7 +2,7 @@
   "mcpServers": {
     "godot": {
       "command": "npx",
-      "args": ["@coding-solo/godot-mcp"],
+      "args": ["-y", "@coding-solo/godot-mcp"],
       "env": {
         "GODOT_PATH": "/home/theozex/.local/bin/godot-mono",
         "DEBUG": "false"
