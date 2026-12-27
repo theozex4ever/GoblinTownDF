@@ -339,8 +339,8 @@ public partial class HeroChecks : Node
 		HeroSystem.Damage(s, Rogue, 100);
 		panel.Show(Inspector.Inspect(s, tile));
 		var entry = panel.HeroEntries.Single();
-		// The Cleric, beside it, halves the 40.
-		Require(entry.Nerve == "Nerve 80 of 100", $"The Knight's Nerve reads '{entry.Nerve}'.");
+		// The Cleric, beside it, halves the 100.
+		Require(entry.Nerve == "Nerve 50 of 100", $"The Knight's Nerve reads '{entry.Nerve}'.");
 		Require(!entry.Text.Goal.StartsWith("Fleeing"), "A Knight with Nerve left reads as fleeing.");
 
 		s.HeroNerve[Knight] = 0;
