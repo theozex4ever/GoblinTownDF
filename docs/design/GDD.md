@@ -311,7 +311,7 @@ The first prototype answers one question: is it fun to dig a warren and watch go
     - **Rogue:** walks to the Pile holding the most Grub plus Grog, takes 1 unit every 5 ticks (Grog before Grub) into a sack of 10, and leaves once the sack is full or the Pile is empty. A downed Rogue's sack spills as loose items, which goblins Haul back as usual; a unit on a Pile tile would be stored, so from a Pile it spills onto the nearest tile that is not one, skipping armed Spikes where it can. A Rogue that has yet to find anything to take waits for a Pile rather than leaving.
     - **Cleric:** every 20 ticks, heals 3 Health to the most-hurt Hero within 3 tiles. It walks after the most-hurt Hero, or after the Knight when none is hurt. Within 5 tiles of the Cleric, Nerve drains at half rate.
   - **Heroes are not goblins:** no Needs, Chaos, Role or Jobs, and they take no goblin slot. They walk only open tiles, using the player's stairs, and never dig. They live in their own arrays ([ADR 0006](../adr/0006-heroes-have-their-own-arrays.md)). Hover shows a Hero's class, Health, Nerve and goal.
-  - **Arrival:** a warning line shows the first time stored Grub plus Grog reaches 60, or at tick 11,400 if that never happens, and the party arrives 600 ticks later. The warning commits the arrival. The party enters on z0 from one map edge, picked by the seed, and leaves by the same edge. On arrival a top-bar banner shows and speed drops to 1× if it was faster; the game does not pause and the view does not move. A "summon heroes" Command on a key brings the party at once, for playtests; it is logged like any other Command.
+  - **Arrival:** a warning line shows the first time stored Grub plus Grog reaches 150, or at tick 11,400 if that never happens, and the party arrives 600 ticks later. The warning commits the arrival. The party enters on z0 from one map edge, picked by the seed, and leaves by the same edge. On arrival a top-bar banner shows and speed drops to 1× if it was faster; the game does not pause and the view does not move. A "summon heroes" Command on a key brings the party at once, for playtests; it is logged like any other Command.
   - **Built so far (#69):** the arrival. Choices the decisions left open: the warning line stays until the Party comes, and the banner stays for as long as any Hero is up in the warren, both read from the state so a save shows them again. A summoned Party gets no warning, or ends the one showing, and arrives as any other does: banner, and Speed 1×, even while paused. A later Speed choice is the player's to keep.
   - **Leaving:** the whole party heads for its edge when the Rogue leaves with a full sack, or 1,500 ticks after arrival. Before that, a Hero whose Nerve reaches 0 flees to the edge alone. A Hero that leaves has no later effect in P5. Downed Heroes stay where they fell.
   - **Combat:** every fighter has Health. A fighter on the same tile as an enemy or an orthogonal neighbour of it lands a fixed hit every 10 ticks, with no misses and no draw from the RNG. Goals only decide where a fighter walks. A goblin hit while asleep or at work stops and reacts by its Role. At 0 Health a fighter is Downed: a Downed goblin dies, a Downed Hero stays down.
@@ -319,12 +319,12 @@ The first prototype answers one question: is it fun to dig a warren and watch go
   - **Brutes fight:** the starting roster is 5 Grunts and 2 Brutes. In peacetime a Brute takes the same Jobs as a Grunt. While any Hero is in the warren, every Brute drops its Job and walks to the nearest reachable Hero. Brutes never flee in P5.
   - **Healing:** a goblin with no enemy next to it regains 1 Health every 50 ticks. There are no lasting Wounds in P5.
   - **Death:** only violence kills: Hero hits and the Spike. Starving stays a slowdown. A dead goblin drops what it carries by the usual drop rules, leaves no corpse, shows a brief death Event icon where it fell, is counted dead in the Warren summary, and keeps its index ([ADR 0005](../adr/0005-goblin-indices-are-never-reused.md)). Legend lines for deaths wait for P6.
-  - **Nerve:** every Hero starts at 100. An ally Downed drains 40; stepping on a trap drains 30 from that Hero; being outnumbered (more goblins than Heroes within 3 tiles on its level) drains 1 every 2 ticks. The Cleric halves all three.
+  - **Nerve:** every Hero starts at 100. An ally Downed drains 100, so it breaks any Hero without the Cleric near; stepping on a trap drains 30 from that Hero; being outnumbered (more goblins than Heroes within 3 tiles on its level) drains 1 every 2 ticks. The Cleric halves all three.
   - **Built so far (#75):** Nerve and the Cleric's healing. Choices the decisions left open:
     - **Nearness:** every "within N tiles" (outnumbered 3, the Cleric's 5 and its healing 3) is Manhattan distance on one level, the measure Hits and fights already use. Stairs do not connect levels for it.
     - **Outnumbered:** only living goblins count, asleep or not, against the Heroes still up within 3, the Hero itself and Routed ones included. The beat is the tick counter's (every even tick), so it needs no timer.
     - **Standing Cleric:** up and with Nerve left, so not Downed, Gone or Routed; one walking home with the Party still stands. It is within 5 tiles of itself, so its own drains are halved.
-    - **Rounding:** near the Cleric, being outnumbered drains 1 every 4 ticks rather than half a point, and a one-off drain is halved rounding up (15 for a Spike, 20 for an ally), so a drain is never halved to nothing.
+    - **Rounding:** near the Cleric, being outnumbered drains 1 every 4 ticks rather than half a point, and a one-off drain is halved rounding up (15 for a Spike, 50 for an ally), so a drain is never halved to nothing.
     - **Routed:** a Routed Hero is Leaving with 0 Nerve, not a new state. It leaves alone, and the rest carry on. It never recovers Nerve. It can still be hit, sprung on by a Spike, healed, and it still hits a goblin it passes. A routed Rogue stops looting and takes what its sack holds; it can no longer fill it, so it never sends the Party home. The Cleric's walking is unchanged, so it may trail a Routed Hero.
     - **Drains:** the blow that Downs a Hero drains the others, whatever dealt it. A Spike that Downs its Hero drains only the others.
     - **Healing:** a standing Cleric counts 20 ticks from its arrival and heals on the twentieth: the Hero still up within 3 tiles that is missing the most Health, itself included, ties to the lowest index. A beat with nobody hurt is not saved up. Where the Cleric walks is as #68 built it.
@@ -338,23 +338,32 @@ The first prototype answers one question: is it fun to dig a warren and watch go
     | Fighter | Health | Hit every 10 ticks |
     | --- | --- | --- |
     | Grunt | 10 | 1, only when cornered |
-    | Brute | 20 | 3 |
+    | Brute | 30 | 3 |
     | Knight | 30 | 4 |
     | Rogue | 15 | 2 |
     | Cleric | 20 | 1 (heals 3 every 20 ticks) |
 
     | Value | Number |
     | --- | --- |
-    | Arrival | Warning when Grub + Grog stored first reaches 60, or at tick 11,400; party 600 ticks after the warning |
+    | Arrival | Warning when Grub + Grog stored first reaches 150, or at tick 11,400; party 600 ticks after the warning |
     | Party leaves | Rogue's sack full (10 units), or 1,500 ticks after arrival |
     | Rogue looting | 1 unit per 5 ticks |
     | Grunt flees / returns | Hero within 5 tiles / none within 8 |
     | Goblin healing | +1 Health per 50 ticks with no enemy adjacent |
-    | Nerve | 100; ally Downed −40, trap −30, outnumbered −1 per 2 ticks; halved within 5 tiles of the Cleric |
+    | Nerve | 100; ally Downed −100, trap −30, outnumbered −1 per 2 ticks; halved within 5 tiles of the Cleric |
     | Spike | 10 damage, 1 Stone to build or re-arm |
 
   - **Built so far (#73):** Brutes fight back. While a Hero it can reach is in the warren a Brute is `Attacking`: it drops its work as a Craving would, walks toward its target at goblin speed (half while Starving), stops once the target is on or beside its tile, and hits it for 3, at once and then every 10 ticks. Heroes hit first, then goblins in index order. Choices the decisions left open: the target is the lowest-numbered Hero already in reach, else the nearest by walking distance, ties to the lowest number, chosen afresh every tick; of Brutes only an Attacking one hits, and a Hit does not interrupt it. A Brute with no Hero it can reach keeps to ordinary behaviour, Cravings and all. A Brute drops meals, walks to bed, shirks, fights and thefts for a Hero too, and while Attacking it starts no act of Chaos and is no scuffle target. Two things outrank a Hero: Collapse at Sleep 0, and a sleep not yet slept off (a sleeping Brute gets up once its Sleep is back to 30, or a Hit wakes it). A Brute with nowhere legal to put its unit keeps its unit and its Task, and tries again. An Attacking Brute counts as working in the Warren summary. The Inspector names the Hero it is after. Saves gain `GoblinHeroTarget` and `GoblinHitTicks`; older saves are rejected.
   - **Built so far (#74):** Grunts flee. Distance is counted in orthogonal steps on one level (|x| + |y|), the measure a Hit's reach uses, with walls not counted. Only Heroes still up (Visiting or Leaving) on the Grunt's level count. A step goes to an orthogonal neighbour, or by Stairs to the Stairs above or below, and must gain distance; among equal gains the tile farthest in a straight line wins, so that a Grunt runs directly away, then the lowest tile index. A tile another fleeing Grunt stands on comes after every free tile that gains, so Grunts who start together scatter instead of running as one stack (#93). A level with no Hero is farthest of all. An armed Spike is solid unless no other step gains, and a Grunt that runs onto one dies. A Hit starts a Grunt fleeing. A cornered Grunt hits the lowest-numbered Hero in reach for 1, on the Brutes' 10-tick timer and in the same goblin index order. Two things outrank a Hero: a Collapse, and a sleep not yet slept off (a sleeper gets up once Sleep is no longer a Craving, or when hit). Other Cravings and all Chaos acts wait, and a fleeing Grunt is nobody's fight target. A Starving Grunt flees at half speed. The Warren summary counts fleeing and cornered Grunts as idle. A carried unit is hauled on once the Grunt calms down.
+  - **Tuned before the fun check (#94, 2026-12-27):** soak runs with scripted players ([`tools/soak`](../../tools/soak/README.md)) never saw a Hero routed, lost 1.9 of 2 Brutes a run, and met the Party after about 3¼ minutes at 1×. Three numbers changed, and no rule:
+
+    | Number | Was | Now | Why |
+    | --- | --- | --- | --- |
+    | Stores that draw the Party | 60 | 150 | It comes after about 8 minutes at 1× to a small Grub Pit, 5 to a large one, once the warren is running |
+    | A Brute's Health | 20 | 30 | As much as the Knight. Two Brutes beat a Knight alone, and lose to a Knight with his Cleric. Usually one Brute falls and one lives |
+    | Nerve for an ally Downed | 40 | 100 | One fallen friend breaks a Hero. Near the Cleric it takes two. So the Cleric is the one to kill |
+
+    In 40 runs a player, a Hero is now routed in 33% (food first), 42% (large Grub Pit) and 68% (with Spikes); before it was 0%. Making Brutes hit for 4 as well was tried and dropped: half the invasions then killed nobody. Food yields were left alone, as decided for A1. The warren still goes quiet again after the Party has gone.
 - [ ] **P6 — Legends.** Event log with templated entries for deaths, invasion, and chaos. It uses the sifting, footnotes, counted repeats and Titles described in [Legends](#legends). The Chronicle waits for A5, when runs can end.
 
 **Fun tests (answer honestly after each playthrough)**

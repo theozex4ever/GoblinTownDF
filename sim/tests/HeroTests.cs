@@ -327,6 +327,8 @@ public partial class HeroTests
 		Place(s, Rogue, 20, 20);
 		Place(s, Cleric, 12, 12);
 		HeroSystem.Damage(s, Rogue, 15);
+		// The fall would break the Knight's Nerve and send it home, which is another test's business.
+		(s.HeroNerve[Knight], s.HeroState[Knight]) = (NerveRules.Max, (byte)HeroState.Visiting);
 
 		RunTicks(sim, 60);
 

@@ -33,6 +33,7 @@ public partial class CombatTests
 			else
 				s.HeroTile[h] = At(s, placed[0].X, placed[0].Y);
 		}
+		Steady(s, heroes.Select(p => p.Hero).ToArray());
 	}
 
 	[Fact]
@@ -441,35 +442,28 @@ public partial class CombatTests
 
 		RunTicks(sim, 1);
 
-		Assert.Equal(16, s.GoblinHealth[0]);
+		Assert.Equal(26, s.GoblinHealth[0]);
 		Assert.Equal(GoblinTask.Attacking, TaskOf(s, 0));
 		Assert.Equal(Knight, s.GoblinHeroTarget[0]);
 	}
 
-	// The Knight has 30 Health and takes 3 from each Brute. It hits the lower-numbered Brute, so after four rounds it is at 6 and that Brute at 4.
-	// In the fifth it goes first and kills that Brute (20 = 5 × 4), and only the other one hits back, leaving 3. In the sixth the Knight
-	// takes 4 off the second Brute and falls.
+	// The Knight and a Brute have 30 Health each. The Knight takes 3 from each Brute and hits the lower-numbered one for 4, so after four rounds it is
+	// at 6 and that Brute at 14. In the fifth it takes 4 more and falls. Alone it cannot beat two; it takes the Cleric's healing and the Rogue's help.
 	[Fact]
-	public void Two_Brutes_against_the_Knight_is_a_close_fight_that_the_warren_wins()
+	public void Two_Brutes_together_beat_a_Knight_alone()
 	{
 		var sim = Brutes((10, 10), (12, 10));
 		var s = sim.State;
 		Arrive(sim, 11, 10, Knight);
-		// Arrive Downs the other two to clear the field, which would cost the Knight the Nerve to see the fight through. This one is about Health.
-		s.HeroNerve[Knight] = NerveRules.Max;
 
 		RunTicks(sim, 1 + 3 * HealthRules.HitTicks);
 		Assert.Equal(6, s.HeroHealth[Knight]);
-		Assert.Equal(4, s.GoblinHealth[0]);
-		RunTicks(sim, HealthRules.HitTicks);
-		Assert.True(s.IsDead(0));
-		Assert.Equal(3, s.HeroHealth[Knight]);
+		Assert.Equal(14, s.GoblinHealth[0]);
 		RunTicks(sim, HealthRules.HitTicks);
 
 		Assert.Equal((byte)HeroState.Downed, s.HeroState[Knight]);
-		Assert.True(s.IsDead(0));
-		Assert.False(s.IsDead(1));
-		Assert.Equal(16, s.GoblinHealth[1]);
+		Assert.Equal(10, s.GoblinHealth[0]);
+		Assert.Equal(30, s.GoblinHealth[1]);
 	}
 
 	[Fact]

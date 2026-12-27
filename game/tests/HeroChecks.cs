@@ -84,9 +84,10 @@ public partial class HeroChecks : Node
 			// The warren as a player would have it: Grub and Grog stored on Piles. No goblins, so nothing is eaten on the way.
 			s.GoblinCount = 0;
 			Array.Clear(s.TileItems);
-			sim.Apply(new PaintPile(0, 4, 4, 5, 4));
-			s.AddItems(s.TileIndex(4, 4, 0), Goblins.Sim.Material.Grub, 30);
-			s.AddItems(s.TileIndex(5, 4, 0), Goblins.Sim.Material.Grog, 30);
+			const int full = HeroRules.LureUnits / SimState.PileCapacity;
+			sim.Apply(new PaintPile(0, 4, 4, 3 + full, 4));
+			for (var i = 0; i < full; i++)
+				s.AddItems(s.TileIndex(4 + i, 4, 0), i % 2 == 0 ? Goblins.Sim.Material.Grub : Goblins.Sim.Material.Grog, SimState.PileCapacity);
 			sim.RecheckReachability();
 			Key(main, Godot.Key.Key4);
 			await Settle();
@@ -338,8 +339,8 @@ public partial class HeroChecks : Node
 		HeroSystem.Damage(s, Rogue, 100);
 		panel.Show(Inspector.Inspect(s, tile));
 		var entry = panel.HeroEntries.Single();
-		// The Cleric, beside it, halves the 40.
-		Require(entry.Nerve == "Nerve 80 of 100", $"The Knight's Nerve reads '{entry.Nerve}'.");
+		// The Cleric, beside it, halves the 100.
+		Require(entry.Nerve == "Nerve 50 of 100", $"The Knight's Nerve reads '{entry.Nerve}'.");
 		Require(!entry.Text.Goal.StartsWith("Fleeing"), "A Knight with Nerve left reads as fleeing.");
 
 		s.HeroNerve[Knight] = 0;
@@ -412,6 +413,9 @@ public partial class HeroChecks : Node
 			s.HeroTile[h] = s.TileIndex(at[h].X, at[h].Y, 0);
 		HeroSystem.Damage(s, Rogue, 5);
 		HeroSystem.Damage(s, Cleric, 100);
+		// The Cleric's fall breaks the other two; this is about how a steady Hero is drawn.
+		foreach (var h in new[] { Knight, Rogue })
+			(s.HeroNerve[h], s.HeroState[h]) = (NerveRules.Max, (byte)HeroState.Visiting);
 		var before = SimJson.Serialize(sim);
 		var image = await Render(sim);
 		Require(SimJson.Serialize(sim) == before, "Drawing Heroes changed the sim.");

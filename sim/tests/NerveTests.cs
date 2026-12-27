@@ -71,14 +71,14 @@ public partial class NerveTests
 	}
 
 	[Fact]
-	public void An_ally_Downed_drains_40_from_each_other_Hero_and_the_Cleric_takes_half()
+	public void An_ally_Downed_breaks_a_Hero_with_no_Cleric_near_and_costs_the_Cleric_half()
 	{
 		var s = Apart().State;
 
 		HeroSystem.Damage(s, Knight, 100);
 
 		// The Cleric is within 5 tiles of a standing Cleric: itself.
-		Assert.Equal([100, 60, 80], Nerve(s));
+		Assert.Equal([100, 0, 50], Nerve(s));
 	}
 
 	[Fact]
@@ -88,12 +88,12 @@ public partial class NerveTests
 
 		HeroSystem.Damage(s, Cleric, 100);
 
-		Assert.Equal([60, 60, 100], Nerve(s));
+		Assert.Equal([0, 0, 100], Nerve(s));
 	}
 
 	[Theory]
-	[InlineData(5, 20)]
-	[InlineData(6, 40)]
+	[InlineData(5, 50)]
+	[InlineData(6, 100)]
 	public void A_standing_Cleric_within_5_tiles_halves_the_drain(int away, int drain)
 	{
 		var sim = Apart();
@@ -115,7 +115,7 @@ public partial class NerveTests
 
 		HeroSystem.Damage(s, Knight, 100);
 
-		Assert.Equal(60, s.HeroNerve[Rogue]);
+		Assert.Equal(0, s.HeroNerve[Rogue]);
 	}
 
 	[Fact]
@@ -127,11 +127,11 @@ public partial class NerveTests
 
 		HeroSystem.Damage(s, Knight, 1);
 		HeroSystem.Damage(s, Knight, 1);
-		Assert.Equal([100, 60, 80], Nerve(s));
+		Assert.Equal([100, 0, 50], Nerve(s));
 
 		HeroSystem.Damage(s, Rogue, 100);
 		// The Knight, lying there, has no Nerve left to lose.
-		Assert.Equal([100, 60, 60], Nerve(s));
+		Assert.Equal([100, 0, 0], Nerve(s));
 	}
 
 	// ---- a Spike ----
@@ -194,7 +194,7 @@ public partial class NerveTests
 		RunTicks(sim, GoblinTasks.WalkTicksPerTile);
 
 		Assert.Equal(HeroState.Downed, StateOf(s, Knight));
-		Assert.Equal([100, 60, 80], Nerve(s));
+		Assert.Equal([100, 0, 50], Nerve(s));
 	}
 
 	// ---- outnumbered ----
@@ -265,6 +265,7 @@ public partial class NerveTests
 
 		// A Downed Rogue is no company at all.
 		HeroSystem.Damage(sim.State, Rogue, 100);
+		sim.State.HeroNerve[Knight] = NerveRules.Max;
 		var after = sim.State.HeroNerve[Knight];
 		RunTicks(sim, 20);
 		Assert.Equal(after - 10, sim.State.HeroNerve[Knight]);
@@ -383,7 +384,7 @@ public partial class NerveTests
 
 		HeroSystem.Damage(s, Knight, 100);
 
-		Assert.Equal(60, s.HeroNerve[Rogue]);
+		Assert.Equal(0, s.HeroNerve[Rogue]);
 		Assert.Equal(0, s.HeroNerve[Cleric]);
 	}
 
@@ -397,7 +398,7 @@ public partial class NerveTests
 
 		HeroSystem.Damage(s, Knight, 100);
 
-		Assert.Equal(80, s.HeroNerve[Rogue]);
+		Assert.Equal(50, s.HeroNerve[Rogue]);
 	}
 
 	[Theory]
