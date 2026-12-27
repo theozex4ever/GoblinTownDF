@@ -147,29 +147,45 @@ public partial class EventIconChecks
 		_ => new HeroLooted(hero, Goblins.Sim.Material.Grub),
 	};
 
-	// Heroes sharing a tile, beside a goblin, one level off, or gone: each icon is its own Hero's, clear of the figures about it, and shown only on its own level.
+	// The icons of Heroes standing together, and with a goblin: each shown, over no other icon, and over no Hero's figure while the room beside it allows.
 	void HeroIconsWithCompany()
 	{
 		_scenarios++;
+		// Two Heroes on one tile, as a Cleric trailing the Knight stands: each icon beside its own figure and clear of the other's.
 		var (sim, s) = Party();
-		s.GoblinCount = 1;
-		(s.GoblinX[0], s.GoblinY[0], s.GoblinZ[0]) = (10, 10, 0);
-		// The whole Party on one tile, with a goblin on it.
-		foreach (var h in new[] { Knight, Rogue, Cleric })
-			s.HeroTile[h] = s.TileIndex(10, 10, 0);
+		s.GoblinCount = 0;
+		s.HeroTile[Knight] = s.HeroTile[Cleric] = s.TileIndex(10, 10, 0);
+		s.HeroTile[Rogue] = s.TileIndex(20, 20, 0);
 		var board = new EventIconBoard();
-		board.Observe([new HeroHit(Knight, 0), new HeroLooted(Rogue, Goblins.Sim.Material.Grog), new HeroRouted(Cleric), new ShirkStarted(0)], s);
+		board.Observe([new HeroHit(Knight, 0), new HeroHealed(Cleric, Knight, 3), new HeroHit(Cleric, 0)], s);
 		var view = new WarrenView { Sim = sim, Icons = board };
 		var laid = view.LayoutIcons();
+		Require(laid.Count == 2, $"Two Heroes on a tile showed {laid.Count} of two icons.");
+		Require(!laid[0].Rect.Intersects(laid[1].Rect), $"The icons {laid[0].Rect} and {laid[1].Rect} overlap.");
+		foreach (var (icon, rect) in laid)
+			foreach (var h in new[] { Knight, Cleric })
+				Require(!rect.Intersects(WarrenView.HeroFigureRect(s, h)), $"Hero {icon.Hero}'s icon {rect} covers Hero {h}'s figure {WarrenView.HeroFigureRect(s, h)}.");
+
+		// One beside a goblin on its tile, standing aside from it: the icon is clear of the Hero, and of the goblin's body.
+		s.GoblinCount = 1;
+		(s.GoblinX[0], s.GoblinY[0], s.GoblinZ[0]) = (10, 10, 0);
+		s.HeroTile[Cleric] = s.TileIndex(20, 21, 0);
+		board = new EventIconBoard();
+		board.Observe([new HeroHit(Knight, 0)], s);
+		view.Icons = board;
+		var (aside, rect2) = view.LayoutIcons().Single();
+		Require(!rect2.Intersects(WarrenView.HeroFigureRect(s, Knight)) && !rect2.Intersects(WarrenView.FootprintRect(s, 0)), $"A Hero's icon {rect2} covers the Hero {WarrenView.HeroFigureRect(s, Knight)} or the goblin it stands aside from.");
+		Require(aside.Hero == Knight, "The icon beside the goblin is not the Knight's.");
+
+		// The whole Party on one goblin's tile, every icon wearing one: there is no room for them to be clear of one another, so they only all show, inside the map.
+		foreach (var h in new[] { Knight, Rogue, Cleric })
+			s.HeroTile[h] = s.TileIndex(10, 10, 0);
+		board = new EventIconBoard();
+		board.Observe([new HeroHit(Knight, 0), new HeroLooted(Rogue, Goblins.Sim.Material.Grog), new HeroRouted(Cleric), new ShirkStarted(0)], s);
+		view.Icons = board;
+		laid = view.LayoutIcons();
 		Require(laid.Count == 4, $"A crowd of three Heroes and a goblin showed {laid.Count} of four icons.");
-		for (var i = 0; i < laid.Count; i++)
-		{
-			for (var j = 0; j < i; j++)
-				Require(!laid[i].Rect.Intersects(laid[j].Rect), $"Icons {laid[i].Rect} and {laid[j].Rect} overlap.");
-			foreach (var h in new[] { Knight, Rogue, Cleric })
-				Require(!laid[i].Rect.Intersects(WarrenView.HeroFigureRect(s, h)), $"Icon {laid[i].Rect} covers Hero {h}'s figure {WarrenView.HeroFigureRect(s, h)}.");
-			Require(!laid[i].Rect.Intersects(WarrenView.FootprintRect(s, 0)), $"Icon {laid[i].Rect} covers the goblin.");
-		}
+		Require(new Rect2(0, 0, s.Width * WarrenView.CellSize, s.Height * WarrenView.CellSize).Encloses(laid.Select(l => l.Rect).Aggregate((a, b) => a.Merge(b))), "A crowd's icons leave the map.");
 
 		// Off the viewed level, a Hero's icon is not drawn; on its own it is.
 		s.HeroTile[Knight] = s.TileIndex(10, 10, 1);
