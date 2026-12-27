@@ -20,7 +20,7 @@ A top-down, z-level colony sim where you run a goblin warren: dig down, steal wh
 
 **Not in scope:** item quality tiers, detailed body-part combat, nobles and mandates, world-gen history, trade caravans, magic systems. The list stays closed through 1.0, not only until P6 passes.
 
-**Where it is going: [the Ages](AGES.md).** Theo set the long-term direction on 2026-12-15: the warren grows into the town in the control-room reference. Goblins dig until they find a crystal that gives them unspeakable knowledge; from then on they learn, Age by Age, to cook, to fell wood, to build above ground and, much later, to cross water by boat. This document describes the first Age, the Burrow, and its lines on resources, wood, water and technology hold for that Age. The proposal is in [AGES.md](AGES.md) and the decision in [ADR 0008](../adr/0008-the-warren-grows-into-a-town.md). Nothing of it is built or ticketed yet.
+**Where it is going: [the Ages](AGES.md).** Theo set the long-term direction on 2026-12-15: the warren grows into the town in the control-room reference. Goblins dig until they find a crystal that gives them unspeakable knowledge; from then on they learn, Age by Age, to cook, to fell wood, to build above ground and, much later, to cross water by boat. The later Ages run on real machines, in blues and blue-greys, and the goblins change with them: monsters in the Burrow, then Age by Age more upright, smarter-looking and better-looking, some of them in armour (Theo, 2026-12-27). This document describes the first Age, the Burrow, and its lines on resources, wood, water and technology hold for that Age. The proposal is in [AGES.md](AGES.md) and the decision in [ADR 0008](../adr/0008-the-warren-grows-into-a-town.md). Nothing of it is built or ticketed yet.
 
 **Design rule: success makes trouble.** Every fix the player makes sets up the next problem. A full larder breeds Litters, a growing warren drains the Boss's Authority, refilling it takes Shinies from Raids, and Raids raise Anger, which brings heroes. No pressure in the game can be solved for good. This rule answers the P4 playtest, where a provisioned warren went quiet (see [The road to 1.0](#the-road-to-10)).
 
@@ -33,7 +33,7 @@ Either ending leaves a Chronicle, and past Chronicles are listed in a hall of fo
 
 ## Tone: Pratchett comedy
 
-Goblins are earnest, not stupid. The comedy comes from them taking absurd things very seriously, the way Discworld treats its characters with affection.
+Goblins are earnest, not stupid, and they look it more with every [Age](AGES.md#how-the-goblins-change). The comedy comes from them taking absurd things very seriously, the way Discworld treats its characters with affection.
 
 - **Tradition for everything.** A nine-step ritual to bless a cooking pot. A formal process for filing a grudge, with a grudge-keeper who takes it seriously.
 - **Names do work.** Snaggle Wartnose, Third-Best Ugg, Mother Grubb, Kevin.

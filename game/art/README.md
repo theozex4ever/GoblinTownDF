@@ -1,6 +1,6 @@
 # Runtime art
 
-The art is gritty, muted and grown-up: hunched goblins with small sunken eyes, worn timber, filthy ground, cold stone, a dark wood. Nothing is cute, and nothing is bright except what the player must notice. The control-room reference sets the subject, not the mood; its later society is where the game is heading ([The Ages](../../docs/design/AGES.md)).
+The art is gritty, muted and grown-up: hunched goblins with small sunken eyes, worn timber, filthy ground, cold stone, a dark wood. Nothing is cute, and nothing is bright except what the player must notice. The control-room reference sets the subject, not the mood; its later society is where the game is heading ([The Ages](../../docs/design/AGES.md)). These sprites are the first Age, the Burrow, where goblins are meant to look like monsters. In later Ages they grow upright, smarter and better-looking, some in armour, among real machines in blue-greys. They are never cute ([how the goblins change](../../docs/design/AGES.md#how-the-goblins-change)).
 
 All map art is drawn at **twice the 18-pixel tile** ([ADR 0007](../../docs/adr/0007-art-at-twice-the-tile.md)): 2× zoom shows it pixel for pixel, 4× doubles it, and the 1× overview is a clean half-size. The third visual pass redrew it after the control-room reference; sources and generators are in [`tools/prototypes/goblin-town/`](../../tools/prototypes/goblin-town/README.md). Materials and traps are the second pass's drawings from [`tools/prototypes/art-36/`](../../tools/prototypes/art-36/README.md), weathered by `stock.py`.
 
