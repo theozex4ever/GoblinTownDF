@@ -42,7 +42,8 @@ public sealed partial class JobSystem
 	bool IsSpikeOffered(SimState s, int tile)
 	{
 		var region = s.HaulRegion[tile];
-		return region != 0 && SpikeRules.WantsStone(s, tile) && _freeStone[region] > 0 && !IsClaimed(s, tile, JobKind.Spike);
+		// Not while loose items lie on the tile: they are Hauled off first, so that no one sets a Spike on top of them.
+		return region != 0 && SpikeRules.WantsStone(s, tile) && s.LooseTotal(tile) == 0 && _freeStone[region] > 0 && !IsClaimed(s, tile, JobKind.Spike);
 	}
 
 	// Walks to the nearest Pile tile holding Stone, found afresh at every step. With none left in reach the goblin gives the Job up.
@@ -88,13 +89,20 @@ public sealed partial class JobSystem
 			RecheckReachability(s);
 	}
 
-	// Walks the Stone to the claimed Spike tile. With no way there it goes back to a Pile.
+	// Walks the Stone to the claimed Spike tile. With no way there, or items put down on it since the claim, it goes back to a Pile: a Spike is
+	// not set on top of loose items.
 	void BringStone(SimState s, int goblin)
 	{
 		if (!StepDue(s, goblin))
 			return;
 
 		var tile = s.GoblinJobTile[goblin];
+		if (s.LooseTotal(tile) > 0)
+		{
+			GoblinTasks.ResumeCarrying(s, goblin);
+			return;
+		}
+
 		ClearGoals();
 		AddGoal(tile, tile, JobKind.Spike);
 		switch (MoveToward(s, goblin))
@@ -111,6 +119,13 @@ public sealed partial class JobSystem
 
 	void SetSpike(SimState s, int goblin)
 	{
+		// Items put down on the tile while the Stone is being set are Hauled off first, and the Stone goes back to a Pile.
+		if (s.LooseTotal(s.GoblinJobTile[goblin]) > 0)
+		{
+			GoblinTasks.ResumeCarrying(s, goblin);
+			return;
+		}
+
 		if (GoblinTasks.SetTick(s, goblin))
 			GoblinTasks.FinishSpike(s, goblin);
 	}

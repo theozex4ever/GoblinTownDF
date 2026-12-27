@@ -43,6 +43,9 @@ public sealed record Inspection(string Title, string Doing, IReadOnlyList<MeterR
 	/// <summary>The words of each live death icon over the tile: the goblins that fell here a moment ago, in index order.</summary>
 	public IReadOnlyList<IncidentReading> Fallen { get; init; } = [];
 
+	/// <summary>With the Trap Tool picked, one line in the goblin voice for why this tile would refuse a Spike; empty when it would not.</summary>
+	public string Refusal { get; init; } = "";
+
 	public Inspection(string title, string doing, IReadOnlyList<MeterReading> meters, IReadOnlyList<StockLine> stock, string note)
 		: this(title, doing, meters, stock, note, [])
 	{
@@ -58,12 +61,31 @@ public static class Inspector
 	/// Every goblin and Hero on the tile, in index order, ahead of anything else there; else the tile itself. <paramref name="icons"/> gives each
 	/// goblin with a live Event icon its words, each death still shown its own, and a live trap icon at the tile its own, whoever else is there.
 	/// </summary>
-	public static Inspection Inspect(SimState s, int tile, EventIconBoard? icons = null) =>
+	public static Inspection Inspect(SimState s, int tile, EventIconBoard? icons = null, bool trapTool = false) =>
 		InspectStanding(s, tile, icons) with
 		{
 			Trap = icons?.OnTile(tile) is { } trap ? new IncidentReading(trap.Kind, trap.Caption, trap.Line) : null,
 			Fallen = FallenAt(s, tile, icons),
+			Refusal = trapTool ? RefusalWords(s, tile) : "",
 		};
+
+	/// <summary>
+	/// Why the Trap Tool would skip the tile, in the goblin voice and under a line long; empty when it takes a Spike. The sim decides
+	/// (<see cref="SpikeRules.Refusal"/>), and this only words it.
+	/// </summary>
+	public static string RefusalWords(SimState s, int tile) => SpikeRules.Refusal(s, tile) switch
+	{
+		SpikeRefusal.NotFloor => s.KindAt(tile) switch
+		{
+			TileKind.Stairs => "Stairs. A Spike here would make the climb very short.",
+			TileKind.OpenAir => "Open air. A Spike will not stand on that, and neither will anyone else.",
+			_ => "Solid rock. A Spike wants floor, and has said so more than once.",
+		},
+		SpikeRefusal.Room => $"The {RoomName(s.RoomAt(tile))} is here already, and did not ask for company.",
+		SpikeRefusal.Designated => "Marked for stairs already. A Spike here would only get dug up.",
+		SpikeRefusal.Spike => "A Spike is here already. It is not sharing.",
+		_ => "",
+	};
 
 	static IReadOnlyList<IncidentReading> FallenAt(SimState s, int tile, EventIconBoard? icons)
 	{
@@ -256,7 +278,8 @@ public static class Inspector
 			SpikeState.Spent => "Sprung",
 			_ => "Marked for a Spike",
 		};
-		return SpikeRules.IsWaitingForStone(s, tile) ? $"{doing}. Waiting for Stone on a Pile" : doing;
+		return SpikeRules.IsBlockedByItems(s, tile) ? $"{doing}. Waiting for the floor to be cleared"
+			: SpikeRules.IsWaitingForStone(s, tile) ? $"{doing}. Waiting for Stone on a Pile" : doing;
 	}
 
 	static string RoomDoing(SimState s, int tile, RoomKind room) => room switch

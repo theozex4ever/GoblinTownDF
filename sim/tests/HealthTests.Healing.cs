@@ -25,7 +25,7 @@ public partial class HealthTests
 
 	[Theory]
 	[InlineData(Role.Grunt, 10)]
-	[InlineData(Role.Brute, 20)]
+	[InlineData(Role.Brute, 30)]
 	public void Healing_stops_at_the_most_Health_of_the_Role(Role role, int most)
 	{
 		var sim = Field((10, 10));

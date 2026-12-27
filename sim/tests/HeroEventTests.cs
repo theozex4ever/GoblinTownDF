@@ -26,11 +26,17 @@ public class HeroEventTests
 		return sim;
 	}
 
-	/// <summary>Takes the Hero out of the fight without a sound: Downed through the silent form of the damage rule.</summary>
+	/// <summary>
+	/// Takes the Heroes out of the fight without a sound: Downed through the silent form of the damage rule. Whoever still stands gets back the
+	/// Nerve their fall cost, so each test starts from a steady Hero.
+	/// </summary>
 	static void Sideline(SimState s, params int[] heroes)
 	{
 		foreach (var h in heroes)
 			HeroSystem.Damage(s, h, 100);
+		for (var h = 0; h < HeroRules.PartySize; h++)
+			if (s.HeroState[h] != (byte)HeroState.Downed)
+				(s.HeroState[h], s.HeroNerve[h]) = ((byte)HeroState.Visiting, NerveRules.Max);
 	}
 
 	static List<SimEvent> RunCollecting(Simulation sim, int ticks)
@@ -77,7 +83,7 @@ public class HeroEventTests
 		var s = sim.State;
 		var pile = At(s, 4, 4);
 		s.Piles[pile] = 1;
-		s.AddItems(pile, Material.Grub, 60);
+		s.AddItems(pile, Material.Grub, HeroRules.LureUnits);
 		sim.RecheckReachability();
 	}
 
@@ -365,7 +371,7 @@ public class HeroEventTests
 	public void An_ally_Downed_that_takes_the_last_of_a_Heros_Nerve_Routes_it_and_only_it()
 	{
 		var s = Summoned().State;
-		// The Cleric steadies the Rogue, so a fall costs it 20: exactly what it has.
+		// The Cleric steadies the Rogue, so a fall costs it at least the 20 it has.
 		s.HeroNerve[Rogue] = 20;
 		var events = new List<SimEvent>();
 
@@ -393,7 +399,7 @@ public class HeroEventTests
 	{
 		var s = Summoned().State;
 		s.HeroNerve[Rogue] = 1;
-		HeroSystem.Damage(s, Rogue, 100);
+		Sideline(s, Rogue);
 		var events = new List<SimEvent>();
 
 		HeroSystem.Damage(s, Knight, 100, events);

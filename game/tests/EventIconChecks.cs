@@ -986,6 +986,10 @@ public partial class EventIconChecks : Node
 			using var press = new InputEventKey { Keycode = Key.I, Pressed = true };
 			main._UnhandledKeyInput(press);
 			Require(s.HeroCount == 3, "I brought no Party.");
+			// Two fresh Brutes can see a Party off without a loss. These are tired already, so that somebody falls on every seed.
+			for (var g = 0; g < s.GoblinCount; g++)
+				if ((Role)s.GoblinRole[g] == Role.Brute)
+					s.GoblinHealth[g] = 6;
 
 			var hits = new HashSet<int>();
 			for (var frame = 0; frame < 2000 && !Enumerable.Range(0, s.GoblinCount).Any(s.IsDead); frame++)

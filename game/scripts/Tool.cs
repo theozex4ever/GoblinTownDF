@@ -95,7 +95,7 @@ public static class ToolInfo
 		Tool.FungusFarm => "Paint a Fungus Farm below the Surface. A goblin tends it, and Fungus grows, sulkily. Right-drag removes it.",
 		Tool.Brewery => "Paint a Brewery on floor. Fungus goes in, Grog comes out, and nobody asks how. Right-drag removes it.",
 		Tool.Heap => "Paint a Sleeping Heap on floor. Goblins sleep twice as fast on it, and snore with pride. Right-drag removes it.",
-		Tool.Trap => "Mark Spikes on bare floor. Each takes a Stone from a Pile. Goblins step round them if they can. Right-drag removes them.",
+		Tool.Trap => "Mark Spikes on floor. Loose things are hauled off first, then a Stone from a Pile does the rest. Goblins step round them if they can. Point at a tile that will not take one and it says why. Right-drag removes them.",
 		_ => "Pick a Tool, then drag a box on the map. Right-drag unsays a dig, Tool or no Tool. The Grunt takes it personally.",
 	};
 }

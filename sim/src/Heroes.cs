@@ -13,7 +13,7 @@ public static class HeroRules
 	// ---- arrival ----
 
 	/// <summary>Units of Grub plus Grog stored on Piles that draw the Party.</summary>
-	public const int LureUnits = 60;
+	public const int LureUnits = 150;
 	/// <summary>The tick the warning shows on if the stores have not drawn the Party before it.</summary>
 	public const int WarningDeadline = 11_400;
 	/// <summary>Ticks from the warning to the Party's arrival.</summary>

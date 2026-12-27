@@ -7,7 +7,7 @@ namespace Goblins.Sim;
 public static class HealthRules
 {
 	public const int GruntHealth = 10;
-	public const int BruteHealth = 20;
+	public const int BruteHealth = 30;
 	public const int KnightHealth = 30;
 	public const int RogueHealth = 15;
 	public const int ClericHealth = 20;

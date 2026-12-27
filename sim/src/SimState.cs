@@ -372,9 +372,14 @@ public sealed class SimState
 	/// <summary>Whether a Pile tile has room for one more unit of <paramref name="material"/>. A tile that is not a Pile has none.</summary>
 	public bool PileHasRoom(int tile, Material material) => IsPile(tile) && ItemCount(tile, material) < PileCapacity;
 
-	/// <summary>The first material (in Material order) with a loose unit on the tile that has storage to go to, or None.</summary>
+	/// <summary>
+	/// The first material (in Material order) with a loose unit on the tile that has storage to go to, or None. Nothing on an armed Spike is haulable: a
+	/// goblin sent for it would be walking onto the Spike. Once the Spike is spent or removed the units are Hauls again.
+	/// </summary>
 	public Material HaulableMaterial(int tile)
 	{
+		if (SpikeAt(tile) == SpikeState.Armed)
+			return Material.None;
 		for (var material = Material.Dirt; (int)material <= CountedMaterials; material++)
 			if (LooseCount(tile, material) > 0 && HasStorageRoom(tile, material))
 				return material;
@@ -384,6 +389,8 @@ public sealed class SimState
 	/// <summary>Loose units on a tile whose material has storage to go to. A blocked material does not count, so it never stops another from being hauled.</summary>
 	public int HaulableTotal(int tile)
 	{
+		if (SpikeAt(tile) == SpikeState.Armed)
+			return 0;
 		var total = 0;
 		for (var material = Material.Dirt; (int)material <= CountedMaterials; material++)
 			if (HasStorageRoom(tile, material))
@@ -412,14 +419,14 @@ public sealed class SimState
 
 	/// <summary>
 	/// False for a tile with no loose unit on it, and for one whose Hauls all wait: no goblin can reach the unit, or no
-	/// Pile tile in the unit's region has room for its material. True when at least one of its units can be hauled. A unit
+	/// Pile tile in the unit's region has room for its material, or it lies on an armed Spike. True when at least one of its units can be hauled. A unit
 	/// picked up since the last recheck is never reachable, even while its cached flags are stale.
 	/// </summary>
 	public bool IsHaulReachable(int tile) => HaulReachable[tile] != 0 && HaulableMaterial(tile) != Material.None;
 
 	/// <summary>Whether the loose units of <paramref name="material"/> on a tile can be hauled: there are some, and a goblin can reach both them and room for them in their region.</summary>
 	public bool IsHaulReachable(int tile, Material material) =>
-		HaulReachable[tile] != 0 && LooseCount(tile, material) > 0 && HasStorageRoom(tile, material);
+		HaulReachable[tile] != 0 && LooseCount(tile, material) > 0 && HasStorageRoom(tile, material) && SpikeAt(tile) != SpikeState.Armed;
 
 	public static int[] NoJobs()
 	{

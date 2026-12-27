@@ -459,7 +459,7 @@ public partial class Main : Node
 		var s = _sim.State;
 		var inMap = IsOnMap(_hoverCell);
 		var tile = inMap ? s.TileIndex(_hoverCell.X, _hoverCell.Y, _viewZ) : -1;
-		Inspection = inMap ? Inspector.Inspect(s, tile, _icons) : Inspection.Nothing;
+		Inspection = inMap ? Inspector.Inspect(s, tile, _icons, trapTool: _tool == Tool.Trap) : Inspection.Nothing;
 		if (tile != _inspectedTile)
 		{
 			_inspectedTile = tile;
@@ -555,6 +555,8 @@ public partial class Main : Node
 		CancelSelection();
 		_tool = _tool == tool ? Tool.None : tool;
 		SyncHud();
+		// The Trap Tool's answer for the tile under the cursor comes and goes with the Tool.
+		UpdateHover();
 	}
 
 	public override void _UnhandledKeyInput(InputEvent @event)
@@ -569,7 +571,7 @@ public partial class Main : Node
 			case Key.Key2 or Key.Kp2: Apply(new SetSpeed(2)); break;
 			case Key.Key4 or Key.Kp4: Apply(new SetSpeed(4)); break;
 			case Key.D or Key.S or Key.P or Key.G or Key.F or Key.B or Key.H or Key.T: PickTool(ToolOf(key.Keycode)); break;
-			case Key.Escape: CancelSelection(); _tool = Tool.None; SyncHud(); break;
+			case Key.Escape: CancelSelection(); _tool = Tool.None; SyncHud(); UpdateHover(); break;
 			case Key.Comma: ChangeLevel(-1); break;
 			case Key.Period: ChangeLevel(1); break;
 			case Key.Home: ResetMapView(); break;

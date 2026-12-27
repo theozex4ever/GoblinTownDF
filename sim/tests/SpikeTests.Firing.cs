@@ -44,7 +44,7 @@ public partial class SpikeTests
 	// ---- firing
 
 	[Fact]
-	public void A_Brute_that_steps_onto_an_armed_Spike_takes_10_damage_and_the_Spike_is_spent()
+	public void A_Brute_that_steps_onto_an_armed_Spike_takes_the_Spikes_damage_and_the_Spike_is_spent()
 	{
 		var sim = ForcedThrough();
 		var s = sim.State;
@@ -69,10 +69,11 @@ public partial class SpikeTests
 	}
 
 	[Fact]
-	public void A_Grunt_is_killed_by_its_own_Spike()
+	public void A_Grunt_hurt_down_to_the_damage_is_killed_by_its_own_Spike()
 	{
 		var sim = ForcedThrough();
 		var s = sim.State;
+		s.GoblinHealth[0] = SpikeRules.Damage;
 
 		var events = RunCollecting(sim, 40);
 
@@ -91,6 +92,7 @@ public partial class SpikeTests
 	{
 		var sim = OneGoblin(8, 10);
 		var s = sim.State;
+		s.GoblinHealth[0] = SpikeRules.Damage;
 		Corridor(sim, 10);
 		sim.Apply(new PaintPile(0, 12, 10, 12, 10));
 		s.AddItems(At(s, 8, 10), Material.Dirt, 1);
@@ -124,7 +126,7 @@ public partial class SpikeTests
 	[InlineData(HeroClass.Knight)]
 	[InlineData(HeroClass.Rogue)]
 	[InlineData(HeroClass.Cleric)]
-	public void A_Hero_that_steps_onto_an_armed_Spike_takes_10_damage_and_the_Spike_is_spent(HeroClass heroClass)
+	public void A_Hero_that_steps_onto_an_armed_Spike_takes_the_Spikes_damage_and_the_Spike_is_spent(HeroClass heroClass)
 	{
 		var sim = HeroInCorridor((int)heroClass);
 		var s = sim.State;
@@ -138,11 +140,11 @@ public partial class SpikeTests
 	}
 
 	[Fact]
-	public void A_Spike_Downs_a_Hero_with_10_Health_or_less_where_it_stands()
+	public void A_Spike_Downs_a_Hero_with_no_more_Health_than_its_damage_where_it_stands()
 	{
 		var sim = HeroInCorridor((int)HeroClass.Knight);
 		var s = sim.State;
-		HeroSystem.Damage(s, 0, HealthRules.KnightHealth - 10);
+		HeroSystem.Damage(s, 0, HealthRules.KnightHealth - SpikeRules.Damage);
 
 		RunTicks(sim, 40);
 
