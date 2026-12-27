@@ -105,7 +105,7 @@ public sealed partial class JobSystem
 		// Goblins never leave the region they stand in, so what they can reach only changes when a tile does or a goblin
 		// dies. Each region is flooded from its first living goblin and numbered, so a unit is only offered storage its own region's goblins can reach.
 		if (s.HaulRegion.Length != tiles)
-			s.HaulRegion = new byte[tiles];
+			s.HaulRegion = new ushort[tiles];
 		Array.Clear(s.HaulRegion);
 		// One region at most per living goblin.
 		if (s.StorageRoom.Length != s.GoblinCapacity * SimState.CountedMaterials)
@@ -125,7 +125,8 @@ public sealed partial class JobSystem
 			_pathfinder.FloodReachable(s, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_starts), _reached);
 			for (var tile = 0; tile < tiles; tile++)
 				if (_reached[tile] != 0)
-					s.HaulRegion[tile] = (byte)regions;
+					// A region per living goblin at most, so far fewer than a ushort holds on any map; a map or a warren that outgrew it would fail here, loudly.
+					s.HaulRegion[tile] = checked((ushort)regions);
 		}
 
 		for (var tile = 0; tile < tiles; tile++)
