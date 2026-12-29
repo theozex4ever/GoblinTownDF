@@ -13,10 +13,14 @@ public partial class Main : Node
 	// The window's size when the map was last placed in it, so that a resize can keep the same tile in the middle.
 	Vector2 _screen;
 	Hud _hud = null!;
+	WarrenAudio? _audio;
 	// The left button went down on a piece of the HUD and is still down: what it drags, such as the Inspector's scrollbar, has the pointer.
 	bool _hudDrag;
 	// The tile the Inspector shows, or -1 for none; the Inspector's scroll goes back to the top when it changes.
 	int _inspectedTile = -1;
+	int _pinnedTile = -1;
+	int _selectedGoblin = -1;
+	bool _followingGoblin;
 	readonly WarrenSummary _summary = new();
 	// The map cell under the cursor, from the last mouse motion; kept so the Inspector follows the sim as it changes the tile.
 	Vector2I _hoverCell = new(-1, -1);
@@ -49,6 +53,12 @@ public partial class Main : Node
 		var s = _sim.State;
 		_view = new WarrenView { Sim = _sim, Icons = _icons };
 		BuildLayout();
+		if (GetTree().CurrentScene == this)
+		{
+			_audio = new WarrenAudio { Name = "WarrenAudio" };
+			AddChild(_audio);
+			_hud.AddAudioControls(_audio.MakeControls());
+		}
 
 		_selection = new SelectionGesture(MouseButton.Left, new Vector2I(s.Width, s.Height), CellAt);
 		_removal = new SelectionGesture(MouseButton.Right, new Vector2I(s.Width, s.Height), CellAt);
@@ -182,6 +192,7 @@ public partial class Main : Node
 			Hover(_pointer);
 		var ticks = _sim.Advance(delta);
 		FollowRun();
+		UpdateFollow();
 		if (ticks > 0)
 		{
 			_view.QueueRedraw();
@@ -194,6 +205,7 @@ public partial class Main : Node
 		if (events.Count > 0)
 		{
 			iconsChanged |= _icons.Observe(events, _sim.State);
+			_audio?.PlayEvents(events, _sim.State, _viewZ);
 			SyncHud();
 		}
 		if (iconsChanged)
@@ -250,7 +262,7 @@ public partial class Main : Node
 			GetViewport().SetInputAsHandled();
 			return;
 		}
-		if (HandleMouse(@event))
+		if (HandleInspectionClick(@event) || HandleMouse(@event))
 			GetViewport().SetInputAsHandled();
 	}
 
@@ -327,6 +339,7 @@ public partial class Main : Node
 			return false;
 		if (button.ButtonIndex == MouseButton.Middle)
 		{
+			_followingGoblin = false;
 			_panning = true;
 			_panPointer = button.Position;
 			return true;
@@ -364,6 +377,7 @@ public partial class Main : Node
 
 	void ResetMapView()
 	{
+		_followingGoblin = false;
 		CancelSelection();
 		_panning = false;
 		_view.Scale = Vector2.One;
@@ -377,8 +391,13 @@ public partial class Main : Node
 	{
 		var s = _sim.State;
 		var inMap = IsOnMap(_hoverCell);
-		var tile = inMap ? s.TileIndex(_hoverCell.X, _hoverCell.Y, _viewZ) : -1;
-		Inspection = inMap ? Inspector.Inspect(s, tile, _icons, trapTool: _tool == Tool.Trap) : Inspection.Nothing;
+		var tile = _pinnedTile >= 0 ? _pinnedTile : inMap ? s.TileIndex(_hoverCell.X, _hoverCell.Y, _viewZ) : -1;
+		if (_selectedGoblin >= 0)
+			tile = GoblinTile(s, _selectedGoblin);
+		Inspection = _selectedGoblin >= 0 ? Inspector.InspectGoblin(s, _selectedGoblin, _icons)
+			: tile >= 0 ? Inspector.Inspect(s, tile, _icons, trapTool: _tool == Tool.Trap) : Inspection.Nothing;
+		_view.PinnedTile = _pinnedTile;
+		_view.SelectedGoblin = _selectedGoblin;
 		if (tile != _inspectedTile)
 		{
 			_inspectedTile = tile;
@@ -390,6 +409,80 @@ public partial class Main : Node
 		{
 			_view.Hover = hover;
 			_view.QueueRedraw();
+		}
+	}
+
+	bool HandleInspectionClick(InputEvent input)
+	{
+		if (_tool != Tool.None || _selection.Dragging || _removal.Dragging ||
+			input is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click ||
+			_hud.Covers(click.Position))
+			return false;
+		var cell = CellAt(click.Position);
+		if (!IsOnMap(cell))
+			return false;
+
+		var s = _sim.State;
+		var tile = s.TileIndex(cell.X, cell.Y, _viewZ);
+		if (click.ShiftPressed)
+		{
+			var goblins = GoblinHover.GoblinsAt(s, tile);
+			var next = goblins.IndexOf(_selectedGoblin) + 1;
+			ClearInspection();
+			if (next < goblins.Count)
+				_selectedGoblin = goblins[next];
+		}
+		else
+		{
+			var alreadyPinned = _pinnedTile == tile;
+			ClearInspection();
+			if (!alreadyPinned)
+				_pinnedTile = tile;
+		}
+		UpdateHover();
+		_view.QueueRedraw();
+		return true;
+	}
+
+	void ClearInspection()
+	{
+		_pinnedTile = -1;
+		_selectedGoblin = -1;
+		_followingGoblin = false;
+	}
+
+	static int GoblinTile(SimState s, int g) => s.TileIndex(s.GoblinX[g], s.GoblinY[g], s.GoblinZ[g]);
+
+	void ToggleFollow()
+	{
+		if (_selectedGoblin < 0)
+			return;
+		_followingGoblin = !_followingGoblin;
+		UpdateFollow();
+	}
+
+	void UpdateFollow()
+	{
+		if (_selectedGoblin < 0)
+			return;
+		var s = _sim.State;
+		var goblin = _selectedGoblin;
+		if (s.IsDead(goblin))
+		{
+			ClearInspection();
+			UpdateHover();
+			_view.QueueRedraw();
+			return;
+		}
+		if (!_followingGoblin)
+			return;
+		var center = new Vector2(s.GoblinX[goblin] + 0.5f, s.GoblinY[goblin] + 0.5f) * WarrenView.CellSize;
+		_view.Position = (Screen / 2 - center * _view.Scale).Floor();
+		ClampMapPosition();
+		if (_viewZ != s.GoblinZ[goblin])
+		{
+			_viewZ = s.GoblinZ[goblin];
+			Refresh();
 		}
 	}
 
@@ -424,6 +517,7 @@ public partial class Main : Node
 			Tool.Dig => new Designate(DesignationKind.Dig, _viewZ, from.X, from.Y, to.X, to.Y),
 			Tool.DigStairs => new Designate(DesignationKind.DigStairs, _viewZ, from.X, from.Y, to.X, to.Y),
 			Tool.Pile or Tool.GrubPit or Tool.FungusFarm or Tool.Brewery or Tool.Heap => new PaintRoom(RoomOf(_tool), _viewZ, from.X, from.Y, to.X, to.Y),
+			Tool.Guard => new SetGuardPosts(true, _viewZ, from.X, from.Y, to.X, to.Y),
 			Tool.Trap => new DesignateSpikes(_viewZ, from.X, from.Y, to.X, to.Y),
 			_ => throw new InvalidOperationException("A selection needs a tool."),
 		};
@@ -438,6 +532,7 @@ public partial class Main : Node
 	{
 		Command command = _tool is Tool.Pile or Tool.GrubPit or Tool.FungusFarm or Tool.Brewery or Tool.Heap
 			? new RemoveRoom(RoomOf(_tool), _viewZ, from.X, from.Y, to.X, to.Y)
+			: _tool == Tool.Guard ? new SetGuardPosts(false, _viewZ, from.X, from.Y, to.X, to.Y)
 			: _tool == Tool.Trap ? new RemoveSpikes(_viewZ, from.X, from.Y, to.X, to.Y)
 			: new CancelDesignation(_viewZ, from.X, from.Y, to.X, to.Y);
 		Order(command);
@@ -466,6 +561,7 @@ public partial class Main : Node
 	void PickTool(Tool tool)
 	{
 		CancelSelection();
+		ClearInspection();
 		_tool = _tool == tool ? Tool.None : tool;
 		SyncHud();
 		// The Trap Tool's answer for the tile under the cursor comes and goes with the Tool.
@@ -483,8 +579,10 @@ public partial class Main : Node
 			case Key.Key1 or Key.Kp1: Apply(new SetSpeed(1)); break;
 			case Key.Key2 or Key.Kp2: Apply(new SetSpeed(2)); break;
 			case Key.Key4 or Key.Kp4: Apply(new SetSpeed(4)); break;
-			case Key.D or Key.S or Key.P or Key.G or Key.F or Key.B or Key.H or Key.T: PickTool(ToolOf(key.Keycode)); break;
-			case Key.Escape: CancelSelection(); _tool = Tool.None; SyncHud(); UpdateHover(); break;
+			case Key.D or Key.S or Key.P or Key.G or Key.F or Key.B or Key.H or Key.T or Key.U: PickTool(ToolOf(key.Keycode)); break;
+			case Key.L: ToggleFollow(); break;
+			case Key.M: _hud.ToggleAudio(); break;
+			case Key.Escape: CancelSelection(); ClearInspection(); _tool = Tool.None; SyncHud(); UpdateHover(); break;
 			case Key.Comma: ChangeLevel(-1); break;
 			case Key.Period: ChangeLevel(1); break;
 			case Key.Home: ResetMapView(); break;
@@ -499,6 +597,7 @@ public partial class Main : Node
 	{
 		// A drag belongs to the level it started on.
 		CancelSelection();
+		ClearInspection();
 		_viewZ = Math.Clamp(_viewZ + dz, 0, _sim.State.Depth - 1);
 		Refresh();
 	}
@@ -506,6 +605,7 @@ public partial class Main : Node
 	void Refresh()
 	{
 		_view.ViewZ = _viewZ;
+		_audio?.SetDepth(_viewZ);
 		_view.QueueRedraw();
 		SyncHud();
 		UpdateHover();

@@ -85,10 +85,11 @@ public partial class HeroChecks : Node
 			// The warren as a player would have it: Grub and Grog stored on Piles. No goblins, so nothing is eaten on the way.
 			s.GoblinCount = 0;
 			Array.Clear(s.TileItems);
-			const int full = HeroRules.LureUnits / SimState.PileCapacity;
-			sim.Apply(new PaintPile(0, 4, 4, 3 + full, 4));
-			for (var i = 0; i < full; i++)
-				s.AddItems(s.TileIndex(4 + i, 4, 0), i % 2 == 0 ? Goblins.Sim.Material.Grub : Goblins.Sim.Material.Grog, SimState.PileCapacity);
+			const int piles = (HeroRules.LureUnits + SimState.PileCapacity - 1) / SimState.PileCapacity;
+			sim.Apply(new PaintPile(0, 4, 4, 3 + piles, 4));
+			for (var i = 0; i < piles; i++)
+				s.AddItems(s.TileIndex(4 + i, 4, 0), i % 2 == 0 ? Goblins.Sim.Material.Grub : Goblins.Sim.Material.Grog,
+					Math.Min(SimState.PileCapacity, HeroRules.LureUnits - i * SimState.PileCapacity));
 			sim.RecheckReachability();
 			Key(main, Godot.Key.Key4);
 			await Settle();
@@ -146,6 +147,15 @@ public partial class HeroChecks : Node
 				HeroSystem.Damage(s, h, 100);
 			Key(main, Godot.Key.Space);
 			Require(main.Hud.NewsBanner.Text == "" && main.Hud.PausedBanner.Text == NewsSign.PausedLine, $"With every Hero Downed the sign still reads '{main.Hud.NewsBanner.Text}'.");
+			await Settle();
+			var report = main.Hud.NewsBanner.GetParent().GetNode<Label>("InvasionReport");
+			var loot = main.Hud.NewsBanner.GetParent().GetNode<Label>("InvasionLoot");
+			Require(report.Text == "Goblins lost 0 · Downed 3 · Routed 1" && loot.Text == "PAUSED · Loot · 0 lost · 0 spilled",
+				$"The invasion report reads '{report.Text}' and '{loot.Text}'.");
+			Fits(report, report.Text, size);
+			Fits(loot, loot.Text, size);
+			var reportRect = report.GetParent().GetParent<Control>().GetGlobalRect();
+			Require(others.All(piece => !piece.GetGlobalRect().Intersects(reportRect)), $"The invasion report {reportRect} covers another piece of the HUD.");
 		}
 		finally
 		{

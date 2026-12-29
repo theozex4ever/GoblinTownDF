@@ -231,7 +231,7 @@ The first prototype answers one question: is it fun to dig a warren and watch go
   - **A Need at 0:** Grub at 0 means Starving: the goblin walks and works at half speed (eating and drinking are not slowed). Grog at 0 has no effect on speed or work; from P4 it raises Chaos like any unmet Need. Sleep at 0 means Collapse: the goblin drops what it carries, by the rule above, and sleeps until full, even if it was eating, walking to a meal or to a Heap, and nothing wakes it. Collapse takes priority over seeking a Heap and over every other Need. It sleeps on its current tile if no sleeper occupies it; otherwise it walks to the nearest reachable walkable tile with no sleeper (ties to the lowest tile index, rechecking before it lies down) and sleeps there. With no such tile it is AwaitingBed, checking every tick, and never displaces a sleeper; no Sleep is restored until it is actually asleep. If it cannot legally put down a unit it carries (every tile it can reach is a Pile full of that material), it keeps the unit and collapses on the first tick a place opens. Nothing dies in P3.
   - **Waiting carriers:** a goblin holding a unit with no Pile to take it drains Grog at double rate: 2 points per 35 ticks while it waits, 1 per 35 otherwise. Its craving eventually makes it drop the unit and go for a drink. With no Grog reachable it stays put, until Chaos takes over in P4. *Superseded in P4: the doubled drain is replaced by a Chaos contribution, below.*
   - **Rooms:** the Grub Pit, Fungus Farm, Brewery and Sleeping Heap each get a Tool and follow the Pile's painting rules: Floor tiles only, right-drag removes, Dig stairs clears. A tile holds one Room, so painting over a different Room skips that tile. All four work as soon as they are painted. The required-item rule returns once crafting and building exist.
-  - **Farming:** a Tend Job appears on a Grub Pit or Fungus Farm tile that is untended and holds no unhauled unit of its crop. One Tend on a Grub Pit tile yields 3 Grub, spawned one at a time. One Tend on a Fungus Farm tile yields 1 Fungus after a growth timer. Fungus Farms work only on z1 or deeper. The first Grub of a Tend spawns 200 ticks after the Tend ends. Removing a farm tile discards anything it has not yet spawned. Tend Jobs join the one job list, nearest first, with no priorities.
+  - **Farming:** a Tend Job appears on a Grub Pit or Fungus Farm tile that is untended and holds no unhauled unit of its crop. One Tend on a Grub Pit tile yields 3 Grub, spawned one at a time. One Tend on a Fungus Farm tile yields 1 Fungus after a growth timer. Fungus Farms work only on z1 or deeper. The first Grub of a Tend spawns 400 ticks after the Tend ends. Removing a farm tile discards anything it has not yet spawned. Tend Jobs join the one job list, nearest first, with no priorities.
   - **Brewing:** a Brew Job takes one reachable Fungus, on a Pile or loose, to a free Brewery tile, one brewer per tile, and works it into 1 Grog. The Grog drops loose on that tile and is hauled to the nearest Pile, as is anything a craft station makes. A Brew Job waits, greyed out, while Grog has no Pile with room. An interrupted brewer drops its Fungus.
     - *Clarified in implementation (#36):* the Brew Job sits at the Fungus and joins the one job list nearest first by path to it, ties to the lowest tile index, a Haul beating a Brew on the same tile. It is offered only while a free Brewery tile and a Pile with room for Grog are both in reach of that Fungus, and "waiting" is the Brewery tile drawn grey. A Fungus unit is claimed once, by a brewer or a hauler, and a brewer takes it off the tile when the pick-up ends (5 ticks, as for a Haul), claiming the nearest free Brewery tile then. Grog room is checked before the Fungus is taken and again on every working tick, and is never reserved: a brewer at work while no Pile in reach has room for Grog stops, holding its Fungus and keeping its progress, and carries on from that progress when room appears (a Pile painted, Grog drunk or hauled off, the way opened); no Grog is made while it waits. A brewer's claim on a loose Fungus is a claim on that unit only, so it costs a hauler nothing on any other unit of the tile, and a hauler never takes Fungus a brewer has claimed. A brewer whose Brewery is cleared or repainted carries its Fungus to a Pile, the progress lost; a Craving or Collapse drops it by the usual rule.
   - **Numbers:** kept together in one place in the sim, to be tuned after play.
@@ -244,8 +244,8 @@ The first prototype answers one question: is it fun to dig a warren and watch go
     | Eating or drinking | 10 ticks, +50 to the meter |
     | Sleep recovery | 1 point per 5 ticks on a Heap, 1 per 10 on the floor |
     | Tend | 20 ticks |
-    | Grub spawn | 1 per 200 ticks |
-    | Fungus growth | 300 ticks |
+    | Grub spawn | 1 per 400 ticks |
+    | Fungus growth | 600 ticks |
     | Brew | 20 ticks |
 
   - **View:** each Room has a tile tint beneath its fixture and each Material a shared loose/carried resource sprite (see the approved visual pass below). A sleeping goblin shows a small "zzz", a craving goblin a pip coloured by its Need (the lower meter's, Grub on a tie, when it craves both), and a Starving goblin a tint. A Pile tile shows two counts, full materials first, then the largest. One hover line shows the meters of the goblin under the cursor, or every count on the Pile tile under it. *The hover line became the Inspector after P3: see HUD.*
@@ -299,9 +299,11 @@ The first prototype answers one question: is it fun to dig a warren and watch go
     | Pursuit | up to 100 ticks |
     | Scuffle | 30 ticks, victim +15 Chaos once, instigator −40 Chaos on finishing |
     | Recovery | 100 ticks of no work, after a full scuffle |
-- [ ] **P5 — One invasion.** A 3-hero party walks in from the surface. One trap type. Brutes fight back.
+- [x] **P5 — One invasion.** A 3-hero party walks in from the surface. One trap type. Brutes fight back.
 
   **P5 decisions — approved 2026-12-13**
+
+  - **Fun check:** [Go, five yeses](../playtests/2026-12-29-P5.md). A goblin death and the fate of stolen loot remain open playtest observations.
 
   - **Purpose:** test whether one invasion disturbs a settled, provisioned warren in a way worth retelling. Judged on: did the invasion disturb a settled warren in a way I wanted to tell someone about? Fun tests 2 and 3 are answered too.
   - **Scope:** one party of three Heroes per run, one trap (the Spike), Brutes, and death. The map stays P4's 32×32×3. No Boss, Shinies, Anger, Trophies, Wounds, Quirks or Chaos spreading: they arrive in A1–A3. Nothing ends the run, even if every goblin dies; the Fall arrives in A5.
@@ -370,7 +372,13 @@ The first prototype answers one question: is it fun to dig a warren and watch go
     | A Brute's Health | 20 | 30 | As much as the Knight. Two Brutes beat a Knight alone, and lose to a Knight with his Cleric. Usually one Brute falls and one lives |
     | Nerve for an ally Downed | 40 | 100 | One fallen friend breaks a Hero. Near the Cleric it takes two. So the Cleric is the one to kill |
 
-    In 40 runs a player, a Hero is now routed in 33% (food first), 42% (large Grub Pit) and 68% (with Spikes); before it was 0%. Making Brutes hit for 4 as well was tried and dropped: half the invasions then killed nobody. Food yields were left alone, as decided for A1. The warren still goes quiet again after the Party has gone.
+    In 40 runs a player, a Hero was then routed in 33% (food first), 42% (large Grub Pit) and 68% (with Spikes); before it was 0%. Making Brutes hit for 4 as well was tried and dropped: half the invasions then killed nobody. Food yields were left alone, as decided for A1. The warren still goes quiet again after the Party has gone.
+  - **P5 follow-up (approved 2026-12-29):** These rules supersede the original P5 values and the early baseline above. Grub grows every 400 ticks and Fungus after 600. Grub still yields three units per Tend, Fungus one, and a Brew takes 20 ticks. The hoard that draws the Party is now 100 stored Grub plus Grog. The warning still gives 600 ticks, and the fallback warning is still tick 11,400. A goblin entering an armed Spike has a 1-in-1,000 chance to spring it, drawn from the seeded RNG. Heroes always spring an armed Spike they enter. The build and re-arm Jobs still cost one Stone each.
+  - **Inspection:** with no Tool picked, click to pin a tile or Shift-click to select and cycle through goblins on it. The camera can follow a selected goblin across levels. Selection issues no Commands.
+  - **Recovery:** the dead leave Corpses. A survivor takes a disposal Job when it can reach the tile and no Hero remains standing. Work at the tile takes 20 ticks. The Invasion report shows losses, Heroes Downed or Routed, and the fate of loot. Downed Heroes remain where they fell. Legends still belong to P6.
+  - **Guard Posts:** start with two posts, occupied by the starting Brutes. Designating a walkable tile requests a Brute, and removing it releases its Brute to civilian work. Requests settle after 100 ticks, with fighting, Needs and carried items able to delay assignment. The sim selects eligible goblins in index order among those who can reach each vacancy. Posted Brutes patrol near the post until they need to attend to a Need, act out, or fight a Hero.
+  - **Audio foundation:** the P5 follow-up adds Surface and underground ambience, original music, gameplay sound effects and local volume settings. The broader sound pass remains at Beta.
+
 - [ ] **P6 — Legends.** Event log with templated entries for deaths, invasion, and chaos. It uses the sifting, footnotes, counted repeats and Titles described in [Legends](#legends). The Chronicle waits for A5, when runs can end.
 
 **Fun tests (answer honestly after each playthrough)**
@@ -396,11 +404,11 @@ The plan comes from a research pass on 2026-12-12. It looked at Dwarf Fortress; 
 | **A3 — Steal, don't produce** | M | Sneaks, Raids that bring Shinies and Scrap, heralded Anger, the villager mob | Did I send a Raid knowing it would bring trouble? |
 | **A4 — Be the dungeon** | L | Tinkerer and Workbench, all four Traps, the Bard, Trophies, Stone walls and doors, the Director | Did my tunnel layout win or lose a fight? |
 | **A5 — Deeper, and an ending** | L | The generated 64×64×10 map, one hazard per Band, the Deep Thing, the Fall, the Chronicle | Did I want a second run with a new warren? |
-| **Beta** | M | A save menu, about 80 goblins (chunks, hierarchical paths), a few animation frames, sound, settings | — |
+| **Beta** | M | A save menu, about 80 goblins (chunks, hierarchical paths), a few animation frames, a full sound pass and broader settings | — |
 
 **The Ages and this table.** [The Ages](AGES.md) came after this plan. The recommendation is to play their smallest slice (the crystal, the first Age change, one cooked food) straight after the go/no-go, then shape A1–A5 around the result. That order is not decided.
 
-Food and drink balance is left alone until A1: Litters are meant to eat the surplus. If a full warren makes P5 too dull to test, a cheap Litter rule can come forward.
+Long-term food and drink balance is for A1, where Litters are meant to eat the surplus. P5’s follow-up tests slower production while preserving crop yields.
 
 ### The shelf
 
@@ -459,7 +467,7 @@ The biggest risk for a solo colony sim is scope, not tech. The prototype is deli
 
 - [ ] How does the goblin brain choose between needs, jobs, and chaos? (P3 settles needs against jobs; chaos is the next design pass.)
 - [x] Is there a win condition, or is it endless until the warren falls? **Endless, with a finale** (2026-12-12): a run ends in the Fall or by surviving the Deep, and both print the Chronicle. See [Pitch and pillars](#pitch-and-pillars). The alternative was short runs against an overlord's tribute deadline, after Against the Storm. It was rejected because it pushes play toward optimising and away from story.
-- [x] Food and drink balance: Grub and Grog are too easy to over-produce, so a well-provisioned warren goes quiet (P4 playtest, 2026-11-21). **Don't nerf yields** (2026-12-12): under the success-makes-trouble rule, Litters eat the surplus in A1, and Authority decay and Anger keep a fed warren under pressure.
+- [x] Food and drink balance: Grub and Grog are too easy to over-produce, so a well-provisioned warren goes quiet (P4 playtest, 2026-11-21). **Don't nerf yields** (2026-12-12): Litters eat the surplus in A1. The P5 follow-up keeps crop yields and tunes the growth intervals. Authority decay and Anger are planned pressures for a fed warren.
 - [x] Map size: **64×64×10 instead of 96×96×16** (2026-12-12), so goblins stay close enough to meet and paths stay cheap.
 - [x] What happens to a goblin's identity when it dies? **Its index is never reused** within a run ([ADR 0005](../adr/0005-goblin-indices-are-never-reused.md)).
 - [x] Cuts (2026-12-12): the Shaman, the dwarf expedition, the Shrine, rats and disease from messy Piles, wood as a resource, and ramp and water tiles. The Shaman, the expedition and the rats go to [the shelf](#the-shelf).

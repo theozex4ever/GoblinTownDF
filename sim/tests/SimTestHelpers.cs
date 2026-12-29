@@ -17,6 +17,8 @@ static class SimTestHelpers
 	{
 		var sim = Simulation.NewWorld(seed);
 		sim.State.GoblinCount = 5;
+		Array.Clear(sim.State.GuardPosts);
+		Array.Fill(sim.State.GoblinGuardPost, -1);
 		Array.Clear(sim.State.TileItems);
 		sim.RecheckReachability();
 		return sim;

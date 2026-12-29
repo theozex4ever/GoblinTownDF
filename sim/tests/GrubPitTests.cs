@@ -287,7 +287,7 @@ public class GrubPitTests
 	}
 
 	[Fact]
-	public void A_Tend_takes_20_ticks_and_yields_exactly_3_Grub_one_per_200_ticks()
+	public void A_Tend_takes_20_ticks_and_yields_exactly_3_Grub_one_per_400_ticks()
 	{
 		var sim = Lone();
 		var s = sim.State;
@@ -297,7 +297,7 @@ public class GrubPitTests
 		long done = -1;
 		var spawns = new List<long>();
 		var grub = 0;
-		for (var i = 0; i < 1000; i++)
+		for (var i = 0; i < 1300; i++)
 		{
 			RunTicks(sim, 1);
 			if (done < 0 && s.FarmUnspawned[pit] == ProductionRules.GrubPerTend)
@@ -312,7 +312,7 @@ public class GrubPitTests
 
 		// The goblin claims the Tend on tick 1 and its 20th working tick is tick 20.
 		Assert.Equal(20, done);
-		Assert.Equal([done + 200, done + 400, done + 600], spawns);
+		Assert.Equal([done + 400, done + 800, done + 1200], spawns);
 		Assert.Equal(3, grub);
 		Assert.Equal(0, s.FarmUnspawned[pit]);
 	}
@@ -322,7 +322,7 @@ public class GrubPitTests
 	{
 		Assert.Equal(20, ProductionRules.TendTicks);
 		Assert.Equal(3, ProductionRules.GrubPerTend);
-		Assert.Equal(200, ProductionRules.GrubSpawnTicks);
+		Assert.Equal(400, ProductionRules.GrubSpawnTicks);
 	}
 
 	[Fact]
@@ -357,7 +357,7 @@ public class GrubPitTests
 
 		var tends = 0;
 		var tending = false;
-		for (var i = 0; i < 1100; i++)
+		for (var i = 0; i < 1800 && tends < 2; i++)
 		{
 			RunTicks(sim, 1);
 			var now = TaskOf(s, 0) == GoblinTask.Tending;
@@ -367,8 +367,8 @@ public class GrubPitTests
 		}
 
 		Assert.Equal(2, tends);
-		// Three Grub from the first Tend, and the fourth (the second Tend's first) was spawned and hauled.
-		Assert.Equal(4, s.StoredCount(pile, Material.Grub));
+		// The second Tend begins with the first Tend's entire crop safely on the Pile.
+		Assert.Equal(3, s.StoredCount(pile, Material.Grub));
 		Assert.Equal(0, s.LooseCount(pit, Material.Grub));
 	}
 
@@ -418,7 +418,7 @@ public class GrubPitTests
 		var s = sim.State;
 		var pit = At(s, 16, 16);
 		PaintPit(sim, 16, 16);
-		RunTicks(sim, 20 + 100);
+		RunTicks(sim, 20 + 300);
 		// Hungry, but nothing to eat yet: the goblin keeps working until the first Grub spawns.
 		s.GoblinGrub[0] = 29;
 
@@ -437,7 +437,7 @@ public class GrubPitTests
 		PaintPit(sim, 12, 16);
 		PaintPile(sim, 20, 20);
 
-		RunTicks(sim, 700);
+		RunTicks(sim, 1000);
 
 		Assert.True(s.StoredCount(At(s, 20, 20), Material.Grub) >= 2);
 	}
@@ -634,8 +634,8 @@ public class GrubPitTests
 		var s = sim.State;
 		var pit = At(s, 16, 16);
 		PaintPit(sim, 16, 16);
-		// Tend done on tick 20, first Grub on tick 220.
-		RunTicks(sim, 250);
+		// Tend done on tick 20, first Grub on tick 420.
+		RunTicks(sim, 450);
 		Assert.Equal(1, s.ItemCount(pit, Material.Grub));
 		Assert.Equal(2, s.FarmUnspawned[pit]);
 
@@ -920,7 +920,7 @@ public class GrubPitTests
 		AssertRejected(s =>
 		{
 			s.FarmUnspawned[At(s, 5, 5)] = 2;
-			s.FarmTicks[At(s, 5, 5)] = (byte)ProductionRules.GrubSpawnTicks;
+			s.FarmTicks[At(s, 5, 5)] = (ushort)ProductionRules.GrubSpawnTicks;
 		});
 		AssertRejected(s => s.FarmTicks[At(s, 5, 5)] = 4);
 	}

@@ -15,6 +15,7 @@ namespace Goblins.Sim;
 [JsonDerivedType(typeof(DesignateSpikes), "DesignateSpikes")]
 [JsonDerivedType(typeof(RemoveSpikes), "RemoveSpikes")]
 [JsonDerivedType(typeof(SummonHeroes), "SummonHeroes")]
+[JsonDerivedType(typeof(SetGuardPosts), "SetGuardPosts")]
 public abstract record Command;
 
 public sealed record SetPaused(bool Paused) : Command;
@@ -79,6 +80,9 @@ public sealed record RemoveSpikes(int Z, int X0, int Y0, int X1, int Y1) : Comma
 /// <summary>Brings the Party of Heroes at once, for playtests. One Party per run, so it does nothing once one has come.</summary>
 public sealed record SummonHeroes : Command;
 
+/// <summary>Adds or removes Guard Posts across a rectangle of walkable tiles.</summary>
+public sealed record SetGuardPosts(bool Marked, int Z, int X0, int Y0, int X1, int Y1) : Command;
+
 /// <summary>An output from the sim to Godot.</summary>
 public abstract record SimEvent;
 
@@ -93,8 +97,11 @@ public enum DeathCause : byte
 	Spike,
 }
 
-/// <summary>A goblin was Downed and died; it leaves no corpse. A transient fact for the view; nothing is logged.</summary>
+/// <summary>A goblin was Downed and died. A transient fact for the view.</summary>
 public sealed record GoblinDied(int Goblin, DeathCause Cause) : SimEvent;
+
+/// <summary>A survivor disposed of a dead goblin's body.</summary>
+public sealed record CorpseCleared(int Worker, int Goblin) : SimEvent;
 
 /// <summary>A goblin stepped onto an armed Spike on <paramref name="Tile"/> and sprang it; a <see cref="GoblinDied"/> follows if that killed it. A transient fact for the view; nothing is logged.</summary>
 public sealed record GoblinSpiked(int Goblin, int Tile) : SimEvent;

@@ -18,6 +18,8 @@ public sealed partial class JobSystem
 		s.GoblinX[goblin] = tile % s.Width;
 		s.GoblinY[goblin] = tile / s.Width % s.Height;
 		s.GoblinZ[goblin] = tile / layer;
+		if (s.SpikeAt(tile) != SpikeState.Armed || s.Rng.NextInt(SpikeRules.FriendlyAccidentOdds) != 0)
+			return true;
 		if (!SpikeRules.Spring(s, tile))
 			return true;
 		_events.Add(new GoblinSpiked(goblin, tile));

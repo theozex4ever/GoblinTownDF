@@ -27,6 +27,10 @@ public sealed partial class JobSystem
 		if (carried != Material.None && !TryFindDropTile(s, goblin, carried, out dropTile))
 			dropTile = -1;
 		GoblinTasks.Die(s, goblin, dropTile);
+		s.GoblinCorpse[goblin] = 1;
+		GuardRules.Vacate(s, goblin);
+		if (HeroSystem.PartyIsUp(s))
+			s.PartyGoblinDeaths++;
 		events.Add(new GoblinDied(goblin, cause));
 		// The unit put down is a new loose Haul or has taken a Pile's last slot, and a region no living goblin stands in is out of reach.
 		RecheckReachability(s);

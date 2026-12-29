@@ -210,6 +210,17 @@ public class GoblinDeathTests
 				finished = st => st.SpikeAt(At(st, 16, 10)) == SpikeState.Armed;
 				break;
 
+			case GoblinTask.ToCorpse:
+			case GoblinTask.ClearingCorpse:
+				sim = Warren();
+				s = sim.State;
+				s.GoblinCount = 3;
+				(s.GoblinX[2], s.GoblinY[2], s.GoblinZ[2]) = (16, 10, 0);
+				sim.DamageGoblin(2, s.GoblinHealth[2], DeathCause.Spike);
+				sim.DrainEvents();
+				finished = st => st.GoblinCorpse[2] == 0;
+				break;
+
 			case GoblinTask.Attacking:
 				sim = Warren();
 				(sim.State.GoblinRole[0], sim.State.GoblinHealth[0]) = ((byte)Role.Brute, HealthRules.BruteHealth);

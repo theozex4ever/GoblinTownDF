@@ -22,7 +22,7 @@ Goblins are earnest underdogs who take absurd traditions seriously. Failure shou
 ## Development status
 
 > [!NOTE]
-> **Early prototype, drawn in pixel art.** P1 to P4 have been played and logged. P5 (One invasion) is built and waits for its playtest ([#102](https://github.com/theozex4ever/GoblinTownDF/issues/102)); nothing new is built until that is logged. P3 and P4 each passed their fun checks with five yeses out of five. In P4 (Chaos), unmet Needs raise Chaos and a goblin can shirk, pick a fight or steal supplies, each shown by a brief Event icon over the goblin.
+> **Early prototype, drawn in pixel art.** P1 to P5 have been played and logged. P3, P4 and P5 each passed their fun checks with five yeses out of five. The P5 follow-up starts with the invasion and survival balance experiment.
 
 The first prototype asks one question: **is it fun to dig a warren and watch goblins mess it up?** It grows through six playable milestones, each tested for fun before new gameplay systems. The art has had three passes on the way.
 
@@ -32,14 +32,14 @@ The first prototype asks one question: **is it fun to dig a warren and watch gob
 | ✅ | **P2 — Hauling and piles** | Goblins carry dug material to Piles | [Played](docs/playtests/2026-10-31-P2.md) |
 | ✅ | **P3 — Needs** | Food, drink, sleep, Fungus farming and a Brewery | [Played, 5/5 yes](docs/playtests/2026-11-06-P3.md) |
 | ✅ | **P4 — Chaos** | Unmet needs lead to shirking, fights and theft | [Played, 5/5 yes](docs/playtests/2026-11-21-P4.md) |
-| 🔨 | **P5 — One invasion** | Three Heroes, one trap type, and Brutes fighting back | Built, not yet played |
+| ✅ | **P5 — One invasion** | Three Heroes, one trap type, and Brutes fighting back | [Played, 5/5 yes](docs/playtests/2026-12-29-P5.md) |
 | ⬜ | **P6 — Legends** | A running event log of deaths, invasions and chaos | Planned |
 
 See the [game design document](docs/design/GDD.md) for the full design and playtest questions.
 
 ### What's in the build
 
-A **32×32 map** across **three z-levels**. **Five Grunts and two Brutes** start together on the surface beside 14 loose Grub and 7 loose Grog. A Brute is bigger and in peacetime does everything a Grunt does, so what follows about Grunts holds for Brutes too; when Heroes come, Brutes go after them (see **Heroes** below).
+A **32×32 map** across **three z-levels**. **Five Grunts and two Brutes** start together on the surface beside 14 loose Grub and 7 loose Grog. Posted Brutes patrol while Grunts take civilian Jobs. When Heroes come, Brutes go after them (see **Heroes** below).
 
 | | System | What the Grunts do |
 |:-:|---|---|
@@ -109,8 +109,8 @@ The Need a Grunt is eating, drinking or sleeping to restore adds nothing while i
 
 | Room | Where | Work | Output |
 |---|---|---|---|
-| 🌱 **Grub Pit** | Any floor | One Grunt tends a tile for 20 ticks | 3 Grub, one every 200 ticks |
-| 🍄 **Fungus Farm** | z1 or deeper | One Grunt tends a tile for 20 ticks | 1 Fungus, 300 ticks later. Nobody eats it. |
+| 🌱 **Grub Pit** | Any floor | One Grunt tends a tile for 20 ticks | 3 Grub, one every 400 ticks |
+| 🍄 **Fungus Farm** | z1 or deeper | One Grunt tends a tile for 20 ticks | 1 Fungus, 600 ticks later. Nobody eats it. |
 | 🍺 **Brewery** | Any floor | One brewer per tile works 1 Fungus for 20 ticks | 1 Grog, loose on the tile |
 | 💤 **Sleeping Heap** | Any floor | One sleeping Grunt per tile; awake Grunts may share it | +1 Sleep per 5 ticks (bare floor: +1 per 10) |
 
@@ -158,7 +158,11 @@ A replay gives its own orders; speed, pause and the view stay yours. When it end
 | The **?** slot | Hang up, or take down, the board saying what the map's colours mean |
 | <kbd>I</kbd> | Summon the Party of Heroes at once, for playtests. One Party per run. |
 | <kbd>Shift</kbd> + mouse wheel over a tile | Scroll that tile's Inspector list |
-| <kbd>Esc</kbd> | Clear the selected tool and any active drag |
+| Click a tile with no Tool picked | Pin the Inspector so the pointer can move to its scrollbar. Click the tile again to release it |
+| <kbd>Shift</kbd> + click a goblin's tile with no Tool picked | Inspect an individual. Repeat to cycle through a crowd |
+| <kbd>L</kbd> | Toggle camera following for the selected goblin, including across levels |
+| <kbd>M</kbd> or **Audio** | Master, music, ambience and effects volume. Settings are saved locally |
+| <kbd>Esc</kbd> | Clear the Inspector pin, the selected goblin, the Tool and any active drag |
 
 Pick a tool, then **click a tile or left-drag a rectangle** to designate it or paint a Room on its Floor tiles. **Right-drag removes** what the active tool makes. With no tool picked, right-drag cancels designations.
 
@@ -172,6 +176,7 @@ Pick a tool, then **click a tile or left-drag a rectangle** to designate it or p
 | <kbd>B</kbd> | Brewery | Breweries. A brewer on one carries its Fungus to a Pile. |
 | <kbd>H</kbd> | Sleeping Heap | Heaps. A sleeper on one carries on at the floor rate. |
 | <kbd>T</kbd> | Trap | Spikes. An armed one leaves its Stone behind. |
+| <kbd>U</kbd> | Guard | Guard Posts. Removing a post releases its Brute to civilian work after reassignment. |
 
 A tile holds one Room, so painting skips a tile that already holds a different one. A Spike and a Room never share a tile.
 
@@ -183,11 +188,17 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 **Fleeing.** A Grunt with a Hero within 5 tiles on its level drops its Job, keeps what it carries and runs, until no Hero is within 8. It then stands and catches its breath for 50 ticks before it goes back to work. With no step that gets it farther away it is cornered: it stays put and hits a Hero beside it for 1 every 10 ticks. It runs onto an armed Spike only when no other step gets it away.
 
-**The arrival.** The Party also comes on its own, once per run. A warning hangs on the sign at the top of the screen the first time your Piles hold 150 units of Grub plus Grog, or at tick 11,400 if they never do, and the Party arrives 600 ticks later, however the stores fare meanwhile. The sign stays up while any Hero is on its feet in the warren, and the Speed drops to 1×; the game does not pause and the view does not move. A summoned Party counts as the run's one Party.
+**Guard Posts.** The starting two posts each have a Brute. Paint more on walkable tiles to train more Brutes, or erase posts to release them. After 100 ticks, reachable posts are assigned to eligible goblins in index order. A battle or a goblin still meeting a Need can delay its reassignment. Posted Brutes patrol around their tiles between Needs and fights. The Warren summary shows the number of Brutes and requested posts.
+
+**The arrival.** The Party also comes on its own, once per run. A warning hangs on the sign at the top of the screen the first time your Piles hold 100 units of Grub plus Grog, or at tick 11,400 if they never do, and the Party arrives 600 ticks later, however the stores fare meanwhile. The sign stays up while any Hero is on its feet in the warren, and the Speed drops to 1×; the game does not pause and the view does not move. A summoned Party counts as the run's one Party.
 
 **Nerve.** Each Hero arrives with 100 Nerve and never gets any back. A fallen ally costs every other Hero all 100, stepping on a Spike costs 30, and being outnumbered (more goblins than Heroes within 3 tiles) costs 1 every 2 ticks. A Cleric still on its feet halves all of these within 5 tiles of itself, and every 20 ticks heals 3 Health to the most-hurt Hero within 3 tiles, so it is the one to kill first. At 0 Nerve a Hero flees to the Party's edge alone, ringed and sweating, and is gone; a fleeing Rogue takes its sack with it. Hover shows Nerve.
 
-**Spikes.** <kbd>T</kbd> picks the Trap tool, which marks Floor for Spikes; anything loose on it is hauled off first, and the Inspector says why a tile will not take one. A goblin fetches one Stone from a Pile and sets it on the tile; with none to hand the Spike waits, greyed. Whoever steps on an armed Spike, goblin or Hero, takes 9 damage and springs it, so a Grunt in full health crawls away with 1, and another Stone re-arms it. Goblins walk round an armed Spike unless there is no other way, and will not wander onto one. Heroes walk straight over. Right-drag with the tool removes Spikes, leaving an armed one's Stone on the floor.
+**Spikes.** <kbd>T</kbd> picks the Trap tool, which marks Floor for Spikes; anything loose on it is hauled off first, and the Inspector says why a tile will not take one. A goblin fetches one Stone from a Pile and sets it on the tile; with none to hand the Spike waits, greyed. A Hero always springs an armed Spike on entry. A goblin does so once per 1,000 entries on average, using the run’s seeded randomness. A Spike deals 9 damage and another Stone re-arms it. Goblins walk round an armed Spike unless there is no other way, and will not wander onto one. Heroes walk straight over. Right-drag with the tool removes Spikes, leaving an armed one's Stone on the floor.
+
+**After an invasion.** The sign tallies goblins lost, Heroes Downed or Routed and what the Rogue carried off or spilled. Fallen goblins leave a marker until a survivor reaches the tile and clears it. Downed Heroes stay where they fell.
+
+**Audio.** The Surface and the underground have different ambience, and the game plays an original score, *Lanterns Under Earth*. Digging, Spikes, combat, an arrival and clearing a body each have a sound.
 
 **Terrain.** The Surface is filthy earth with an old, dark wood round the map; underground, packed-earth and slate Floors are lighter than the Solid dirt and stone round them. Dug walls join up, with a lit lip, a wall face and a shadow on the Floor. Stairs show ladder rungs on both levels, and Open air is dark. The wood and the weeds are only scenery: they block nothing.
 
@@ -224,7 +235,7 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Saves
 
-Saves are whole-state JSON and are never migrated. A save from before Spikes, from before Heroes, from before Brutes fought back or from before the arrival warning is rejected. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
+Saves are whole-state JSON and are never migrated. Saves from before Guard Posts and corpse disposal are rejected. A save from before Spikes, from before Heroes, from before Brutes fought back or from before the arrival warning is rejected. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
 
 ## Development
 

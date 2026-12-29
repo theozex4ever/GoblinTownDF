@@ -91,6 +91,9 @@ public sealed class SimState
 	public int[] GoblinX { get; set; } = new int[InitialGoblinCapacity];
 	public int[] GoblinY { get; set; } = new int[InitialGoblinCapacity];
 	public int[] GoblinZ { get; set; } = new int[InitialGoblinCapacity];
+	public byte[] GuardPosts { get; set; } = [];
+	public long GuardAssignmentTick { get; set; }
+	public int[] GoblinGuardPost { get; set; } = NoJobs();
 	public byte[] GoblinRole { get; set; } = new byte[InitialGoblinCapacity];
 	/// <summary>A <see cref="Goblins.Sim.GoblinTask"/> per goblin. Change through <see cref="GoblinTasks"/> only.</summary>
 	public byte[] GoblinTask { get; set; } = new byte[InitialGoblinCapacity];
@@ -180,6 +183,7 @@ public sealed class SimState
 	/// <see cref="IsDead"/>; <see cref="GoblinTasks.Die"/> sets it. Empty until a world fills it, like <see cref="GoblinHealth"/>.
 	/// </summary>
 	public byte[] GoblinDead { get; set; } = [];
+	public byte[] GoblinCorpse { get; set; } = [];
 
 	public bool IsDead(int goblin) => GoblinDead[goblin] != 0;
 
@@ -206,6 +210,8 @@ public sealed class SimState
 		for (var g = old; g < capacity; g++)
 			GoblinHealth[g] = (byte)HealthRules.MaxOf((Role)GoblinRole[g]);
 		GoblinDead = Grown(GoblinDead, capacity);
+		GoblinGuardPost = Grown(GoblinGuardPost, capacity, -1);
+		GoblinCorpse = Grown(GoblinCorpse, capacity);
 		GoblinHitTicks = Grown(GoblinHitTicks, capacity);
 		GoblinTasks.Grow(this, capacity);
 	}
@@ -267,6 +273,8 @@ public sealed class SimState
 	public long PartyWarningTick { get; set; } = -1;
 	/// <summary>The tick the Party arrived on, 0 while none has. It leaves <see cref="HeroRules.StayTicks"/> ticks later.</summary>
 	public long PartyArrivalTick { get; set; }
+	public int PartyGoblinDeaths { get; set; }
+	public int PartyLootSpilled { get; set; }
 
 	// ---- Combat
 

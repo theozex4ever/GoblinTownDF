@@ -31,6 +31,7 @@ public sealed partial class JobSystem
 		Tend,
 		Brew,
 		Spike,
+		DisposeCorpse,
 	}
 
 	readonly IPathfinder _pathfinder;
@@ -232,6 +233,10 @@ public sealed partial class JobSystem
 				&& !NeedRules.ActsThisTick(s.GoblinGrub[g], s.Tick))
 				continue;
 
+			// Posted Brutes patrol between Needs and fights, leaving civilian work to the rest of the warren.
+			if (task is GoblinTask.Idle or GoblinTask.Wandering && TryPatrol(s, g))
+				continue;
+
 			// An idle or wandering goblin takes any Job it can reach; with none, it wanders on.
 			if (task is GoblinTask.Idle or GoblinTask.Wandering && !TryClaim(s, g))
 			{
@@ -280,6 +285,10 @@ public sealed partial class JobSystem
 					break;
 				case GoblinTask.SettingSpike:
 					SetSpike(s, g);
+					break;
+				case GoblinTask.ToCorpse:
+				case GoblinTask.ClearingCorpse:
+					ClearCorpse(s, g);
 					break;
 				case GoblinTask.Fetching:
 					Fetch(s, g);
@@ -657,12 +666,16 @@ public sealed partial class JobSystem
 				AddGoal(tile, tile, JobKind.Spike);
 		}
 
+		OfferCorpseJobs(s);
 		var start = s.TileIndex(s.GoblinX[goblin], s.GoblinY[goblin], s.GoblinZ[goblin]);
 		if (!_pathfinder.TryFindPath(s, start, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goals), _path, out var goalIndex))
 			return false;
 
 		switch (_goalKinds[goalIndex])
 		{
+			case JobKind.DisposeCorpse:
+				GoblinTasks.BeginCorpseJob(s, goblin, _goalJobs[goalIndex], _path.Count == 0);
+				break;
 			case JobKind.Haul:
 				GoblinTasks.BeginFetch(s, goblin, _goalJobs[goalIndex], pickingUp: _path.Count == 0);
 				break;
@@ -1113,6 +1126,7 @@ public sealed partial class JobSystem
 			{
 				JobKind.Tend => GoblinTasks.IsTendTask(task),
 				JobKind.Spike => GoblinTasks.IsSpikeTask(task),
+				JobKind.DisposeCorpse => GoblinTasks.IsCorpseTask(task),
 				_ => GoblinTasks.IsDigTask(task),
 			}))
 				return true;

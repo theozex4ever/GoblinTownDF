@@ -199,6 +199,7 @@ public partial class CombatTests
 		var s = sim.State;
 		// A Grunt at full Health survives one Spike, so this one has been hurt down to the damage.
 		s.GoblinHealth[0] = SpikeRules.Damage;
+		s.Rng = new SimRandom(558);
 		Wall(sim, (10, 9), (10, 11));
 		ArmSpikes(sim, (11, 10));
 

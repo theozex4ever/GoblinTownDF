@@ -90,11 +90,11 @@ public static class ProductionRules
 	/// <summary>Grub one Tend yields, spawned one at a time.</summary>
 	public const int GrubPerTend = 3;
 	/// <summary>Ticks from the end of a Tend to its first Grub, and between one Grub and the next.</summary>
-	public const int GrubSpawnTicks = 200;
+	public const int GrubSpawnTicks = 400;
 	/// <summary>Fungus one Tend yields, after <see cref="FungusGrowTicks"/>.</summary>
 	public const int FungusPerTend = 1;
 	/// <summary>Ticks from the end of a Tend to its Fungus.</summary>
-	public const int FungusGrowTicks = 300;
+	public const int FungusGrowTicks = 600;
 	/// <summary>A Fungus Farm works only at this z-level or deeper; z0 is the Surface.</summary>
 	public const int FungusFarmMinZ = 1;
 	/// <summary>Working ticks one Brew takes: one Fungus into one Grog.</summary>

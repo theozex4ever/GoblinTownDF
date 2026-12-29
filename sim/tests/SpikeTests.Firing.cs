@@ -25,6 +25,7 @@ public partial class SpikeTests
 		Corridor(sim, 10);
 		s.AddItems(At(s, 15, 10), Material.Grub, 1);
 		s.GoblinGrub[0] = 10;
+		s.Rng = new SimRandom(558); // The next draw produces the friendly accident.
 		Arm(sim, 10, 10);
 		sim.DrainEvents();
 		return sim;
@@ -42,6 +43,21 @@ public partial class SpikeTests
 	}
 
 	// ---- firing
+
+	[Fact]
+	public void A_goblin_usually_crosses_an_armed_Spike_without_springing_it()
+	{
+		var sim = ForcedThrough();
+		var s = sim.State;
+		s.Rng = new SimRandom(1);
+
+		var events = RunCollecting(sim, 35);
+
+		Assert.Equal(15, s.GoblinX[0]);
+		Assert.Equal(HealthRules.GruntHealth, s.GoblinHealth[0]);
+		Assert.Equal(SpikeState.Armed, s.SpikeAt(At(s, 10, 10)));
+		Assert.Empty(events.OfType<GoblinSpiked>());
+	}
 
 	[Fact]
 	public void A_Brute_that_steps_onto_an_armed_Spike_takes_the_Spikes_damage_and_the_Spike_is_spent()
@@ -98,6 +114,7 @@ public partial class SpikeTests
 		s.AddItems(At(s, 8, 10), Material.Dirt, 1);
 		sim.RecheckReachability();
 		Arm(sim, 10, 10);
+		s.Rng = new SimRandom(558);
 
 		RunTicks(sim, 40);
 
@@ -113,7 +130,9 @@ public partial class SpikeTests
 		Corridor(sim, 10);
 		s.AddItems(At(s, 14, 10), Material.Grub, 1);
 		s.GoblinGrub[0] = 10;
+		s.Rng = new SimRandom(558); // The next draw produces the friendly accident.
 		Arm(sim, 10, 10);
+		s.Rng = new SimRandom(558);
 
 		RunTicks(sim, 40);
 

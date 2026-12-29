@@ -109,7 +109,8 @@ public partial class HealthTests
 
 		Kill(sim, 0);
 		AssertLetGoOfEverything(s, 0);
-		RunTicks(sim, 1);
+		for (var tick = 0; tick < 100 && s.GoblinJobTile[1] != job; tick++)
+			RunTicks(sim, 1);
 
 		Assert.Equal(job, s.GoblinJobTile[1]);
 	}
@@ -127,7 +128,8 @@ public partial class HealthTests
 		Assert.Equal(unit, s.GoblinJobTile[0]);
 
 		Kill(sim, 0);
-		RunTicks(sim, 1);
+		for (var tick = 0; tick < 100 && s.GoblinJobTile[1] != unit; tick++)
+			RunTicks(sim, 1);
 
 		Assert.Equal(unit, s.GoblinJobTile[1]);
 		Assert.Equal(GoblinTask.Fetching, TaskOf(s, 1));

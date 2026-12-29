@@ -22,6 +22,8 @@ public partial class ColourKey : PanelContainer
 
 		Row("A Grunt. Does the digging, eventually", Sprite(GoblinSprites.Grunt(0)));
 		Row("A Brute. Does the hitting, immediately", Sprite(GoblinSprites.Brute(0)));
+		Row("Click pins the Inspector. Shift-click picks a goblin. L follows it", new Color(1f, 0.8f, 0.36f), outline: true);
+		Row("Guard Post. One Brute, as the paperwork allows", WarrenView.GuardColor, outline: true);
 		Row("A goblin one level off", WarrenView.FaintGoblinColor);
 		Row("Starving", WarrenView.StarvingGoblinColor);
 		Row("Pip: craving Grub", WarrenView.NeedColor(Need.Grub));

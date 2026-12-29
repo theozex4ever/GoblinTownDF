@@ -77,6 +77,11 @@ public static class SimJson
 		}
 
 		ValidateSpikes(s);
+		Require(s.GuardPosts is not null && s.GuardPosts.LongLength == tiles, "Guard Posts do not match the map size.");
+		for (var tile = 0; tile < tiles; tile++)
+			Require(s.GuardPosts![tile] == 0 || s.GuardPosts[tile] == 1 && TileRules.IsWalkable(s.KindAt(tile)),
+				$"Invalid Guard Post on tile {tile}.");
+		Require(s.GuardAssignmentTick >= 0 && s.GuardAssignmentTick <= s.Tick + GuardRules.AssignmentTicks, "Invalid Guard Post assignment tick.");
 
 		// The capacity grows with the goblins born and never shrinks; every goblin array holds the same number.
 		var capacity = s.GoblinX?.Length ?? 0;
@@ -105,6 +110,8 @@ public static class SimJson
 			&& Sized(s.GoblinTheftSupply)
 			&& Sized(s.GoblinHealth)
 			&& Sized(s.GoblinDead)
+			&& Sized(s.GoblinCorpse)
+			&& Sized(s.GoblinGuardPost)
 			&& Sized(s.GoblinHitTicks)
 			&& Sized(s.GoblinHeroTarget),
 			$"Goblin arrays must hold {capacity} entries each.");
@@ -121,12 +128,16 @@ public static class SimJson
 			Require(s.GoblinChaos[g] <= ChaosRules.Max, $"Goblin {g} has Chaos {s.GoblinChaos[g]}, past {ChaosRules.Max}.");
 			Require(s.GoblinActCooldown[g] <= ChaosRules.CooldownTicks, $"Goblin {g} has a cooldown of {s.GoblinActCooldown[g]}, past {ChaosRules.CooldownTicks}.");
 			// ---- Health and death
+			Require(s.GoblinGuardPost[g] >= -1 && s.GoblinGuardPost[g] < tiles, $"Goblin {g} has an invalid Guard Post.");
+			Require(s.GoblinCorpse[g] <= s.GoblinDead[g], $"Goblin {g} has an invalid corpse flag.");
 			Require(s.GoblinDead[g] <= 1, $"Goblin {g} has dead flag {s.GoblinDead[g]}.");
 			var most = HealthRules.MaxOf((Role)s.GoblinRole[g]);
 			Require(s.GoblinDead[g] == 0 ? s.GoblinHealth[g] >= 1 && s.GoblinHealth[g] <= most : s.GoblinHealth[g] == 0,
 				s.GoblinDead[g] == 0 ? $"Goblin {g} has Health {s.GoblinHealth[g]}, outside 1 to {most}." : $"Goblin {g} is dead with Health {s.GoblinHealth[g]}.");
 		}
 
+		Require(s.PartyGoblinDeaths >= 0 && s.PartyGoblinDeaths <= s.GoblinCount && s.PartyLootSpilled >= 0 && s.PartyLootSpilled <= HeroRules.SackCapacity,
+			"Invalid invasion totals.");
 		ValidateHeroes(s);
 		ValidateCombat(s);
 		ValidateNerve(s);

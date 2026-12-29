@@ -15,6 +15,39 @@ public partial class SelectionInputChecks : Node
 		{
 			WithMain((main, view, sim) =>
 			{
+				var s = sim.State;
+				s.GoblinX[0] = s.GoblinX[1] = 16;
+				s.GoblinY[0] = s.GoblinY[1] = 16;
+				var tile = s.TileIndex(16, 16, 0);
+				Button(main, view, MouseButton.Left, true, 16, 16);
+				Move(main, view, 18, 18);
+				Require(view.PinnedTile == tile && main.Inspection.Goblins.Count == 2, "Moving the pointer displaced a pinned crowd.");
+				Button(main, view, MouseButton.Left, true, 16, 16);
+				Require(view.PinnedTile == -1, "Clicking a pinned tile did not release it.");
+
+				Button(main, view, MouseButton.Left, true, 16, 16, shift: true);
+				Require(main.Inspection.Goblins.Single().Goblin == 0, "Shift-click did not select the first goblin.");
+				Button(main, view, MouseButton.Left, true, 16, 16, shift: true);
+				Require(main.Inspection.Goblins.Single().Goblin == 1, "A second Shift-click did not select the next goblin.");
+				Key(main, Godot.Key.L);
+				s.GoblinZ[1] = 1;
+				main._Process(0);
+				Require(view.ViewZ == 1 && view.SelectedGoblin == 1 && main.Inspection.Goblins.Single().Goblin == 1,
+					"Following lost the selected goblin on a level change.");
+				Key(main, Godot.Key.Escape);
+				Require(view.SelectedGoblin == -1, "Escape kept the goblin selected.");
+
+				Key(main, Godot.Key.Comma);
+				Key(main, Godot.Key.U);
+				Drag(main, view, MouseButton.Left, 18, 18, 18, 18);
+				var post = s.TileIndex(18, 18, 0);
+				Require(GuardRules.IsMarked(s, post), "The Guard Tool did not mark a post.");
+				Drag(main, view, MouseButton.Right, 18, 18, 18, 18);
+				Require(!GuardRules.IsMarked(s, post), "The Guard Tool did not remove a post.");
+			});
+
+			WithMain((main, view, sim) =>
+			{
 				sim.Apply(new Designate(DesignationKind.DigStairs, 0, 4, 4, 7, 7));
 				sim.Apply(new Designate(DesignationKind.DigStairs, 0, 9, 9, 9, 9));
 				// Right-drag works before any tool has been selected, with reversed corners.
@@ -393,8 +426,8 @@ public partial class SelectionInputChecks : Node
 				{
 					while (!done())
 					{
-						Require(frames++ < 1500, failure);
-						main._Process(0.25);
+						Require(frames++ < 15_000, failure);
+						main._Process(0.1 / s.Speed);
 						brewed |= Enumerable.Range(0, s.GoblinCount).Any(g => (GoblinTask)s.GoblinTask[g] == GoblinTask.Brewing && s.GoblinZ[g] == 1);
 						Require(GoblinTasks.FindViolation(s) is null, "A Task rule broke while the Grunts brewed.");
 					}
@@ -414,8 +447,11 @@ public partial class SelectionInputChecks : Node
 				Require(CountRooms(s, RoomKind.FungusFarm) == 2 && CountRooms(s, RoomKind.Brewery) == 2, "The farm and the Brewery were not painted on z1.");
 				Run(() => brewed && s.StoredCount(pile, Goblins.Sim.Material.Grog) >= 1, "No brewed Grog reached the Pile.");
 
-				// A thirsty Grunt drinks the brewed Grog off the Pile.
+				// Make one Grunt thirsty, with a full Sleep meter so it can go for the Grog as soon as it wakes.
+				Array.Fill(s.GoblinGrog, (byte)NeedRules.MeterMax);
+				s.GoblinSleep[0] = NeedRules.MeterMax;
 				s.GoblinGrog[0] = 29;
+				frames = 0;
 				var drank = false;
 				Run(() =>
 				{
@@ -990,6 +1026,7 @@ public partial class SelectionInputChecks : Node
 			CountLabelChecks();
 			PileCountChecks();
 
+			CheckAudioPreferences();
 			GD.Print($"Selection input checks passed ({_scenarios} scenarios, count labels, pile counts).");
 			GetTree().Quit();
 		}
@@ -1286,12 +1323,39 @@ public partial class SelectionInputChecks : Node
 		}
 	}
 
+	void CheckAudioPreferences()
+	{
+		_scenarios++;
+		var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"goblintown-audio-{Guid.NewGuid():N}.cfg");
+		try
+		{
+			var audio = new WarrenAudio { PreferencesPath = path };
+			AddChild(audio);
+			var panel = audio.MakeControls();
+			audio.AddChild(panel);
+			var sliders = panel.FindChildren("*Volume", nameof(HSlider), recursive: true, owned: false).Cast<HSlider>().ToList();
+			Require(sliders.Count == 4, "The audio menu is missing a volume control.");
+			sliders.Single(slider => slider.Name == "MusicVolume").Value = 0;
+			Require(audio.GetNode<AudioStreamPlayer>("lanterns-under-earth").VolumeLinear == 0
+				&& audio.GetNode<AudioStreamPlayer>("surface").VolumeLinear > 0, "Muting music changed the Surface ambience.");
+			audio.Free();
+			var restored = new WarrenAudio { PreferencesPath = path };
+			AddChild(restored);
+			Require(restored.GetNode<AudioStreamPlayer>("lanterns-under-earth").VolumeLinear == 0, "The music volume did not survive loading preferences.");
+			restored.Free();
+		}
+		finally
+		{
+			System.IO.File.Delete(path);
+		}
+	}
+
 	static Vector2 Position(WarrenView view, int x, int y) =>
 		view.ToGlobal(new Vector2((x + 0.5f) * WarrenView.CellSize, (y + 0.5f) * WarrenView.CellSize));
 
-	static void Button(Main main, WarrenView view, MouseButton button, bool pressed, int x, int y)
+	static void Button(Main main, WarrenView view, MouseButton button, bool pressed, int x, int y, bool shift = false)
 	{
-		using var input = new InputEventMouseButton { ButtonIndex = button, Pressed = pressed, Position = Position(view, x, y) };
+		using var input = new InputEventMouseButton { ButtonIndex = button, Pressed = pressed, Position = Position(view, x, y), ShiftPressed = shift };
 		main._UnhandledInput(input);
 	}
 

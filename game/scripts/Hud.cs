@@ -34,6 +34,8 @@ public partial class Hud : Control
 	readonly ColourKey _key = new() { Name = "ColourKey", Visible = false };
 	readonly SlotButton _overview;
 	readonly SlotButton _keySlot;
+	Control? _audioPanel;
+	Button? _audioButton;
 	readonly Label _zoom = UiTheme.Text("1×");
 
 	public event Action? PauseClicked;
@@ -141,7 +143,32 @@ public partial class Hud : Control
 	public Control[] Pieces => [.. _summary.GetChildren().Cast<Control>(), _news, _time, _depth, _board, _belt, _overview, _keySlot, _key];
 
 	/// <summary>Whether the pointer at <paramref name="position"/> is on a piece, and not on the map.</summary>
-	public bool Covers(Vector2 position) => Pieces.Any(piece => piece.Visible && piece.GetGlobalRect().HasPoint(position));
+	public bool Covers(Vector2 position) => Pieces.Any(piece => piece.Visible && piece.GetGlobalRect().HasPoint(position))
+		|| Covers(_audioButton, position) || Covers(_audioPanel, position);
+
+	static bool Covers(Control? piece, Vector2 position) => piece is { Visible: true } && piece.GetGlobalRect().HasPoint(position);
+
+	public void AddAudioControls(Control panel)
+	{
+		_audioButton = new Button
+		{
+			Name = "AudioToggle", Text = "Audio", ToggleMode = true, FocusMode = FocusModeEnum.None,
+			TooltipText = "Volume controls (M)",
+		};
+		AddChild(_audioButton);
+		Pin(_audioButton, LayoutPreset.TopRight, -Edge, 79);
+		_audioPanel = panel;
+		AddChild(panel);
+		Pin(panel, LayoutPreset.TopRight, -Edge - DepthGauge.Wide - 8, 108);
+		panel.Visible = false;
+		_audioButton.Toggled += opened => panel.Visible = opened;
+	}
+
+	public void ToggleAudio()
+	{
+		if (_audioButton is not null)
+			_audioButton.ButtonPressed = !_audioButton.ButtonPressed;
+	}
 
 	public string DepthText => _depth.Text;
 	public string DayText => _time.DayText;

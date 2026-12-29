@@ -200,13 +200,13 @@ public class FungusFarmTests
 	public void The_numbers_are_the_GDDs()
 	{
 		Assert.Equal(1, ProductionRules.FungusPerTend);
-		Assert.Equal(300, ProductionRules.FungusGrowTicks);
+		Assert.Equal(600, ProductionRules.FungusGrowTicks);
 		Assert.Equal(1, ProductionRules.FungusFarmMinZ);
 		Assert.Equal(20, ProductionRules.TendTicks);
 	}
 
 	[Fact]
-	public void A_Tend_takes_20_ticks_and_yields_exactly_1_Fungus_300_ticks_later_and_no_more()
+	public void A_Tend_takes_20_ticks_and_yields_exactly_1_Fungus_600_ticks_later_and_no_more()
 	{
 		var sim = Lone();
 		var s = sim.State;
@@ -227,7 +227,7 @@ public class FungusFarmTests
 		}
 
 		Assert.True(done > 0);
-		Assert.Equal(done + 300, grown);
+		Assert.Equal(done + 600, grown);
 		Assert.Equal(1, s.ItemCount(farm, Material.Fungus));
 		Assert.Equal(1, Total(s, Material.Fungus));
 		Assert.Equal(0, s.FarmUnspawned[farm]);
@@ -255,8 +255,8 @@ public class FungusFarmTests
 
 		RunTicks(sim, 256);
 		Assert.Equal(256, s.FarmTicks[farm]);
-		RunTicks(sim, 43);
-		Assert.Equal(299, s.FarmTicks[farm]);
+		RunTicks(sim, 343);
+		Assert.Equal(599, s.FarmTicks[farm]);
 		Assert.Equal(0, s.ItemCount(farm, Material.Fungus));
 		RunTicks(sim, 1);
 		Assert.Equal(1, s.ItemCount(farm, Material.Fungus));
@@ -453,7 +453,7 @@ public class FungusFarmTests
 		s.GoblinX[0] = 16;
 		s.GoblinY[0] = 17;
 		PaintFarm(sim, 16, 17);
-		RunTicks(sim, 20 + 300);
+		RunTicks(sim, 20 + 600);
 		Assert.Equal(1, s.ItemCount(farm, Material.Fungus));
 
 		sim.Apply(new RemoveRoom(RoomKind.FungusFarm, 1, 16, 17, 16, 17));
@@ -522,7 +522,7 @@ public class FungusFarmTests
 
 		var grubSeen = 0;
 		var fungusSeen = 0;
-		for (var i = 0; i < 1500; i++)
+		for (var i = 0; i < 2000; i++)
 		{
 			RunTicks(sim, 1);
 			Assert.True(s.ItemCount(farm, Material.Grub) == 0 && s.ItemCount(pit, Material.Fungus) == 0);
@@ -557,7 +557,7 @@ public class FungusFarmTests
 	}
 
 	[Fact]
-	public void A_Grub_Pit_keeps_its_three_Grub_and_its_200_tick_timer()
+	public void A_Grub_Pit_keeps_its_three_Grub_and_its_400_tick_timer()
 	{
 		var sim = Lone();
 		var s = sim.State;
@@ -567,7 +567,7 @@ public class FungusFarmTests
 		var pit = At(s, 16, 17);
 		PaintPit(sim, 16, 17);
 
-		RunTicks(sim, 20 + 250);
+		RunTicks(sim, 20 + 450);
 
 		Assert.Equal(1, s.ItemCount(pit, Material.Grub));
 		Assert.Equal(2, s.FarmUnspawned[pit]);
@@ -816,11 +816,11 @@ public class FungusFarmTests
 			s.FarmTicks[At(s, 14, 17)] = (ushort)ProductionRules.FungusGrowTicks;
 		});
 		AssertRejected(s => s.FarmTicks[At(s, 14, 17)] = 4);
-		// Each Room has its own period: 250 is mid-growth for a farm and past a pit's 200.
+		// Each Room has its own period: 450 is mid-growth for a farm and past a pit's 400.
 		AssertRejected(s =>
 		{
 			s.FarmUnspawned[At(s, 15, 17)] = 3;
-			s.FarmTicks[At(s, 15, 17)] = 250;
+			s.FarmTicks[At(s, 15, 17)] = 450;
 		});
 	}
 
