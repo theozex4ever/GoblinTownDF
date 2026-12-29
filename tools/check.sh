@@ -67,12 +67,26 @@ done
 FAILED=0
 for i in "${!PIDS[@]}"; do
 	name="${NAMES[$i]}"
-	if wait "${PIDS[$i]}"; then
-		echo "ok      $name: $(grep -E 'passed|Passed!|boot ok' "$LOGS/$name" | tail -1)"
+	log="$LOGS/$name"
+	status=0
+	wait "${PIDS[$i]}" || status=$?
+	reason=""
+	# A scene prints its result immediately before Quit(). Godot can still crash during shutdown.
+	if [[ "$name" == *Checks ]]; then
+		if ! grep -q 'checks passed' "$log"; then
+			reason="scene did not report success (exit $status)"
+		elif (( status != 0 )); then
+			reason="scene passed, Godot failed during shutdown (exit $status)"
+		elif grep -qE 'ERROR|Unhandled exception' "$log"; then
+			reason="Godot reported a console error"
+		fi
+	fi
+	if (( status == 0 )) && [[ -z "$reason" ]]; then
+		echo "ok      $name: $(grep -E 'passed|Passed!|boot ok' "$log" | tail -1)"
 	else
 		FAILED=1
-		echo "FAILED  $name" >&2
-		sed 's/^/        /' "$LOGS/$name" >&2
+		echo "FAILED  $name: ${reason:-exit $status}" >&2
+		sed 's/^/        /' "$log" >&2
 	fi
 done
 exit "$FAILED"
