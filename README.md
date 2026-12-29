@@ -235,7 +235,9 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Saves
 
-Saves are whole-state JSON and are never migrated. Saves from before Guard Posts and corpse disposal are rejected. A save from before Spikes, from before Heroes, from before Brutes fought back or from before the arrival warning is rejected. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
+Saves hold the whole simulation state as JSON. The loader rejects saves with a missing or different `RulesVersion` and reports the version it expects. This includes all saves from before versioning. There is no migration or player-facing save or load yet.
+
+Bump `RulesVersion` in [SimJson.cs](sim/src/SimJson.cs) whenever the save layout or simulation rules change, including balance changes. Run log fingerprints are independent of this number.
 
 ## Development
 

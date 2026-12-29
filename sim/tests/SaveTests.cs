@@ -8,6 +8,30 @@ namespace Goblins.Sim.Tests;
 public class SaveTests
 {
 	[Fact]
+	public void A_save_without_a_rules_version_cannot_silently_use_the_current_rules()
+	{
+		var save = JsonNode.Parse(SimJson.Serialize(Simulation.NewWorld(seed: 42)))!.AsObject();
+		Assert.Equal(1, save["RulesVersion"]!.GetValue<int>());
+		save.Remove("RulesVersion");
+
+		var error = Assert.Throws<JsonException>(() => SimJson.Deserialize(save.ToJsonString()));
+
+		Assert.Contains("missing a rules version", error.Message);
+	}
+
+	[Fact]
+	public void A_save_from_different_rules_reports_both_versions()
+	{
+		var save = JsonNode.Parse(SimJson.Serialize(Simulation.NewWorld(seed: 42)))!;
+		save["RulesVersion"] = 999;
+
+		var error = Assert.Throws<JsonException>(() => SimJson.Deserialize(save.ToJsonString()));
+
+		Assert.Contains("rules version 999", error.Message);
+		Assert.Contains("expected 1", error.Message);
+	}
+
+	[Fact]
 	public void A_fresh_world_round_trips_through_json()
 	{
 		var sim = Simulation.NewWorld(seed: 42);
