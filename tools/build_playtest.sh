@@ -8,12 +8,13 @@ export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
 export PATH="$DOTNET_ROOT:$PATH"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 GODOT="${GODOT_PATH:-godot-mono}"
-OUT="${PLAYTEST_BUILDS:-/media/Games/GameDev/Godot}/GoblinTownBuild-$(date +%Y%m%d-%H%M%S)"
+BUILDS="$(realpath -m "${PLAYTEST_BUILDS:-/media/Games/GameDev/Godot}")"
+OUT="$BUILDS/GoblinTownBuild-$(date +%Y%m%d-%H%M%S)"
 
 # Export from a copy, so the preset and Godot's caches stay out of the repo.
 # Hidden until it has passed, so the hub never offers a half-made build.
-mkdir -p "${OUT%/*}"
-STAGE="$(mktemp -d "${OUT%/*}/.playtest.XXXXXXXX")"
+mkdir -p "$BUILDS"
+STAGE="$(mktemp -d "$BUILDS/.playtest.XXXXXXXX")"
 PART="$STAGE/build"
 trap 'rm -rf "$STAGE"' EXIT
 cp -r "$ROOT/game" "$ROOT/sim" "$ROOT/global.json" "$STAGE/"
@@ -55,7 +56,8 @@ chmod +x "$PART/start.sh"
 
 # Godot can export a broken game without failing, so start it once before the hub can see it.
 log="$STAGE/boot.log"
-timeout 60 "$PART/start.sh" --headless --quit-after 30 >"$log" 2>&1 || { cat "$log"; exit 1; }
+XDG_DATA_HOME="$STAGE/data" timeout 60 "$PART/start.sh" --headless --quit-after 30 >"$log" 2>&1 || { cat "$log"; exit 1; }
+grep -q "A Thousand Goblins Deep: boot ok" "$log" || { cat "$log"; exit 1; }
 ! grep -qE "ERROR|Unhandled exception|Failed to load" "$log" || { cat "$log"; exit 1; }
 
 mv -T "$PART" "$OUT"
