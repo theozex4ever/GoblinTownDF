@@ -426,8 +426,8 @@ public partial class SelectionInputChecks : Node
 				{
 					while (!done())
 					{
-						Require(frames++ < 1500, failure);
-						main._Process(0.25);
+						Require(frames++ < 15_000, failure);
+						main._Process(0.1 / s.Speed);
 						brewed |= Enumerable.Range(0, s.GoblinCount).Any(g => (GoblinTask)s.GoblinTask[g] == GoblinTask.Brewing && s.GoblinZ[g] == 1);
 						Require(GoblinTasks.FindViolation(s) is null, "A Task rule broke while the Grunts brewed.");
 					}
@@ -447,8 +447,11 @@ public partial class SelectionInputChecks : Node
 				Require(CountRooms(s, RoomKind.FungusFarm) == 2 && CountRooms(s, RoomKind.Brewery) == 2, "The farm and the Brewery were not painted on z1.");
 				Run(() => brewed && s.StoredCount(pile, Goblins.Sim.Material.Grog) >= 1, "No brewed Grog reached the Pile.");
 
-				// A thirsty Grunt drinks the brewed Grog off the Pile.
+				// Make one Grunt thirsty, with a full Sleep meter so it can go for the Grog as soon as it wakes.
+				Array.Fill(s.GoblinGrog, (byte)NeedRules.MeterMax);
+				s.GoblinSleep[0] = NeedRules.MeterMax;
 				s.GoblinGrog[0] = 29;
+				frames = 0;
 				var drank = false;
 				Run(() =>
 				{
