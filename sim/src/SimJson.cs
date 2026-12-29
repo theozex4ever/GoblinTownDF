@@ -5,12 +5,29 @@ namespace Goblins.Sim;
 /// <summary>Saves: the whole sim state as JSON. A save plus the command log replays a run (ADR 0003).</summary>
 public static class SimJson
 {
-	public static string Serialize(Simulation sim) => JsonSerializer.Serialize(sim.State);
+	// Bump when the save layout or simulation rules change, including balance changes.
+	const int RulesVersion = 1;
+
+	public static string Serialize(Simulation sim)
+	{
+		// Keep save metadata out of SimState so it never changes a Run log fingerprint.
+		var save = JsonSerializer.SerializeToNode(sim.State)!;
+		save[nameof(RulesVersion)] = RulesVersion;
+		return save.ToJsonString();
+	}
 
 	/// <summary>Throws <see cref="JsonException"/> for a save no sim could have written.</summary>
 	public static Simulation Deserialize(string json)
 	{
-		var state = JsonSerializer.Deserialize<SimState>(json)
+		using var save = JsonDocument.Parse(json);
+		var root = save.RootElement;
+		if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(nameof(RulesVersion), out var version))
+			throw new JsonException($"Invalid save: missing a rules version, expected {RulesVersion}.");
+		if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number))
+			throw new JsonException($"Invalid save: rules version must be an integer, expected {RulesVersion}.");
+		Require(number == RulesVersion, $"Save has rules version {number}, expected {RulesVersion}.");
+
+		var state = root.Deserialize<SimState>()
 			?? throw new JsonException("Sim state was null.");
 		Validate(state);
 		return new Simulation(state);

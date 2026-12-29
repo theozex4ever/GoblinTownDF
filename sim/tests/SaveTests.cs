@@ -8,6 +8,41 @@ namespace Goblins.Sim.Tests;
 public class SaveTests
 {
 	[Fact]
+	public void A_save_without_a_rules_version_cannot_silently_use_the_current_rules()
+	{
+		var save = JsonNode.Parse(SimJson.Serialize(Simulation.NewWorld(seed: 42)))!.AsObject();
+		Assert.True(save["RulesVersion"]!.GetValue<int>() > 0);
+		save.Remove("RulesVersion");
+
+		var error = Assert.Throws<JsonException>(() => SimJson.Deserialize(save.ToJsonString()));
+
+		Assert.Contains("missing a rules version", error.Message);
+	}
+
+	[Fact]
+	public void A_save_from_different_rules_reports_both_versions()
+	{
+		var save = JsonNode.Parse(SimJson.Serialize(Simulation.NewWorld(seed: 42)))!;
+		var current = save["RulesVersion"]!.GetValue<int>();
+		save["RulesVersion"] = current + 1;
+
+		var error = Assert.Throws<JsonException>(() => SimJson.Deserialize(save.ToJsonString()));
+
+		Assert.EndsWith($"rules version {current + 1}, expected {current}.", error.Message);
+	}
+
+	[Fact]
+	public void A_save_with_a_text_rules_version_is_refused()
+	{
+		var save = JsonNode.Parse(SimJson.Serialize(Simulation.NewWorld(seed: 42)))!;
+		save["RulesVersion"] = "unknown";
+
+		var error = Assert.Throws<JsonException>(() => SimJson.Deserialize(save.ToJsonString()));
+
+		Assert.Contains("rules version must be an integer", error.Message);
+	}
+
+	[Fact]
 	public void A_fresh_world_round_trips_through_json()
 	{
 		var sim = Simulation.NewWorld(seed: 42);

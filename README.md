@@ -235,7 +235,9 @@ A tile holds one Room, so painting skips a tile that already holds a different o
 
 ### Saves
 
-Saves are whole-state JSON and are never migrated. Saves from before Guard Posts and corpse disposal are rejected. A save from before Spikes, from before Heroes, from before Brutes fought back or from before the arrival warning is rejected. A P2 save, which counted two materials, is rejected, and so are saves from before the Grog and Sleep meters, from before Chaos, from before fights or from before theft. There is no player-facing save or load yet.
+Saves hold the whole simulation state as JSON. The loader rejects saves with a missing or different `RulesVersion` and reports the version it expects. This includes all saves from before versioning. There is no migration or player-facing save or load yet.
+
+Bump `RulesVersion` in [SimJson.cs](sim/src/SimJson.cs) whenever the save layout or simulation rules change, including balance changes. Run log fingerprints are independent of this number.
 
 ## Development
 
@@ -265,3 +267,9 @@ bash tools/check.sh
 If your Godot executable has another name or location, set `GODOT_PATH` when running the check script.
 
 Rendered checks need a display; under `--headless` their pixel scenarios are skipped, not passed. Set `GOBLINTOWN_CAPTURE_DIR` to save captures, and see the [visual-pass evidence](docs/evidence/pixel-art-pass/README.md) for before/after images and the checked commands.
+
+### Linux playtest build
+
+With Godot 4.7.2 .NET and its Linux export templates installed, run `PLAYTEST_BUILDS="$HOME/builds" bash tools/build_playtest.sh` to make a local build. Set `GODOT_PATH` as for the checks above. The script checks the Jersey and Jacquard licences inside the exported pack against the source files and boots the game headlessly before making the build available. Run the resulting directory’s `start.sh` to play.
+
+Omitting `PLAYTEST_BUILDS` writes to the Workshop build directory at `/media/Games/GameDev/Godot`, where the hub picks up the latest build.
