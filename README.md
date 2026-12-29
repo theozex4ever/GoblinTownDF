@@ -267,3 +267,9 @@ bash tools/check.sh
 If your Godot executable has another name or location, set `GODOT_PATH` when running the check script.
 
 Rendered checks need a display; under `--headless` their pixel scenarios are skipped, not passed. Set `GOBLINTOWN_CAPTURE_DIR` to save captures, and see the [visual-pass evidence](docs/evidence/pixel-art-pass/README.md) for before/after images and the checked commands.
+
+### Linux playtest build
+
+With Godot 4.7.2 .NET and its Linux export templates installed, run `PLAYTEST_BUILDS="$HOME/builds" bash tools/build_playtest.sh` to make a local build. Set `GODOT_PATH` as for the checks above. The script checks the Jersey and Jacquard licences inside the exported pack against the source files and boots the game headlessly before making the build available. Run the resulting directory’s `start.sh` to play.
+
+Omitting `PLAYTEST_BUILDS` writes to the Workshop build directory at `/media/Games/GameDev/Godot`, where the hub picks up the latest build.

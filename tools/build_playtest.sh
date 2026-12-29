@@ -12,8 +12,9 @@ OUT="${PLAYTEST_BUILDS:-/media/Games/GameDev/Godot}/GoblinTownBuild-$(date +%Y%m
 
 # Export from a copy, so the preset and Godot's caches stay out of the repo.
 # Hidden until it has passed, so the hub never offers a half-made build.
-PART="${OUT%/*}/.${OUT##*/}"
-STAGE="$(mktemp -d)"
+mkdir -p "${OUT%/*}"
+STAGE="$(mktemp -d "${OUT%/*}/.playtest.XXXXXXXX")"
+PART="$STAGE/build"
 trap 'rm -rf "$STAGE"' EXIT
 cp -r "$ROOT/game" "$ROOT/sim" "$ROOT/global.json" "$STAGE/"
 rm -rf "$STAGE/game/.godot" "$STAGE"/sim/*/bin "$STAGE"/sim/*/obj
@@ -28,7 +29,7 @@ name="Linux"
 platform="Linux"
 runnable=true
 export_filter="all_resources"
-include_filter=""
+include_filter="art/fonts/*.txt"
 exclude_filter="tests/*"
 
 [preset.0.options]
@@ -43,6 +44,9 @@ mkdir -p "$PART"
 "$GODOT" --headless --path "$STAGE/game" --import
 "$GODOT" --headless --path "$STAGE/game" --export-release Linux "$PART/GoblinTown.x86_64"
 
+"$GODOT" --headless --main-pack "$PART/GoblinTown.pck" --script "$ROOT/tools/check_font_licences.gd" -- \
+	"$STAGE/game/art/fonts/OFL-Jacquard.txt" "$STAGE/game/art/fonts/OFL-Jersey.txt"
+
 cat >"$PART/start.sh" <<'EOF'
 #!/bin/sh
 cd "$(dirname "$0")" && exec ./GoblinTown.x86_64 "$@"
@@ -54,5 +58,5 @@ log="$STAGE/boot.log"
 timeout 60 "$PART/start.sh" --headless --quit-after 30 >"$log" 2>&1 || { cat "$log"; exit 1; }
 ! grep -qE "ERROR|Unhandled exception|Failed to load" "$log" || { cat "$log"; exit 1; }
 
-mv "$PART" "$OUT"
+mv -T "$PART" "$OUT"
 echo "Built $OUT"
