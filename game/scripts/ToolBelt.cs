@@ -36,7 +36,12 @@ public partial class ToolBelt : Control
 		foreach (var tool in tools)
 		{
 			using var art = ToolInfo.IconName(tool) is { } icon ? GD.Load<Texture2D>(UiTheme.ArtPath(icon)) : null;
-			var picture = art ?? (tool == Tool.Trap ? SpikeSprites.Armed : RoomSprites.Get(RoomSprites.ForTool(tool)));
+			var picture = art ?? (tool switch
+			{
+				Tool.Trap => SpikeSprites.Armed,
+				Tool.Guard => GoblinSprites.Brute(0),
+				_ => RoomSprites.Get(RoomSprites.ForTool(tool)),
+			});
 			var slot = new SlotButton($"Tool{tool}", SlotButton.Picture(picture), OS.GetKeycodeString(ToolInfo.KeyOf(tool)))
 			{
 				ToggleMode = true,

@@ -34,6 +34,14 @@ public static class HeroRules
 /// </summary>
 public sealed class HeroSystem
 {
+	public static bool PartyIsUp(SimState state)
+	{
+		for (var hero = 0; hero < state.HeroCount; hero++)
+			if (IsUp(state, hero))
+				return true;
+		return false;
+	}
+
 	readonly IPathfinder _pathfinder;
 	readonly List<int> _goals = [];
 	readonly List<int> _path = [];
@@ -337,6 +345,7 @@ public sealed class HeroSystem
 			tile = _goals[nearest];
 		}
 
+		s.PartyLootSpilled += s.SackTotal(rogue);
 		s.AddItems(tile, Material.Grog, s.HeroSackGrog[rogue]);
 		s.AddItems(tile, Material.Grub, s.HeroSackGrub[rogue]);
 		s.HeroSackGrog[rogue] = s.HeroSackGrub[rogue] = 0;

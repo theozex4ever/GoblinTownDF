@@ -930,11 +930,13 @@ public class BreweryTests
 	public void A_save_with_goblins_mid_brew_round_trips_and_replays_identically()
 	{
 		var original = Busy(seed: 7);
+		// Use the full workforce to exercise all four Brew stages in the same run.
+		original.Apply(new SetGuardPosts(false, 0, 0, 0, 31, 31));
 		var s = original.State;
 		var seen = new HashSet<GoblinTask>();
 		string? json = null;
 		Simulation? restored = null;
-		for (var i = 0; i < 600; i++)
+		for (var i = 0; i < 1600; i++)
 		{
 			RunTicks(original, 1);
 			for (var g = 0; g < s.GoblinCount; g++)

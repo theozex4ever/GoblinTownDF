@@ -81,7 +81,7 @@ public enum SpikeState : byte
 	None,
 	/// <summary>Designated: waiting for a goblin to set a Stone there.</summary>
 	Marked,
-	/// <summary>Built: the next goblin or Hero to step onto the tile springs it.</summary>
+	/// <summary>Built: a Hero stepping onto the tile springs it; a goblin rarely does.</summary>
 	Armed,
 	/// <summary>Sprung: waiting to be re-armed with another Stone.</summary>
 	Spent,
@@ -141,4 +141,6 @@ public enum GoblinTask : byte
 	Fleeing,
 	/// <summary>A fleeing Grunt with no step that gets it farther away: it stays put and hits a Hero in reach.</summary>
 	Cornered,
+	ToCorpse,
+	ClearingCorpse,
 }

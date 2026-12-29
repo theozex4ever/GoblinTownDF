@@ -19,6 +19,7 @@ public partial class WarrenView : Node2D
 	static readonly Color ProgressColor = new(0.90f, 0.71f, 0.26f, 0.55f);
 	// A right-drag unmakes, so its box is red whatever the Tool.
 	public static readonly Color RemovalColor = new(0.82f, 0.32f, 0.24f);
+	public static readonly Color GuardColor = new(0.41f, 0.82f, 0.75f);
 	static readonly Color HoverColor = new(1f, 1f, 1f, 0.85f);
 	public static readonly Color GoblinColor = new(0.46f, 0.60f, 0.32f);
 	public static readonly Color FaintGoblinColor = new(0.46f, 0.60f, 0.32f, 0.35f);
@@ -88,6 +89,8 @@ public partial class WarrenView : Node2D
 
 	/// <summary>The map cell under the cursor, outlined; null with the cursor off the map.</summary>
 	public Vector2I? Hover { get; set; }
+	public int PinnedTile { get; set; } = -1;
+	public int SelectedGoblin { get; set; } = -1;
 
 	public override void _Draw()
 	{
@@ -111,6 +114,8 @@ public partial class WarrenView : Node2D
 
 			// The Room under everything on the tile: see WarrenView.Rooms.cs.
 			DrawRoom(s, tile, x, y, rect);
+			if (GuardRules.IsMarked(s, tile))
+				DrawRect(rect.Grow(-2), GuardColor, filled: false, width: 1);
 
 			// Piles show their two best materials, full ones first, with an icon and a count. Loose icons keep their shape
 			// while greyed out for a Haul that cannot reach storage.
@@ -243,6 +248,15 @@ public partial class WarrenView : Node2D
 		}
 
 		// Heroes stand over the goblins and their marks, stepping aside from a goblin on their own tile so that both can be read.
+		for (var dead = 0; dead < s.GoblinCount; dead++)
+		{
+			if (s.GoblinCorpse[dead] == 0 || s.GoblinZ[dead] != ViewZ)
+				continue;
+			var center = new Vector2(s.GoblinX[dead] + 0.5f, s.GoblinY[dead] + 0.78f) * CellSize;
+			DrawLine(center + new Vector2(-4, -2), center + new Vector2(4, 2), new Color(0.78f, 0.72f, 0.58f), 2);
+			DrawLine(center + new Vector2(-4, 2), center + new Vector2(4, -2), new Color(0.78f, 0.72f, 0.58f), 2);
+		}
+
 		DrawHeroes(s);
 
 		if (Selection is { } sel)
@@ -253,6 +267,12 @@ public partial class WarrenView : Node2D
 			DrawRect(box, new Color(SelectionColor, 0.3f));
 			DrawRect(box, SelectionColor, filled: false, width: 2);
 		}
+
+		var pin = new Color(1f, 0.8f, 0.36f);
+		if (PinnedTile >= 0)
+			DrawRect(new Rect2(PinnedTile % s.Width * CellSize, PinnedTile / s.Width % s.Height * CellSize, CellSize, CellSize), pin, filled: false, width: 2);
+		if (SelectedGoblin >= 0 && !s.IsDead(SelectedGoblin) && s.GoblinZ[SelectedGoblin] == ViewZ)
+			DrawRect(MarkerRect(s, SelectedGoblin, 0).Grow(3), pin, filled: false, width: 2);
 
 		if (Hover is { } hover)
 			DrawRect(new Rect2(hover.X * CellSize, hover.Y * CellSize, CellSize, CellSize), HoverColor, filled: false, width: 1);

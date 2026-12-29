@@ -17,6 +17,8 @@ public sealed class WarrenSummary
 	/// <summary>Living goblins; the counts by state below are of these.</summary>
 	public int Goblins { get; private set; }
 	public int Dead { get; private set; }
+	public int Brutes { get; private set; }
+	public int GuardPosts { get; private set; }
 	/// <summary>Sleeping, whether on a Heap, on the floor, or collapsed.</summary>
 	public int Asleep { get; private set; }
 	/// <summary>Awake with any Craving, whether or not it can be met.</summary>
@@ -52,6 +54,10 @@ public sealed class WarrenSummary
 		System.Array.Clear(_stored);
 		System.Array.Clear(_loose);
 		var tiles = s.Width * s.Height * s.Depth;
+		GuardPosts = 0;
+		for (var tile = 0; tile < s.GuardPosts.Length; tile++)
+			if (GuardRules.IsMarked(s, tile))
+				GuardPosts++;
 		for (var tile = 0; tile < tiles; tile++)
 		for (var material = Material.Dirt; (int)material <= SimState.CountedMaterials; material++)
 		{
@@ -60,7 +66,7 @@ public sealed class WarrenSummary
 				(s.IsPile(tile) ? _stored : _loose)[(int)material - 1] += count;
 		}
 
-		Goblins = Dead = Asleep = Craving = Idle = Working = Starving = 0;
+		Goblins = Brutes = Dead = Asleep = Craving = Idle = Working = Starving = 0;
 		for (var g = 0; g < s.GoblinCount; g++)
 		{
 			if (s.IsDead(g))
@@ -69,6 +75,8 @@ public sealed class WarrenSummary
 				continue;
 			}
 			Goblins++;
+			if ((Role)s.GoblinRole[g] == Role.Brute)
+				Brutes++;
 			if (s.GoblinCarry[g] != (byte)Material.None)
 				_loose[s.GoblinCarry[g] - 1]++;
 			if (NeedRules.IsStarving(s.GoblinGrub[g]))

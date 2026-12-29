@@ -16,6 +16,7 @@ public partial class SummaryPanel : HBoxContainer
 	readonly PanelContainer _banner = new() { ThemeTypeVariation = UiTheme.BannerPanel, CustomMinimumSize = new Vector2(124, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
 	readonly Label _goblins = UiTheme.Text("", UiTheme.HordeLabel);
 	readonly Label[] _states = new Label[4];
+	readonly Label _guards = UiTheme.Text("");
 	readonly PanelContainer[] _tags = new PanelContainer[Shown.Length];
 	readonly Label[] _stored = new Label[Shown.Length];
 	readonly Label[] _loose = new Label[Shown.Length];
@@ -51,6 +52,7 @@ public partial class SummaryPanel : HBoxContainer
 		rows.AddChild(StarvingLine);
 		DeadLine.AddThemeColorOverride("font_color", UiTheme.MutedColor);
 		rows.AddChild(DeadLine);
+		rows.AddChild(_guards);
 
 		for (var i = 0; i < Shown.Length; i++)
 			AddChild(_tags[i] = Tag(Shown[i], out _stored[i], out _loose[i]));
@@ -80,6 +82,8 @@ public partial class SummaryPanel : HBoxContainer
 	public void Show(WarrenSummary summary)
 	{
 		SetText(_goblins, summary.Goblins.ToString());
+		SetText(_guards, $"{summary.Brutes} / {summary.GuardPosts} Brutes");
+		_guards.Visible = summary.GuardPosts > 0 || summary.Brutes > 0;
 		SetText(_states[0], $"{summary.Working} working");
 		SetText(_states[1], $"{summary.Idle} idle");
 		SetText(_states[2], $"{summary.Craving} craving");
@@ -91,6 +95,7 @@ public partial class SummaryPanel : HBoxContainer
 		var words = $"{(summary.Goblins == 1 ? "1 goblin" : $"{summary.Goblins} goblins")}, each of them counted once, and each of them sure it was twice."
 			+ (summary.Starving > 0 ? $"\n{summary.Starving} Starving, and very dignified about it." : "")
 			+ (summary.Dead > 0 ? $"\n{summary.Dead} dead, and not pulling their weight." : "");
+		words += $"\n{summary.Brutes} Brutes for {summary.GuardPosts} Guard Posts.";
 		if (_banner.TooltipText != words)
 			_banner.TooltipText = words;
 

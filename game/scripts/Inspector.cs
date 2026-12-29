@@ -66,7 +66,8 @@ public static class Inspector
 		{
 			Trap = icons?.OnTile(tile) is { } trap ? new IncidentReading(trap.Kind, trap.Caption, trap.Line) : null,
 			Fallen = FallenAt(s, tile, icons),
-			Refusal = trapTool ? RefusalWords(s, tile) : "",
+			Refusal = trapTool ? RefusalWords(s, tile)
+				: JobSystem.CorpseAt(s, tile) is var dead && dead >= 0 ? $"{GoblinNames.For(dead)} awaits a final undignified errand." : GuardRules.IsMarked(s, tile) ? "Guard Post. Someone has to look official." : "",
 		};
 
 	/// <summary>
@@ -83,6 +84,7 @@ public static class Inspector
 		},
 		SpikeRefusal.Room => $"The {RoomName(s.RoomAt(tile))} is here already, and did not ask for company.",
 		SpikeRefusal.Designated => "Marked for stairs already. A Spike here would only get dug up.",
+		SpikeRefusal.GuardPost => "A Guard Post is here. The Brute has objected in writing.",
 		SpikeRefusal.Spike => "A Spike is here already. It is not sharing.",
 		_ => "",
 	};
@@ -113,6 +115,14 @@ public static class Inspector
 			};
 		var first = readings[0];
 		return new Inspection(first.Title, first.Doing, first.Meters, [], first.Note, readings) { Heroes = heroes };
+	}
+
+	public static Inspection InspectGoblin(SimState s, int goblin, EventIconBoard icons)
+	{
+		var reading = ReadGoblin(s, goblin);
+		if (icons.Of(goblin) is { } icon)
+			reading = reading with { Incident = new IncidentReading(icon.Kind, icon.Caption, icon.Line) };
+		return new Inspection(reading.Title, reading.Doing, reading.Meters, [], reading.Note, [reading]);
 	}
 
 	static GoblinReading ReadGoblin(SimState s, int goblin)
@@ -159,6 +169,7 @@ public static class Inspector
 		var position = s.TileIndex(s.GoblinX[goblin], s.GoblinY[goblin], s.GoblinZ[goblin]);
 		return (GoblinTask)s.GoblinTask[goblin] switch
 		{
+			GoblinTask.Idle when (Role)s.GoblinRole[goblin] == Role.Brute && s.GoblinGuardPost[goblin] >= 0 => "Patrolling the Guard Post",
 			GoblinTask.Idle => "Standing about, between jobs",
 			GoblinTask.Wandering => "Wandering about, looking busy",
 			GoblinTask.Walking => "Off to dig",
@@ -181,6 +192,8 @@ public static class Inspector
 			GoblinTask.TakingStone => "Choosing the pointiest Stone",
 			GoblinTask.BringingStone => "Carrying a Stone to the Spike",
 			GoblinTask.SettingSpike => "Setting a Spike, toes well back",
+			GoblinTask.ToCorpse => "Off to see to the fallen",
+			GoblinTask.ClearingCorpse => "Clearing a body. Someone has to.",
 			GoblinTask.Gathering => "Off to fetch Fungus for brewing",
 			GoblinTask.Taking => "Taking Fungus for brewing",
 			GoblinTask.Bringing => "Taking Fungus to the Brewery",

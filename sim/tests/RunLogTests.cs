@@ -55,7 +55,7 @@ public class RunLogTests
 		{
 			new SetPaused(true), new SetSpeed(4), new Designate(DesignationKind.DigStairs, 1, 2, 3, 4, 5), new CancelDesignation(1, 2, 3, 4, 5),
 			new PaintRoom(RoomKind.Brewery, 1, 2, 3, 4, 5), new RemoveRoom(RoomKind.GrubPit, 1, 2, 3, 4, 5), new PaintPile(1, 2, 3, 4, 5),
-			new RemovePile(1, 2, 3, 4, 5), new DesignateSpikes(1, 2, 3, 4, 5), new RemoveSpikes(1, 2, 3, 4, 5), new SummonHeroes(),
+			new RemovePile(1, 2, 3, 4, 5), new DesignateSpikes(1, 2, 3, 4, 5), new RemoveSpikes(1, 2, 3, 4, 5), new SetGuardPosts(true, 0, 2, 3, 4, 5), new SummonHeroes(),
 		};
 		// A Command added later must be named on Command, or a run that uses it could not be written down.
 		var kinds = typeof(Command).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(Command)));

@@ -22,6 +22,8 @@ public partial class NewsSign : PanelContainer
 	public Label News { get; } = Line("PartyNews");
 	/// <summary>The pause cue: empty unless the warren is paused.</summary>
 	public Label Paused { get; } = Line("PausedBanner");
+	public Label Report { get; } = Line("InvasionReport");
+	public Label Loot { get; } = Line("InvasionLoot");
 
 	public NewsSign()
 	{
@@ -32,6 +34,8 @@ public partial class NewsSign : PanelContainer
 		lines.AddThemeConstantOverride("separation", 0);
 		AddChild(lines);
 		lines.AddChild(News);
+		lines.AddChild(Report);
+		lines.AddChild(Loot);
 		lines.AddChild(Paused);
 		Show(null);
 	}
@@ -47,17 +51,24 @@ public partial class NewsSign : PanelContainer
 	/// <summary>Read from the state alone, so a loaded save shows what the run did.</summary>
 	public void Show(SimState? s)
 	{
-		var arrived = false;
-		for (var h = 0; h < (s?.HeroCount ?? 0); h++)
-			arrived |= HeroSystem.IsUp(s!, h);
+		var arrived = s is not null && HeroSystem.PartyIsUp(s);
 		var news = arrived ? ArrivalLine : s is { HeroCount: 0, PartyWarningTick: > 0 } ? WarningLine : "";
 		var paused = s is { Paused: true } ? PausedLine : "";
 		News.Text = news;
 		News.Visible = news != "";
 		News.AddThemeColorOverride("font_color", arrived ? UiTheme.WarningColor : UiTheme.AccentColor);
 		Paused.Text = paused;
-		Paused.Visible = paused != "";
-		Visible = news != "" || paused != "";
+		var report = s is null ? null : PartyReport.Read(s);
+		if (report is { } result)
+		{
+			Report.Text = $"Goblins lost {result.GoblinDeaths} · Downed {result.HeroesDowned} · Routed {result.HeroesRouted}";
+			var heading = s!.Paused ? "PAUSED · Loot" : "Loot";
+			Loot.Text = $"{heading} · {result.LootLost} lost · {result.LootSpilled} spilled"
+				+ (result.LootHeld > 0 ? $" · {result.LootHeld} held" : "");
+		}
+		Report.Visible = Loot.Visible = report is not null;
+		Paused.Visible = paused != "" && report is null;
+		Visible = news != "" || paused != "" || report is not null;
 		QueueRedraw();
 	}
 

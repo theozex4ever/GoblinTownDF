@@ -77,6 +77,7 @@ public sealed class Simulation
 		s.Piles = new byte[layer * MapDepth];
 		s.Rooms = new byte[layer * MapDepth];
 		s.Spikes = new byte[layer * MapDepth];
+		s.GuardPosts = new byte[layer * MapDepth];
 		s.FarmUnspawned = new byte[layer * MapDepth];
 		s.FarmTicks = new ushort[layer * MapDepth];
 		// The surface and z1 are dirt, so digging into them yields dirt; z2 is stone.
@@ -95,6 +96,12 @@ public sealed class Simulation
 			s.GoblinX[g] = MapWidth / 2 + StartingCluster[g].Dx;
 			s.GoblinY[g] = MapHeight / 2 + StartingCluster[g].Dy;
 			s.GoblinZ[g] = 0;
+			if ((Role)s.GoblinRole[g] == Role.Brute)
+			{
+				var post = s.TileIndex(s.GoblinX[g], s.GoblinY[g], 0);
+				s.GuardPosts[post] = 1;
+				s.GoblinGuardPost[g] = post;
+			}
 			s.GoblinGrub[g] = NeedRules.Start(s.Rng);
 		}
 		s.GoblinGrog = new byte[SimState.InitialGoblinCapacity];
@@ -109,6 +116,7 @@ public sealed class Simulation
 		for (var g = 0; g < SimState.InitialGoblinCapacity; g++)
 			s.GoblinHealth[g] = (byte)HealthRules.MaxOf((Role)s.GoblinRole[g]);
 		s.GoblinDead = new byte[SimState.InitialGoblinCapacity];
+		s.GoblinCorpse = new byte[SimState.InitialGoblinCapacity];
 		GoblinTasks.StartFights(s);
 		GoblinTasks.StartThefts(s);
 		GoblinTasks.StartAttacks(s);
@@ -190,6 +198,9 @@ public sealed class Simulation
 				if (SpikeRules.Remove(State, c.Z, c.X0, c.Y0, c.X1, c.Y1))
 					RecheckReachability();
 				break;
+			case SetGuardPosts c:
+				GuardRules.Mark(State, c);
+				break;
 			case SummonHeroes:
 				_heroes.Summon(State, _events);
 				break;
@@ -249,6 +260,7 @@ public sealed class Simulation
 		HealthSystem.Heal(State);
 		ChaosSystem.Tick(State);
 		FarmSystem.Grow(State);
+		GuardRules.Assign(State);
 		_jobs.Step(State, _events);
 		if (_heroes.Step(State))
 			RecheckReachability();

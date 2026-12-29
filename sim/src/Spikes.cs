@@ -12,17 +12,20 @@ public enum SpikeRefusal : byte
 	Designated,
 	/// <summary>The tile already holds a Spike, marked, armed or sprung.</summary>
 	Spike,
+	GuardPost,
 }
 
 /// <summary>
 /// The Spike, P5's one Trap: its numbers, kept together for playtest tuning, and what happens to the tile. A Spike is designated on bare
-/// Floor, set there from one Stone off a Pile, fires on the next goblin or Hero to step onto it, and is then Spent until it is re-armed
+/// Floor, set there from one Stone off a Pile, fires on Hero entry and rarely on goblin entry, and is then Spent until it is re-armed
 /// the same way. The goblin's side of building one (the four Tasks) lives in <see cref="GoblinTasks"/> and <see cref="JobSystem"/>.
 /// </summary>
 public static class SpikeRules
 {
 	/// <summary>Health a Spike takes off whoever steps onto it, goblin or Hero. A Grunt at full Health survives one, barely.</summary>
 	public const int Damage = 9;
+	/// <summary>One in this many goblin entries onto an armed Spike springs it.</summary>
+	public const int FriendlyAccidentOdds = 1_000;
 	/// <summary>Working ticks a goblin spends setting its Stone on the tile.</summary>
 	public const int SetTicks = 10;
 
@@ -39,7 +42,9 @@ public static class SpikeRules
 			return SpikeRefusal.Room;
 		if (s.DesignationAt(tile) != DesignationKind.None)
 			return SpikeRefusal.Designated;
-		return s.SpikeAt(tile) != SpikeState.None ? SpikeRefusal.Spike : SpikeRefusal.None;
+		if (s.SpikeAt(tile) != SpikeState.None)
+			return SpikeRefusal.Spike;
+		return GuardRules.IsMarked(s, tile) ? SpikeRefusal.GuardPost : SpikeRefusal.None;
 	}
 
 	/// <summary>

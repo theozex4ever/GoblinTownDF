@@ -49,6 +49,23 @@ public static class GoblinTasks
 	public const int MaxWanderPauseTicks = 60;
 	/// <summary>Ticks a goblin spends picking a unit up, and again dropping it off.</summary>
 	public const int HaulActionTicks = 5;
+	public const int ClearCorpseTicks = 20;
+
+	internal static bool IsCorpseTask(GoblinTask task) => task is GoblinTask.ToCorpse or GoblinTask.ClearingCorpse;
+
+	internal static void BeginCorpseJob(SimState s, int g, int tile, bool atTile)
+	{
+		BeginJob(s, g, tile, digging: false);
+		s.GoblinTask[g] = (byte)(atTile ? GoblinTask.ClearingCorpse : GoblinTask.ToCorpse);
+	}
+
+	internal static void StartClearingCorpse(SimState s, int g)
+	{
+		s.GoblinStepTicks[g] = 0;
+		s.GoblinTask[g] = (byte)GoblinTask.ClearingCorpse;
+	}
+
+	internal static bool ClearCorpseTick(SimState s, int g) => ++s.GoblinWorkTicks[g] >= ClearCorpseTicks;
 
 	/// <summary>
 	/// Idle or Wandering → Walking to the claimed Job tile, or Digging when the goblin already stands where
@@ -1055,9 +1072,9 @@ public static class GoblinTasks
 			// A fleeing goblin keeps whatever it had in hand, if anything.
 			if (!carrying && !IsFleeTask(task) && carry != Material.None)
 				return $"Goblin {g} is {task} but carries {carry}.";
-			if (s.GoblinWorkTicks[g] >= (IsConsumingTask(task) || task == GoblinTask.Scoffing ? NeedRules.EatTicks : task == GoblinTask.Tending ? ProductionRules.TendTicks : task == GoblinTask.Sleeping ? NeedRules.FloorRecoveryTicks : task == GoblinTask.Brewing ? ProductionRules.BrewTicks : task == GoblinTask.Shirking ? ChaosRules.ShirkTicks : task == GoblinTask.SettingSpike ? SpikeRules.SetTicks : task == GoblinTask.Fleeing ? FleeRules.BreathTicks + 1 : HaulActionTicks))
+			if (s.GoblinWorkTicks[g] >= (IsConsumingTask(task) || task == GoblinTask.Scoffing ? NeedRules.EatTicks : task == GoblinTask.Tending ? ProductionRules.TendTicks : task == GoblinTask.Sleeping ? NeedRules.FloorRecoveryTicks : task == GoblinTask.Brewing ? ProductionRules.BrewTicks : task == GoblinTask.Shirking ? ChaosRules.ShirkTicks : task == GoblinTask.SettingSpike ? SpikeRules.SetTicks : task == GoblinTask.Fleeing ? FleeRules.BreathTicks + 1 : task == GoblinTask.ClearingCorpse ? ClearCorpseTicks : HaulActionTicks))
 				return $"Goblin {g} has work ticks {s.GoblinWorkTicks[g]}.";
-			if (s.GoblinWorkTicks[g] != 0 && task is not (GoblinTask.PickingUp or GoblinTask.Dropping or GoblinTask.Eating or GoblinTask.Drinking or GoblinTask.Tending or GoblinTask.Sleeping or GoblinTask.Taking or GoblinTask.Brewing or GoblinTask.Shirking or GoblinTask.Pilfering or GoblinTask.Scoffing or GoblinTask.TakingStone or GoblinTask.SettingSpike or GoblinTask.Fleeing))
+			if (s.GoblinWorkTicks[g] != 0 && task is not (GoblinTask.PickingUp or GoblinTask.Dropping or GoblinTask.Eating or GoblinTask.Drinking or GoblinTask.Tending or GoblinTask.Sleeping or GoblinTask.Taking or GoblinTask.Brewing or GoblinTask.Shirking or GoblinTask.Pilfering or GoblinTask.Scoffing or GoblinTask.TakingStone or GoblinTask.SettingSpike or GoblinTask.Fleeing or GoblinTask.ClearingCorpse))
 				return $"Goblin {g} is {task} but has work ticks {s.GoblinWorkTicks[g]}.";
 
 			if (FindFightViolation(s, g, task) is { } fightViolation)
@@ -1155,6 +1172,16 @@ public static class GoblinTasks
 						return $"Goblin {g} is tending tile {job} from tile {here}.";
 					if (FindOtherTender(s, g, job) is { } tendRival)
 						return $"Goblins {tendRival} and {g} both claim tile {job} to tend.";
+					break;
+
+				case GoblinTask.ToCorpse:
+				case GoblinTask.ClearingCorpse:
+					if (wanderTile != -1 || wanderTicks != 0 || job < 0 || job >= tiles || JobSystem.CorpseAt(s, job) < 0
+						|| (task == GoblinTask.ClearingCorpse && job != here))
+						return $"Goblin {g} has an invalid corpse Job at tile {job}.";
+					for (var other = 0; other < g; other++)
+						if (s.GoblinJobTile[other] == job && IsCorpseTask((GoblinTask)s.GoblinTask[other]))
+							return $"Goblins {other} and {g} both claim the corpse Job at tile {job}.";
 					break;
 
 				case GoblinTask.ToStone:
