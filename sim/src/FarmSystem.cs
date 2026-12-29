@@ -3,7 +3,7 @@ namespace Goblins.Sim;
 /// <summary>
 /// What a farm does. A Tend Job is offered on a Grub Pit or Fungus Farm tile that is not producing and holds no loose unit of its
 /// crop; when a goblin finishes it the tile spawns <see cref="YieldPerTend"/> units, one per <see cref="SpawnTicks"/> ticks from the
-/// end of the Tend: three Grub, 200 ticks apart, from a pit, and one Fungus after 300 ticks from a farm. The unit lands loose on the
+/// end of the Tend: three Grub, 400 ticks apart, from a pit, and one Fungus after 600 ticks from a farm. The unit lands loose on the
 /// tile, so it is a Haul like any loose unit. Grub there can be eaten by a Craving; Fungus is not eaten.
 /// The goblin's side of a Tend (Approaching, Tending) lives in <see cref="GoblinTasks"/> and <see cref="JobSystem"/>.
 /// </summary>
