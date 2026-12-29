@@ -11,7 +11,7 @@ public class SaveTests
 	public void A_save_without_a_rules_version_cannot_silently_use_the_current_rules()
 	{
 		var save = JsonNode.Parse(SimJson.Serialize(Simulation.NewWorld(seed: 42)))!.AsObject();
-		Assert.Equal(1, save["RulesVersion"]!.GetValue<int>());
+		Assert.True(save["RulesVersion"]!.GetValue<int>() > 0);
 		save.Remove("RulesVersion");
 
 		var error = Assert.Throws<JsonException>(() => SimJson.Deserialize(save.ToJsonString()));
@@ -23,12 +23,23 @@ public class SaveTests
 	public void A_save_from_different_rules_reports_both_versions()
 	{
 		var save = JsonNode.Parse(SimJson.Serialize(Simulation.NewWorld(seed: 42)))!;
-		save["RulesVersion"] = 999;
+		var current = save["RulesVersion"]!.GetValue<int>();
+		save["RulesVersion"] = current + 1;
 
 		var error = Assert.Throws<JsonException>(() => SimJson.Deserialize(save.ToJsonString()));
 
-		Assert.Contains("rules version 999", error.Message);
-		Assert.Contains("expected 1", error.Message);
+		Assert.EndsWith($"rules version {current + 1}, expected {current}.", error.Message);
+	}
+
+	[Fact]
+	public void A_save_with_a_text_rules_version_is_refused()
+	{
+		var save = JsonNode.Parse(SimJson.Serialize(Simulation.NewWorld(seed: 42)))!;
+		save["RulesVersion"] = "unknown";
+
+		var error = Assert.Throws<JsonException>(() => SimJson.Deserialize(save.ToJsonString()));
+
+		Assert.Contains("rules version must be an integer", error.Message);
 	}
 
 	[Fact]
