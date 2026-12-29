@@ -298,7 +298,13 @@ public partial class WarrenView : Node2D
 		{
 			var tile = s.HeroTile[h];
 			if ((HeroState)s.HeroState[h] != HeroState.Gone && tile / (s.Width * s.Height) == ViewZ)
-				bodies.Add(new Rect2(tile % s.Width * CellSize, tile / s.Width % s.Height * CellSize, CellSize, CellSize));
+			{
+				var cell = new Rect2(tile % s.Width * CellSize, tile / s.Width % s.Height * CellSize, CellSize, CellSize);
+				var figure = HeroFigureRect(s, h).Merge(cell);
+				var center = cell.GetCenter();
+				var extent = (center - figure.Position).Max(figure.End - center);
+				bodies.Add(new Rect2(center - extent, extent * 2));
+			}
 		}
 
 		var placed = new List<Rect2>();
@@ -336,7 +342,7 @@ public partial class WarrenView : Node2D
 		{
 			if (icon.Hero < 0 || icon.Hero >= s.HeroCount || !OnViewedLevel(s, icon.Hero))
 				continue;
-			var square = EventIconLayout.Place(HeroFigureRect(s, icon.Hero), 1, map, placed, figures)[0];
+			var square = EventIconLayout.Place(HeroFigureRect(s, icon.Hero), 1, map, placed, figures, findSpace: true)[0];
 			placed.Add(square);
 			laid.Add((icon, square));
 		}

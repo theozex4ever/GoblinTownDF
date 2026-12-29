@@ -81,6 +81,9 @@ public sealed class EventIconBoard
 			if (EventIcons.Read(simEvent, s) is not { } incident || !IsAnchored(incident, s))
 				continue;
 
+			// Let an ongoing fight's Hit remain readable while the Cleric heals between blows.
+			if (incident.Kind == EventIconKind.HeroHealed && OfHero(incident.HeroIndex) is { Kind: EventIconKind.HeroHit })
+				continue;
 			var caption = EventIcons.Caption(incident.Kind, incident.Victim, incident.Supply, incident.Hero);
 			// The same thing happening again to the same Hero: the live icon lives on, with the words of the latest.
 			if (incident.HeroIndex >= 0 && OfHero(incident.HeroIndex) is { } live && live.Kind == incident.Kind)

@@ -69,6 +69,7 @@ public partial class EventIconChecks
 		for (var hit = 1; hit < 30; hit++)
 		{
 			board.Advance(1.0);
+			Require(!board.Observe([new HeroHealed(Cleric, Knight, 3)], s), "A heal displaced the hit icon during a fight.");
 			Require(!board.Observe([new HeroHit(Knight, hit % 3)], s), "A Hit on a Hero already wearing the Hit icon reported a change: nothing new is to be drawn.");
 			var icon = board.OfHero(Knight)!;
 			Require(board.Active.Count == 1 && board.Made == 1, $"Hit {hit} left {board.Active.Count} icons, {board.Made} made.");
@@ -177,7 +178,7 @@ public partial class EventIconChecks
 		Require(!rect2.Intersects(WarrenView.HeroFigureRect(s, Knight)) && !rect2.Intersects(WarrenView.FootprintRect(s, 0)), $"A Hero's icon {rect2} covers the Hero {WarrenView.HeroFigureRect(s, Knight)} or the goblin it stands aside from.");
 		Require(aside.Hero == Knight, "The icon beside the goblin is not the Knight's.");
 
-		// The whole Party on one goblin's tile, every icon wearing one: there is no room for them to be clear of one another, so they only all show, inside the map.
+		// The whole Party on one goblin's tile, each wearing an icon. The crowded icons must still be separate and inside the map.
 		foreach (var h in new[] { Knight, Rogue, Cleric })
 			s.HeroTile[h] = s.TileIndex(10, 10, 0);
 		board = new EventIconBoard();
@@ -186,6 +187,10 @@ public partial class EventIconChecks
 		laid = view.LayoutIcons();
 		Require(laid.Count == 4, $"A crowd of three Heroes and a goblin showed {laid.Count} of four icons.");
 		Require(new Rect2(0, 0, s.Width * WarrenView.CellSize, s.Height * WarrenView.CellSize).Encloses(laid.Select(l => l.Rect).Aggregate((a, b) => a.Merge(b))), "A crowd's icons leave the map.");
+
+		for (var i = 0; i < laid.Count; i++)
+		for (var j = i + 1; j < laid.Count; j++)
+			Require(!laid[i].Rect.Intersects(laid[j].Rect), $"Crowded icons {i} and {j} overlap.");
 
 		// Off the viewed level, a Hero's icon is not drawn; on its own it is.
 		s.HeroTile[Knight] = s.TileIndex(10, 10, 1);

@@ -23,7 +23,7 @@ public static class EventIconLayout
 	/// <paramref name="bodies"/> are where goblins are drawn, each centred on its tile and, for a Brute, reaching past it. With no such position the row lies in the middle of its own tile, over other icons rather than onto another
 	/// goblin; a row wider than the tile closes up to the tile's width, its icons lapping over each other.
 	/// </summary>
-	public static Rect2[] Place(Rect2 cell, int count, Vector2 map, IReadOnlyList<Rect2> placed, IReadOnlyList<Rect2> bodies)
+	public static Rect2[] Place(Rect2 cell, int count, Vector2 map, IReadOnlyList<Rect2> placed, IReadOnlyList<Rect2> bodies, bool findSpace = false)
 	{
 		const int size = EventIcons.Size;
 		var width = count * (size + Gap) - Gap;
@@ -48,6 +48,25 @@ public static class EventIconLayout
 			{
 				beside = candidate;
 				break;
+			}
+		}
+
+		// Crowded Heroes need distinct Event icons even when their figures share a tile.
+		if (beside is null && findSpace)
+		{
+			var stride = size + Gap;
+			for (var ring = 1; ring <= 4 && beside is null; ring++)
+			for (var y = -ring; y <= ring && beside is null; y++)
+			for (var x = -ring; x <= ring; x++)
+			{
+				if (Math.Max(Math.Abs(x), Math.Abs(y)) != ring)
+					continue;
+				var candidate = new Rect2(left + x * stride, middle + y * stride, width, size);
+				if (bounds.Encloses(candidate) && !Hits(candidate, placed) && !Hits(candidate.Grow(Gap), bodies) && !candidate.Intersects(cell))
+				{
+					beside = candidate;
+					break;
+				}
 			}
 		}
 
